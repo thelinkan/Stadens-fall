@@ -1,0 +1,1510 @@
+# Implementation Plan: Stadens fall (master task plan)
+
+## Overview
+
+This is the master task plan for **Stadens fall** (`stadens-fall`). It converts the Owner-approved `requirements.md` (R1 to R79, Appendices A to F) and `design.md` (Properties 1 to 48) into implementable tasks for the whole route M00 to M15. M16 is recorded as optional, status **not approved**, non-executable and not required for the single-player game (R3.3, R4.6, R78).
+
+Godot is the selected engine direction (R13, design technology table). The Godot 4 series, the .NET-enabled editor and C# for application and domain code are proposals that M00-W02 verifies (task 1.4, OD-03). JSON, SQLite, the Ollama candidate and Blender/glTF are proposals decided at their stated gates (1.6, 2.1, 3.1, 3.17, 5.3). Until task 1.4 passes, tasks that name C#/.NET (for example 1.3 and the property-testing library convention) apply the proposed toolchain, and a different outcome of OD-03 changes those tasks, not the requirements.
+
+This plan is a specification artefact. It authorises no implementation, commit, push, tag or release by itself.
+
+### Authoritative location of tasks (R6.3, R6.5)
+
+Child specification files (Appendix F of the requirements) do not exist yet. Every work package W01 to W06 (and M14-W07 and M16) therefore has its concrete tasks **in this file**, and this file is their only authoritative location. If a child spec is later created, it must link to the task numbers here and must not copy or re-order them. "A later spec will be created" is never completion of a task.
+
+| Child spec (Appendix F) | Milestones | Tasks here |
+| --- | --- | --- |
+| `sf-foundation` | M00 | 1.x |
+| `sf-investigation-core` | M01 | 2.x |
+| `sf-local-dialogue` | M02 | 3.x |
+| `sf-career-persistence` | M03 | 4.x |
+| `sf-visual-reference` | M04 | 5.x |
+| `sf-world-time` | M05 | 6.x |
+| `sf-vertical-slice` | M06 | 7.x |
+| `sf-case-one` | M07, M08, M09 | 8.x, 9.x, 10.x |
+| `sf-speech` | M10 | 11.x |
+| `sf-transport` | M11 | 12.x |
+| `sf-release-one` | M12 | 13.x |
+| `sf-expansion` | M13, M15 | 14.x, 16.x |
+| `sf-investigation-extensions` | M14 | 15.x |
+| `sf-optional-extensions` | M16 (not approved) | section "M16" below |
+
+`sf-release-one` depends on `sf-speech` and `sf-transport` only if the public-release profile approved at M07-W05 (task 8.7) includes them (recommended: yes). `sf-expansion` (M15) depends by default on M14-GATE (15.14). When M15 scope is defined, this may be narrowed to the specific verified M14 capabilities its deliverables require, subject to Owner approval.
+
+## Binding Git workflow and Kiro attribution (applies to every task)
+
+- Kiro never creates a Git commit without an explicit Owner instruction to commit the relevant changes. Finishing a task, passing tests, achieving a milestone or preparing a release is **not** authorisation (R1.1, R1.2). No automatic, fixup, amend or hook-driven commits (R1.3).
+- Kiro reports changed files, test results and limitations, and may propose a commit message. An authorised commit is scoped to the relevant work and excludes unrelated Owner changes (R1.7).
+- Every authorised commit containing Kiro-assisted work carries `Co-authored-by: Kiro <OWNER_APPROVED_KIRO_EMAIL>` with an identity the Owner has confirmed (OD-01, task 1.2). The address is a placeholder and is never invented (R1.4, R1.5). Kiro provides the trailer for Owner-made commits (R1.6).
+- Commit authorisation does not authorise a push, tag or publication. Each needs a separate explicit instruction (R1.8).
+
+## Conventions used in this plan
+
+- **Tags.** Every detailed task carries its roadmap work-package IDs in square brackets, for example `[M03-W02]`. Gate tasks carry `[Mxx-GATE]`. IDs are copied unchanged from `docs/development-roadmap.md`. All 98 work packages (M00-W01 to M16-W03) appear: M00 to M15 as tasks, M16 in the M16 section.
+- **References.** `_Requirements: R..._` lists granular requirement clauses. `Property N` names a design correctness property.
+- **Owner items.** A task starting with **(Owner)** is an Owner-provided input, review or approval that Kiro cannot execute. Kiro prepares material for it and records the outcome. Everything else is Kiro-executable.
+- **Decision tasks.** A task starting with **Decision:** resolves an open decision (OD-xx or C-xx). It must record the alternatives considered, the evidence, the chosen option and the Owner approval where the register requires it (Appendix D), and it is placed before every dependent implementation task. Nothing in this plan assumes a decision outcome.
+- **Property-based tests.** Each property from the design is its own task, placed next to the implementation it verifies. They use an existing .NET property-testing library (never a custom engine), at least 100 iterations, no Godot, no real model, injected clock and random contexts, and a comment `Feature: stadens-fall, Property N: <title>`. Failing seeds are printed. Property tests for core invariants are **not** optional. Only non-critical example/unit tests carry the `*` suffix.
+- **Gate tasks.** Each `[Mxx-GATE]` task is a real verification task (R3.3, R3.7, R3.8). Unless its text says otherwise, it also requires: (a) all work-package tasks of the milestone and the predecessor gates in the tracker are done; (b) the stated acceptance scenario is executed and is reproducible from the documented setup; (c) required automated checks pass and required manual checks are performed; (d) the regression suites of all earlier achieved milestones pass (R15.4); (e) evidence links, decisions and known limitations are recorded in the Milestone_Tracker; (f) any listed Owner approval is obtained; (g) the cross-cutting duties of roadmap §22.3 are done for the milestone: decisions reviewed against the steering and design documents, setup and reusable-interface documentation updated, asset and catalogue provenance register kept current, the protected multi-case history and expansion plan updated when a new story is approved, and measured performance problems (not speculative optimisation) addressed. Blind testing of actual mysteries by people who do not know the solution is required where a gate names it; developer familiarity never substitutes for it. A gate is not passed by stubs, placeholders, theoretical designs or a mocked provider alone. **Achieving a milestone is not authorisation to commit, push, tag or publish.**
+- **Prerequisite rule and Preliminary tasks (roadmap §3, R3.1, R3.9).** The tracker lists the predecessor gates of every milestone. A task is either non-preliminary or Preliminary. A **non-preliminary** task of milestone X may not start before the gate tasks of **all** predecessor milestones of X are achieved, and it also follows its own listed prerequisites. A task marked **Preliminary (permitted before predecessor gates: <list>)** may be scheduled before the listed gates only. It still follows every unlisted predecessor gate, must not rely on interfaces that are not yet verified, and never completes or replaces a gate. Every task without this mark is non-preliminary. The only Preliminary tasks are 5.1 and 5.2 (M04 concept and blockout), 8.1 and 8.3 (M07 Owner outlines), 11.1 (M10 speech spike), 12.1 (M11 driving spike) and 14.1 (M13 Case 2 outline). The Task Prerequisites section and the Task Dependency Graph apply this rule to every task, and task 1.10 verifies it.
+- **Pulled-forward M14 tasks and the M09 and M12 gates.** M14-GATE (15.14) depends on M09-GATE (10.9). The M14 tasks that task 8.7 selects for Case 1 are pulled forward with their whole closure (dependencies, Decision tasks and verification tasks). They are placed after the M07 gate (8.10), become prerequisites of 10.3, 10.9 and 13.13 as individual tasks, are verified by their own tasks, and are re-verified later at M14-GATE. M09-GATE and M12-GATE never depend on M14-GATE, so no cycle exists.
+- **Contract-level tests and integration re-runs.** When a property needs a capability that a later milestone delivers, it is tested twice: an early **contract-level** test with test doubles for the later capability, and a later explicit **integration re-run** task with the same Property number, placed after the capability it integrates and before the gate that requires it. The re-run map is: Property 3 (2.10, 4.14); 8 (2.19, 4.3, 4.20); 10 (2.24, 6.22); 12 (2.33, 4.7); 13 (6.17, 6.23); 15 (2.22, 3.16, 6.19, 7.11); 17 (3.15, 7.12); 20 (4.5, 7.15); 22 (4.10, 16.3); 26 (4.13, 5.6); 28 (7.4, 15.3); 42 (3.14, 7.13); 43 (4.6, 6.21, 7.8); 44 (4.11, 6.12); 45 (2.26, 4.21); 48 (3.9, 7.14). The other properties depend on no later capability.
+- **Shared contracts keep M05 independent of M02.** The awaited-job and time-policy contract (2.21) and its scripted implementation are delivered in M01. The job queue (M02) and the World_Clock (M05) both implement or consume it, so M02 and M05 do not depend on each other. The real-model confirmation of OD-14a is made at 7.10 (M06).
+- **Language scope (starter-spec §3).** All player-facing text (interface, dialogue, documents, user documentation) is Swedish, and no localisation system is planned. Source code, tests, tooling and development documents are English.
+- **No estimates.** No calendar dates or effort estimates appear. No Case 1 story, date or year is defined here (R70.1, OD-16, C-11).
+
+## Milestone tracker (R5)
+
+The tracker links to tasks and does not duplicate them. Detailed task status lives only in the checkboxes below. Statuses: planned, in progress, blocked, ready for verification, achieved, deferred, not approved. Evidence links and decision references are added to each row when a gate is verified.
+
+| Milestone | Predecessor gates (roadmap §3) | Work-package tasks | Preliminary tasks | Gate task | Status |
+| --- | --- | --- | --- | --- | --- |
+| M00 | none | 1.1 to 1.10 | none | 1.11 | planned |
+| M01 | M00 | 2.1 to 2.33 | none | 2.34 | planned |
+| M02 | M01 | 3.1 to 3.17 | none | 3.18 | planned |
+| M03 | M01 | 4.1 to 4.23 | none | 4.24 | planned |
+| M04 | M00, M01, M02 | 5.1 to 5.9 | 5.1, 5.2 | 5.10 | planned |
+| M05 | M01, M03 | 6.1 to 6.24 | none | 6.25 | planned |
+| M06 | M02, M03, M04, M05 | 7.1 to 7.16 | none | 7.17 | planned |
+| M07 | M04, M06 | 8.1 to 8.9 | 8.1, 8.3 | 8.10 | planned |
+| M08 | M03, M04, M05, M07 | 9.1 to 9.7 | none | 9.8 | planned |
+| M09 | M06, M07, M08 | 10.1 to 10.8 | none | 10.9 | planned |
+| M10 | M02, M06 | 11.1 to 11.7 | 11.1 | 11.8 | planned |
+| M11 | M04, M05, M06 | 12.1 to 12.8 | 12.1 | 12.9 | planned |
+| M12 | M09; M10 and M11 by default (per the Owner-approved release profile) | 13.1 to 13.12 | none | 13.13 | planned |
+| M13 | M12, M03 | 14.1 to 14.7 | 14.1 | 14.8 | planned |
+| M14 | M09 (features pulled forward when Case 1 needs them) | 15.1 to 15.13 | none | 15.14 | planned |
+| M15 | M13, M14 (default predecessor: M14-GATE, 15.14; may be narrowed to specific verified M14 capabilities only with Owner approval once M15 scope is defined) | 16.1 to 16.9 | none | 16.10 | planned |
+| M16 | separate Owner approval | M16-W01 to M16-W03 (section "M16") | none | M16-GATE (section "M16") | not approved |
+
+## Tasks
+
+- [ ] 1. M00 — Project foundation and technical decisions
+  - Goal: reproducible repository, verified toolchain, early decisions and quality checks before production work. Child spec: `sf-foundation`.
+
+  - [ ] 1.1 [M00-W01] Install repository organisation, conventions and setup documentation; verify steering rules
+    - Create the repository layout proposed in design.md (`src/`, `tests/`, `tools/`, `content/`), English code/test conventions and a development-setup document that a clean checkout can follow.
+    - Verify that the binding Git workflow and Kiro attribution rules are present in `.kiro/steering/product.md` and `starter-spec.md`, and record that verification in the Milestone_Tracker.
+    - Keep generated caches, local saves, model weights and user settings out of source control through ignore rules.
+    - Verify that every design document listed in starter-spec §2 is present and that the roadmap revision contains §2.5 and the world-model revision keeps narrative recurrence and case involvement independent of person identity. Report any missing or conflicting revision to the Owner and do not reconstruct a missing design from assumptions. Record that player-facing text is Swedish only with no localisation system, and that code and development documents are English (starter-spec §§2 and 3).
+    - _Requirements: R1.9, R12.1, R12.2, R12.5_
+
+  - [ ] 1.2 [M00-W01] (Owner) Decision: Kiro attribution identity (OD-01) and large-binary strategy (OD-06)
+    - Owner supplies the Kiro co-author identity. Kiro records it and never invents an address.
+    - Decision record on large binary assets and model files (for example Git LFS) before significant binary production; confirm model weights stay out of source control. Final application is checked again at 5.3.
+    - _Requirements: R1.4, R1.5, R12.3, R12.4; OD-01, OD-06_
+
+  - [ ] 1.3 [M00-W02] Create the solution skeleton with an engine-independent core and architecture test
+    - Create `StadensFall.Core`, `StadensFall.Application` and their test projects with no Godot, SQLite or provider reference, using the proposed C#/.NET toolchain pending the OD-03 verification at 1.4. Pin the .NET SDK, test framework and one property-testing library.
+    - Add an architecture test that fails if Core or Application reference Godot, SQLite or provider assemblies.
+    - Add one trivial automated core test.
+    - _Requirements: R13.1, R13.3, R16.1, R16.8_
+
+  - [ ] 1.4 [M00-W02] Verify minimal Godot scene and desktop export; Decision: OD-03 toolchain record
+    - Verify the proposed Godot 4 series, .NET-enabled editor and C# combination (Godot is the selected engine direction; the version series, .NET editor and language are the proposals under test).
+    - Build a minimal Godot scene that references the .NET core, run it, and produce a working desktop export on the chosen primary platform.
+    - Record exact tested versions of Godot, .NET, test framework and pinned dependencies. Pin the exact stable Godot version.
+    - Decision record for OD-03. If a materially better alternative appears, present trade-offs and obtain Owner approval before adopting it; if Godot cannot meet a binding requirement, report evidence and do not change engine direction without Owner decision.
+    - _Requirements: R13.2, R13.3, R13.4, R13.5, R13.6, R13.7; OD-03_
+
+  - [ ] 1.5 [M00-W03] Spike: local inference connectivity through a replaceable adapter
+    - Define a minimal `IDialogueProvider` adapter interface (values only, cancellation, failure result) and connect to a local inference endpoint. Restrict endpoints to a local allow-list.
+    - Record the provider interface direction decision. The model choice stays open until M02 (OD-07).
+    - _Requirements: R14.1, R14.3, R36.1, R36.2, R36.4; OD-07_
+
+  - [ ] 1.6 [M00-W03] Spike: storage and snapshot experiment; Decision: OD-04 and OD-05 direction
+    - Experiment with transactional write, snapshot and restore behind a repository interface (SQLite proposal versus an alternative).
+    - Record decisions on save storage approach and initial content representation (JSON plus schema proposal), with rationale and Owner approval for any deviation from TA proposals. Final confirmation of OD-05 is at 2.1.
+    - _Requirements: R14.2, R14.3, R14.4; OD-04, OD-05_
+
+  - [ ] 1.7 [M00-W04] Provide one reproducible build and fast test/validation command with CI
+    - Provide one command that builds, runs deterministic core tests and runs content validation. Keep real-model evaluation suites separately runnable.
+    - Add a CI workflow for the fast command. Regression suites of earlier milestones are included by each gate.
+    - _Requirements: R15.1, R15.2, R15.4, R79.1_
+
+  - [ ] 1.8 [M00-W04] Record provisional performance criteria, hardware candidates and profiling approach
+    - Record candidate target hardware, an initial profiling approach and provisional criteria to be refined at M02-GATE and M04-W06 (staging C-01, OD-08). No benchmark results are invented.
+    - _Requirements: R15.3, R67.2, R67.5, R67.6; OD-08, C-01_
+
+  - [ ] 1.9 [M00-W05] (Owner) Review roadmap baseline, release profile and open-decision register
+    - Kiro prepares the review packet: milestone dependencies, first-release profile (recommended: includes M10 and M11), document baseline status (OD-02, C-05) and the open-decision register of Appendix D.
+    - Owner confirms the baseline and initial development scope; Kiro records the outcome in a decision record.
+    - _Requirements: R2.1, R2.2, R2.5, R2.6, R4.2, R6.7; OD-02, C-05_
+
+  - [ ] 1.10 [M00-W05] Establish task tagging, milestone tracker upkeep and the traceability validator
+    - Add a script and a fast test that read this file, its Task Prerequisites section and `docs/development-roadmap.md` (work-package definitions and the milestone table in §3), and fail with a precise diagnostic when any of the following checks fails.
+    - Identifiers and structure: every task identifier is unique and well-formed; each task has exactly one checkbox; all 98 roadmap work-package IDs (M00-W01 to M16-W03) and every `[Mxx-GATE]` ID appear as specified; exactly one gate task exists per milestone M00 to M15; the M16 entries carry no checkbox, no task number and no entry in Task Prerequisites or the graph (M16-GATE is non-executable).
+    - Tracker and roadmap: the tracker's predecessor gates equal the roadmap §3 table (default release profile for M12, pull-forward for M14 and relevant capabilities for M15 noted); the tracker's task ranges, preliminary lists and gate IDs match the task list.
+    - Prerequisites and waves: every leaf task appears exactly once in Task Prerequisites and exactly once in the Task Dependency Graph; wave IDs are contiguous; every task is in a wave strictly after each task in its `after` list; the prerequisite graph has no cycle.
+    - Gate ordering (roadmap §3): every non-preliminary task of milestone X is in a wave after the gate task of every predecessor milestone of X; every Preliminary task names the gates it may precede (a subset of the predecessor gates) and is after all other predecessor gates; every gate task is in a wave after all tasks of its milestone; the pull-forward exception below is the only other deviation.
+    - Pull-forward: every task in `pulledForward` is an M14 task in a wave after the M07 gate (8.10) and before 10.3, appears in `after` of 10.3, the M09 gate (10.9) and the M12 gate (13.13), and no dependency path leads from the M14 gate (15.14) to 10.3, 10.9, 13.13 or any pulled-forward task.
+    - Decisions: every task that lists a decision ID in `uses` is in a wave after the task that lists it in `decides`.
+    - Property coverage: each of Properties 1 to 48 is the subject of at least one property-test task; each property in the re-run map of the Conventions has its early contract-level task and its later re-run task, and the re-run is in a wave after the capability it integrates and before the gate that requires it.
+    - Document how the Milestone_Tracker rows and Task Prerequisites are updated when a gate is verified and when 8.7 pulls M14 tasks forward.
+    - _Requirements: R3.1, R3.2, R3.3, R3.9, R5.1, R5.2, R5.3, R5.5, R6.1_
+
+  - [ ] 1.11 [M00-GATE] Verify project foundation — M00 is achieved when this task passes
+    - Demonstrate: clean documented setup from a fresh checkout, successful build, automated core test, running minimal Godot scene, working test desktop export, basic local provider connection and the storage experiment. Retain the technology decision record (1.2, 1.4, 1.5, 1.6) and the traceability check (1.10).
+    - Required checks: fast command (1.7) green in CI; architecture test green; steering verification recorded (1.1).
+    - **Owner approval:** initial development scope and any material deviation from proposed technology.
+    - Record evidence and limitations in the tracker. Not authorisation to commit or publish.
+    - _Requirements: R1, R12 to R16; Appendix A (M00-GATE)_
+
+- [ ] 2. M01 — Data-driven investigation core
+  - Goal: smallest meaningful investigation model outside a 3D world. Child spec: `sf-investigation-core`. Depends on M00 gate.
+
+  - [ ] 2.1 [M01-W02] Decision: content representation, time policy and campaign-sequence ownership (OD-05, OD-15, OD-21a)
+    - Confirm canonical content format, container and identifier/revision syntax (OD-05). Decide one engine-wide time precision, civil date and time-zone policy (OD-15). Decide the single owner of the official campaign sequence file (OD-21a, C-07; Owner approval).
+    - Record decisions before any dependent type is implemented.
+    - _Requirements: R11.6, R18.5, R20.7; OD-05, OD-15, OD-21a, C-07_
+
+  - [ ] 2.2 [M01-W01] Implement stable identity and reference contracts
+    - Implement `EntityId`/`EntityKind`, template versus instance versus representation separation, `PersonProfile` with provenance, historical presence, narrative recurrence and per-Case `CaseInvolvement` as independent dimensions, and typed `Reference<T>`.
+    - No domain key may be a display name, address, file path, asset filename or node path.
+    - _Requirements: R10.1, R10.2, R10.3, R10.4, R10.6, R10.7_
+
+  - [ ] 2.3 [M01-W01] Implement information-layer types
+    - Implement `Known<T>` (known, approximate, unknown, absent), `WorldFacts`, `KnowledgeState`, `BeliefState`, `Observation`, append-only `StatementLog` with supersede links, `Proposition` and `InformationRelation` (supports, contradicts, qualifies), and `PermittedNarrativeInformation` with assertion modes. No Player-visible projection exposes assertion modes.
+    - _Requirements: R9.1, R9.2, R9.3, R9.4, R9.5, R9.6, R9.7, R9.8, R9.9, R9.10, R9.11_
+
+  - [ ] 2.4 [M01-W01] Implement time types and dated-value histories
+    - Implement `WorldInstant`, `TimeInterval`, `TimeKnown`, append-only `History<T>` with `AsOf` and current-state-as-`AsOf(now)`, and minimal `SemanticAttributes` (birth as `Known<Date>`, stored attributes, derived age). Apply the OD-15 policy from 2.1.
+    - _Requirements: R11.1, R11.2, R11.3, R11.5, R11.7, R11.8, R11.9, R11.10, R11.11, R55.8, R55.10_
+
+  - [ ] 2.5 [M01-W01] Write property test for statements and objective facts
+    - **Property 1: Statements do not alter objective facts**
+    - **Validates: Requirements R9.2, R9.4, R9.9**
+
+  - [ ] 2.6 [M01-W01] Write property test for knowledge not granted by case data
+    - **Property 2: Knowledge is never granted by case data alone**
+    - **Validates: Requirements R9.7, R37.7, R38.6**
+
+  - [ ] 2.7 [M01-W01] Write property test for dated values
+    - **Property 37: Dated values are retrieved as of the requested date and never overwritten**
+    - **Validates: Requirements R11.2, R11.7, R11.8, R11.9, R11.10, R11.11, R19.7**
+
+  - [ ] 2.8 [M01-W02] Implement package manifests, content loader and typed behaviour
+    - Versioned town and mystery manifests (id, type, revision, schema version, engine compatibility, required capabilities, dependencies, entry points, integrity). Dependency-based typed merge (never file order). Canonical printer/parser. Typed conditions, triggers and effects only, bounded parsing, validated resource paths. No case-specific executable code for basic identities.
+    - _Requirements: R17.1, R17.2, R17.3, R17.4, R17.5, R17.6, R17.7, R18.5, R21.1, R21.2, R21.7_
+
+  - [ ] 2.9 [M01-W02] Implement the layered Content_Validator
+    - Layers: file/package, schema, reference, dependency, historical, scenario (initial). Required versus optional reference classes, identifier reuse, generation controls (`Fixed`, `Constrained`, `Generated`, `Excluded`, `IntentionallyUnknown`), chronology (valid start and deadline, next start strictly after predecessor deadline across supported predecessor revisions, no global minimum margin), historical availability and package/version compatibility. Diagnostics name conflicting definitions.
+    - _Requirements: R18.1, R18.2, R18.3, R18.4, R18.6, R19.1, R19.2, R19.3, R19.5, R20.1, R20.2, R20.3, R20.4, R20.5, R20.6, R21.3, R21.4, R21.5, R21.6, R23.1, R23.2, R23.3, R23.5, R23.6_
+
+  - [ ] 2.10 [M01-W02] Write property test for reference, identity and generation-permission validation
+    - **Property 3: Reference, identity and generation-permission validation**
+    - Validator-level run. Integration re-run with the real generator at 4.14.
+    - **Validates: Requirements R10.5, R18.1, R18.2, R18.3, R18.6, R23.3, R23.5**
+
+  - [ ] 2.11 [M01-W02] Write property test for content round trip
+    - **Property 4: Content definition round trip**
+    - **Validates: Requirements R18.5**
+
+  - [ ] 2.12 [M01-W02] Write property test for file-order independence
+    - **Property 5: Content resolution is independent of file order**
+    - **Validates: Requirements R17.5, R17.7**
+
+  - [ ] 2.13 [M01-W02] Write property test for historical availability
+    - **Property 6: Historical availability depends on world date and the content lock only**
+    - **Validates: Requirements R11.3, R11.4, R19.2, R19.3, R19.4, R19.7, R22.2**
+
+  - [ ] 2.14 [M01-W02] Write property test for case chronology validation
+    - **Property 7: Case chronology validation**
+    - **Validates: Requirements R20.1, R20.2, R20.3, R20.4, R20.5**
+
+  - [ ] 2.15 [M01-W02] Write property test for content that cannot execute code
+    - **Property 29: Content cannot execute code**
+    - **Validates: Requirements R21.2, R21.7**
+
+  - [ ] 2.16 [M01-W02] Write property test for scenario and world-semantic validation (initial fault classes)
+    - **Property 34: Scenario and world-semantic validation**
+    - Cover the fault classes available at M01: unmodelled-boundary evidence without alternative channel, history contradiction, dated-value overwrite, missing required evidence image/interior, lie consistency, later-Mystery solvability. Ordering and same-instant fault classes are added at 6.6.
+    - **Validates: Requirements R9.10, R11.7, R19.5, R21.5, R28.11, R35.3, R35.4, R38.10**
+
+  - [ ] 2.17 [M01-W02] Write property test for package, capability and version validity
+    - **Property 36: Package, capability and version validity**
+    - **Validates: Requirements R17.3, R17.4, R22.4, R23.6, R52.4**
+
+  - [ ] 2.18 [M01-W02] Define the ContentLock contract and lock-aware content resolution
+    - Implement `ContentLock` as an engine-independent value (package revisions, generator version, catalogue revisions, generation inputs, resolved archive set) and an `IContentResolver` that resolves every package, historical-availability and archive query against a lock instead of the latest installed content. The lock is in-memory only here. Durable storage, retention and migration are added at 4.2.
+    - Used by the loader, the archive boundary (2.23) and later the Transition_Service (4.17).
+    - _Requirements: R22.1, R22.2, R22.4, R28.8, R52.1_
+
+  - [ ] 2.19 [M01-W02] Write property test for content lock isolation (contract level)
+    - **Property 8: Content lock isolation**
+    - Contract-level run against in-memory locks, the loader and the archive fixture: installing, correcting or adding packages after a lock was taken never changes resolution under that lock. Integration re-runs: durable persistence at 4.3 and the real Transition_Service at 4.20.
+    - **Validates: Requirements R22.2, R28.8**
+
+  - [ ] 2.20 [M01-W03] Implement command/query boundary, acquisition flow, Journal projection and notes
+    - `ICommand`/`ISessionMutator` single serialised mutation path, `CommandResult` with non-spoiling rejection, read-only projections per `ViewerContext`. Commands `InspectSource` (read only) and `Acquire` (photograph, copy, secure) producing immutable `AcquiredRecord` with source, context, time and responsible person. Journal projection over records and separate `PlayerNote`s. No relevance flag, ranking or score anywhere. Custody states for secured physical items.
+    - _Requirements: R7.1, R16.2, R16.3, R16.4, R16.6, R24.1, R24.2, R24.3, R24.4, R24.5, R25.1, R25.2, R25.3, R25.4, R25.5, R25.6, R26.5, R27.1, R27.2, R27.3, R27.4, R27.5_
+
+  - [ ] 2.21 [M01-W03] Define the awaited-job and time-policy contract with a scripted implementation
+    - Define `JobStamp` (session epoch, case, context version), `IAwaitedJob` with an `Awaited` flag that distinguishes a job the Player is waiting for from background work, `AwaitState`, and `IAwaitedResponseTimePolicy` (maps an awaited-job state and a technical elapsed duration to a game-time advance). No policy is chosen here; a null policy returns zero advance, and OD-14a is decided at 6.3. Technical elapsed time comes from an injected technical time source that is never game time.
+    - Implement `ScriptedAwaitedJob` (virtual fast, slow and failing latency schedules, cancellation) and a recording game-time sink as test support. The real job queue (3.13) and the World_Clock (6.1) implement and consume the same contract, so M05 depends on this task and not on M02.
+    - _Requirements: R16.6, R41.1, R41.5, R57.6, R57.7, R57.9_
+
+  - [ ] 2.22 [M01-W03] Write property test for technical waiting (contract level)
+    - **Property 15: Technical waiting adds no game time**
+    - For any latency schedule of a `ScriptedAwaitedJob` and any pending background job, the recorded game-time advance equals the policy output derived only from the activity's declared duration, never from technical elapsed time (null policy: zero). Integration re-runs: the real job queue at 3.16, the real World_Clock at 6.19, the integrated slice at 7.11.
+    - **Validates: Requirements R41.5, R57.6**
+
+  - [ ] 2.23 [M01-W03] Implement the Police_Archive boundary with a small authored fixture
+    - `IPoliceArchive` with filter-before-retrieval, explicit `ArchiveAvailability`, separation of authored historical files from played-case records, availability evaluated per call against current time, permissions and the `ContentLock` of 2.18, no revealing metadata without authorisation, explicit acquisition keeping archive identity. Use a minimal deterministic fixture. Archive search fields stay open (OD-27, decided at 7.6).
+    - _Requirements: R28.1, R28.2, R28.3, R28.4, R28.5, R28.6, R28.7, R28.8, R28.10, R28.12, R28.13, R28.14, R28.15, R28.16, R28.17_
+
+  - [ ] 2.24 [M01-W03] Write property test for reading versus acquiring
+    - **Property 10: Reading is not acquiring, and acquired records are immutable**
+    - Source-state changes are applied by direct call here. Integration re-run with scheduler-driven deterioration at 6.22.
+    - **Validates: Requirements R24.1, R24.2, R25.3, R27.3, R34.5**
+
+  - [ ] 2.25 [M01-W03] Write property test for archive filtering and availability
+    - **Property 9: Archive filtering and availability**
+    - **Validates: Requirements R28.1, R28.4, R28.5, R28.6, R28.7, R28.10**
+
+  - [ ] 2.26 [M01-W03] Write property test for archive access at time of access
+    - **Property 45: Archive access is evaluated at the time of access**
+    - Contract level with the archive fixture. Integration re-run with played-case records and the career timeline at 4.21.
+    - **Validates: Requirements R28.1, R28.13, R28.14, R28.15, R28.16**
+
+  - [ ] 2.27 [M01-W04] Decision: evidence-sufficiency representation (OD-09)
+    - Record how strength, author-defined sufficient combinations, contradictions and counter-evidence relations (`Weaken`, `Defeat`) are represented, for a single perpetrator first. Multiple perpetrators stay out of scope (OD-28).
+    - _Requirements: R31.13; OD-09_
+
+  - [ ] 2.28 [M01-W04] Implement Case_Evaluator, submission model and locked Solution store
+    - `Submission` (suspect list, selected records only), outcome kinds, qualitative feedback meaning, counter-evidence applied per information item with non-positive net effect, author-defined sufficiency (never counts or visible scores). `Solution` store unlocked only by a successful outcome; deny in every other state including restore.
+    - _Requirements: R31.1, R31.2, R31.3, R31.4, R31.5, R31.6, R31.7, R31.8, R31.9, R31.10, R31.11, R31.12, R31.14, R32.1, R32.2, R32.3, R32.4, R32.5, R32.6_
+
+  - [ ] 2.29 [M01-W04] Write property test for qualitative, selection-only evaluation
+    - **Property 11: Evaluation is qualitative, selection-only and not count-based**
+    - **Validates: Requirements R31.1, R31.3, R31.4, R31.5, R31.9, R31.10, R39.4**
+
+  - [ ] 2.30 [M01-W04] Write property test for contradicting submitted records
+    - **Property 38: Contradicting submitted records can only lower the outcome**
+    - **Validates: Requirements R31.2, R31.9, R31.11, R31.12, R31.14, R32.2**
+
+  - [ ] 2.31 [M01-W05] Build the synthetic case, second independent content definition and text harness
+    - Two independent authored content definitions (town and case) with a manageable number of characters, sources, uncertainties and alternative paths; a deterministic `ScriptedDialogueProvider` documented as not demonstrating language quality; a text harness running the full loop through the command boundary.
+    - _Requirements: R36.5, R79.1, R16.8_
+
+  - [ ] 2.32 [M01-W06] Write core verification tests for the synthetic case
+    - Successful and insufficient submissions, wrong suspicion without immediate failure, unavailable uncollected sources, contradictory statements retained as statements, preserved acquired sources, success without reconstruction, voluntary solution request only after success, no solution via rejection/failure/retry-state, hidden facts absent from ordinary record queries.
+    - _Requirements: R9.2, R24, R25, R31, R32, R79.1_
+
+  - [ ] 2.33 [M01-W06] Write property test for solution reveal and legitimate information
+    - **Property 12: Solution is revealed only after success, and legitimate information is not suppressed**
+    - Restore-related clauses (R47.5) are tested here against a simulated case-start state. Integration re-run with the real Case_Start_Backup at 4.7.
+    - **Validates: Requirements R32.2, R32.3, R32.4, R32.5, R38.9, R47.5**
+
+  - [ ] 2.34 [M01-GATE] Verify data-driven investigation — M01 is achieved when this task passes
+    - Run a complete synthetic investigation through the non-3D harness with two independent authored content definitions, the read-versus-acquire distinction, a rejected or supplementary submission and a successful submission with appropriate support. Use the archive fixture to verify protected search and retrieval, provenance and explicit acquisition without inserting the historical file into playable chronology.
+    - Verify: success without reconstructing the crime; solution locked before success and not shown automatically after it; a misleading informant keeps a statement while objective facts are unchanged; player-facing output does not solve the mystery.
+    - Required checks: properties 1 to 7, 9 to 12, 29, 34 (initial), 36, 37, 38 and 45 green, plus the contract-level runs of properties 8 and 15 (2.19, 2.22); architecture test green; M00 regression.
+    - Not required: natural-language quality, durable saves, graphics. No Owner approval is stated for this gate.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M01-GATE); R9 to R11, R16 to R21, R23 to R25, R27, R28, R31, R32_
+
+- [ ] 3. M02 — Grounded free-question local AI
+  - Goal: free Swedish questions answered by a real local model without breaking case truth. Child spec: `sf-local-dialogue`. Depends on M01 gate; runs in parallel with M03.
+
+  - [ ] 3.1 [M02-W01] Implement the local dialogue provider interface and initial runtime adapter
+    - Full `IDialogueProvider` (interpret and realise, cancellation, failure results, `ProviderInfo`), local-only endpoint allow-list, no cloud fallback, startup check that the endpoint is approved and local. Initial adapter for the Ollama candidate; keep it replaceable.
+    - _Requirements: R36.1, R36.2, R36.3, R36.4, R36.6; OD-07_
+
+  - [ ] 3.2 [M02-W01] Draft the reviewed synthetic Swedish evaluation corpus
+    - Draft scenarios with expected allowed meanings, forbidden information and acceptable uncertainty for all groups in R43.2 (unknown fact, different witnesses, uncertainty, deliberate lie, withheld fact, compound question, uncollected document, presented evidence, strong versus weak evidence, unpresented evidence, incorrect accusation, previous statement, generated resident, instruction-like text, delegated interview, public information, output failure, save and retry; speech cases added at M10).
+    - _Requirements: R43.1, R43.2_
+
+  - [ ] 3.3 [M02-W01] (Owner) Review the corpus and approve the initial local-AI benchmark criteria
+    - Owner reviews the Swedish corpus and approves the initial benchmark (naturalness, response time, hardware) under the approved staging (C-01, OD-08). Kiro records the approved criteria.
+    - _Requirements: R43.1, R67.6; OD-08, C-01_
+
+  - [ ] 3.4 [M02-W01] Build the separate real-model evaluation harness
+    - Separate suite (not part of the fast run) that runs the corpus against the real provider and reports semantic reliability, false disclosure, excessive refusal, latency and CPU/GPU/memory use. States that a finite suite is not proof of universal correctness.
+    - _Requirements: R15.2, R43.3, R43.4, R43.6, R67.1_
+
+  - [ ] 3.5 [M02-W02] Implement question interpretation and bounded context; Decision: OD-32 personal notes in interviews
+    - Natural Swedish questions, follow-ups, compound questions split into statement units, ambiguity leading to in-character clarification, entity references validated against permitted context, exactly one interviewee per interview, Player text treated as data, evidence presentation only for acquired records.
+    - Record the decision that personal notes are conversation only and never acquired evidence (recommendation; Owner approval).
+    - _Requirements: R24.6, R37.1, R37.2, R37.3, R37.4, R37.5, R37.6, R37.7, R37.8; OD-32_
+
+  - [ ] 3.6 [M02-W03] Implement knowledge, belief, disclosure and cooperation rules
+    - `ResponsePlan` chosen by Game_Core from the interviewee's PNI; independent knowledge/belief/withholding/lying/willingness; bounded mood, trust and cooperation state; authored disclosure conditions; ordinary helpful versus reluctant residents; generated residents answer only from their stored profile; no new case-relevant lie or cover story; no progress meter.
+    - _Requirements: R38.1, R38.2, R38.3, R38.4, R38.5, R38.6, R38.7, R38.8, R38.9, R38.10, R38.11, R39.1, R39.2, R39.7, R11.12_
+
+  - [ ] 3.7 [M02-W03] Write property test for disclosure following knowledge, belief and PNI
+    - **Property 19: Dialogue disclosure follows knowledge, belief and permitted narrative information**
+    - **Validates: Requirements R37.3, R38.2, R38.4, R38.6, R38.9, R38.10, R38.11**
+
+  - [ ] 3.8 [M02-W03] Write property test for authored lies
+    - **Property 41: Authored lies are consistent, recorded and never invented**
+    - **Validates: Requirements R9.9, R9.10, R9.11, R38.9, R38.10, R38.11**
+
+  - [ ] 3.9 [M02-W03] Write property test for historical retrieval versus knowledge
+    - **Property 48: Historical retrieval does not override knowledge, belief or disclosure**
+    - Uses hand-built resident profiles. Integration re-run with generated residents at 7.14.
+    - **Validates: Requirements R11.8, R11.12, R38.9, R55.11**
+
+  - [ ] 3.10 [M02-W04] Implement semantic validation, fallbacks, single commit and transcripts
+    - Semantic validator (polarity, names, times, quantities, qualifiers, PNI assertion mode), bounded retry, clarification, authored/deterministic fragment or neutral response, constrained wording for case-critical assertions, idempotent single commit, rejected generation never recorded, exact transcripts stored as delivered, no regeneration on reload, context summaries never replace source records.
+    - _Requirements: R40.1, R40.2, R40.3, R40.4, R40.5, R40.6, R40.7, R40.8, R40.9, R42.1, R42.2, R42.3, R42.4, R42.5, R42.6_
+
+  - [ ] 3.11 [M02-W04] Write property test for validated, single-commit answers
+    - **Property 18: Dialogue answers are validated and committed once**
+    - **Validates: Requirements R40.2, R40.3, R40.6, R40.7, R40.9**
+
+  - [ ] 3.12 [M02-W05] Implement perceived-evidence cooperation change and confession conditions
+    - Scenario-defined change of account or confession driven by strong versus weak records actually presented to that person, never by item count; unpresented evidence does not change reactions; a confession is a recorded statement that does not alter objective truth or end the Case. Unit tests for strong versus weak and unpresented evidence.
+    - _Requirements: R39.3, R39.4, R39.5, R39.6_
+
+  - [ ] 3.13 [M02-W06] Implement the bounded job queue, request stamps and stale-result handling
+    - `IJobQueue` with priorities and cancellation, `RequestStamp` (session, case, interview, interviewee, turn, context version), eligibility then re-validation then acceptance, discard rules, provider unavailable/malformed/timeout handling without fabricated answers, no cloud fallback, interviews above delegated work, uncommitted responses never saved, and the awaited-job contract of 2.21 (`JobStamp` extended to `RequestStamp`, `AwaitState`, `IAwaitedResponseTimePolicy`; no policy chosen; OD-14a is decided at 6.3, which does not depend on this task).
+    - _Requirements: R16.6, R16.7, R40.10, R40.11, R40.12, R41.1, R41.2, R41.3, R41.4, R41.5, R41.6, R41.7; OD-14a_
+
+  - [ ] 3.14 [M02-W06] Write property test for delayed interview responses
+    - **Property 42: Delayed interview responses are accepted only against the current state**
+    - Restore clauses (R48.5) are re-run with the persistence of 4.4 at 7.13.
+    - **Validates: Requirements R40.2, R40.10, R40.11, R40.12, R41.4, R41.7, R48.5**
+
+  - [ ] 3.15 [M02-W06] Write property test for invalid commands and stale results
+    - **Property 17: Invalid commands and stale results do not change state**
+    - Restore clauses (R48.5) are re-run with the persistence of 4.4 at 7.12.
+    - **Validates: Requirements R16.3, R16.7, R41.4, R48.5**
+
+  - [ ] 3.16 [M02-W06] Write property test for technical waiting (integration re-run with the real job queue)
+    - **Property 15: Technical waiting adds no game time**
+    - Re-run of 2.22 with the real job queue (3.13) and a recording game-time sink. Integration re-runs with the World_Clock at 6.19 and in the slice at 7.11.
+    - **Validates: Requirements R41.5, R57.6**
+
+  - [ ] 3.17 [M02-W07] Run the real-model assessment and record the selected configuration
+    - Run the Swedish synthetic case and adversarial/uncertainty tests with the actual candidate, including ordinary non-critical persons, via the separate harness. Compare naturalness, semantic reliability, latency and hardware. Record the selected runtime configuration, limitations and licence status (OD-30, OD-07). If results fail the approved benchmark, record the failure and prioritise architecture, constrained wording, another model or revised hardware expectations; do not start large-scale production.
+    - _Requirements: R43.3, R43.4, R43.5, R43.6, R67.1; OD-07, OD-30_
+
+  - [ ] 3.18 [M02-GATE] Verify grounded free dialogue — M02 is achieved when this task passes
+    - Using an actual local model, a person asks previously unlisted Swedish questions, receives character-specific answers, challenges an account and completes a small controlled case. Two separate interviews with two people: each transcript belongs to one interviewee, no group response, no cross-character disclosure.
+    - The evaluation fixture shows no accepted forbidden disclosure and no unauthorised state mutation under its covered tests; naturalness and response time meet the Owner-approved benchmark (3.3). A mock provider alone cannot satisfy this gate.
+    - Required checks: properties 15, 17, 18, 19, 41, 42, 48 green; provider-unavailable, malformed, timeout and stale-result cases; M00 and M01 regression.
+    - **Owner approval:** initial local-AI benchmark result.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M02-GATE); R36 to R44, R67_
+
+- [ ] 4. M03 — Persistent career, generation and content expansion
+  - Goal: prove the long-term world-content model with tiny chronological fixtures. Child spec: `sf-career-persistence`. Depends on M01 gate; runs in parallel with M02.
+
+  - [ ] 4.1 [M03-W01] (Owner) Decision: initial revision-retention, severe-defect recovery and migration-range policy (OD-19)
+    - Kiro prepares the alternatives (immutable content store per supported save, verified equivalents only, migration range), their effect on save size and update isolation, and a proposed initial policy. Owner approves; the Owner has accepted this timing (initial policy at M03-W01, final policy at M12-W01). The record is made before the persistence implementation (4.2), finalised before the public release at 13.1 and checked at M12-GATE (13.13).
+    - _Requirements: R22.3, R22.7; OD-19_
+
+  - [ ] 4.2 [M03-W01] Implement versioned persistent state, save DTOs, content lock and revision retention
+    - Save repository behind `ISaveRepository` per the OD-04 decision (1.6), versioned DTOs with explicit unknown/absent encoding, immutable content-addressed media payloads written before the snapshot that references them, `ContentLock` (package revisions, generator version, catalogue revisions, generation inputs, resolved archive set), retention of every revision referenced by a supported save, missing-revision diagnostics without substitution, migrations that keep the original save recoverable. The initial retention policy is decided at 4.1 before this task and finalised at 13.1 (OD-19).
+    - _Requirements: R22.1, R22.2, R22.3, R22.4, R22.5, R22.6, R25.3, R42.3, R46.2, R46.4, R46.5, R46.6; OD-04, OD-19_
+
+  - [ ] 4.3 [M03-W01] Write property test for content lock isolation (persistence level)
+    - **Property 8: Content lock isolation**
+    - Re-run of 2.19 against the durable store. Transition-level re-run at 4.20.
+    - **Validates: Requirements R22.2, R28.8, R28.9, R52.1, R52.2, R52.5**
+
+  - [ ] 4.4 [M03-W02] Implement manual save/load, Case_Start_Backup and archive timeline restoration
+    - Manual saving at any point, consistent snapshot between commands, load without regeneration, independent never-overwritten Case_Start_Backup written before interactive play, restore ignoring later content/outcomes/archive records, solution not revealed after restore, persisted assignments (state, participants, resources, start time, remaining duration, completion event id) and a generic pending-event snapshot, consistency check versus resume (unavailable resource becomes unable to proceed; invalid references fail the load), career timeline so rewind shows only that timeline's archive records. Recovery-save UX stays unapproved (OD-23, C-06).
+    - _Requirements: R28.5, R28.9, R29.7, R29.8, R29.9, R29.10, R29.11, R46.1, R46.2, R46.3, R46.5, R47.1, R47.2, R47.3, R47.4, R47.5, R47.6, R47.7, R48.6_
+
+  - [ ] 4.5 [M03-W02] Write property test for save and restore round trip
+    - **Property 20: Save and restore round trip**
+    - **Validates: Requirements R46.3, R46.7, R47.2, R47.3, R47.4, R47.6**
+
+  - [ ] 4.6 [M03-W02] Write property test for assignment restore and resume (contract level)
+    - **Property 43: Assignments are restored and resumed exactly once**
+    - Uses generic persisted assignment records and a generic pending-event snapshot with test doubles. Integration re-runs with the real scheduler at 6.21 and with real delegation at 7.8.
+    - **Validates: Requirements R29.6, R29.7, R29.8, R29.9, R29.10, R29.11, R47.7, R48.6, R58.3**
+
+  - [ ] 4.7 [M03-W02] Write property test for solution reveal across restore (integration re-run)
+    - **Property 12: Solution is revealed only after success, and legitimate information is not suppressed**
+    - Re-run of 2.33 against the real Case_Start_Backup and manual save/load of 4.4: restored, failed, rejected and retry states never expose the Solution, and a success state loaded from a save keeps the reveal voluntary.
+    - **Validates: Requirements R32.2, R32.3, R47.5**
+
+  - [ ] 4.8 [M03-W03] (Owner) Decision: generator-version compatibility policy (C-19, R54.12)
+    - Kiro prepares the compatibility table and compares mechanisms behind `IGeneratorResolver`: versioned implementations, declared compatibility mapping, or both. Owner approves which mechanism and which generator versions may be applied to which saves. Policy is verified at 4.24 and defined here before the generator is built.
+    - _Requirements: R22.1, R54.8, R54.9, R54.10, R54.11, R54.12; C-19_
+
+  - [ ] 4.9 [M03-W03] Implement the minimal procedural population generator with persisted realised state
+    - `GenerationScope` with independent random contexts, households within dwelling capacity and authored reservations, residents with homes and workplaces, `SemanticAttributes` for every person including the Player character, persistent wardrobes and possessions, vehicles with registration, `GeneratorVersion` and `IGeneratorResolver`, provenance (generator version, catalogue revisions, inputs) on generated elements only, realised values stored with stable identity, authoring-time candidate review/fix flow, Protected_Surroundings validation (authored or reviewed persons, no uniformly silent residents), generation never as a side effect of rendering, area entry or interviews. Variation between careers and stability within one career.
+    - _Requirements: R22.1, R23.4, R53.1, R53.2, R53.3, R53.4, R53.5, R53.6, R53.7, R53.8, R53.9, R53.10, R54.1, R54.2, R54.3, R54.4, R54.5, R54.6, R54.7, R54.8, R54.9, R55.1, R55.2, R55.3, R55.4, R55.5, R55.6, R55.7, R55.8, R55.9, R55.10, R55.11_
+
+  - [ ] 4.10 [M03-W03] Write property test for stable and reproducible generated state
+    - **Property 22: Generated state is stable and reproducible**
+    - **Validates: Requirements R54.2, R54.3, R54.4, R54.5, R65.4, R68.5**
+
+  - [ ] 4.11 [M03-W03] Write property test for generator version isolation
+    - **Property 44: Generator version isolation**
+    - Contract level: the old-save plus newer-generator fixture and a direct in-case visitor-generation call through `IGeneratorResolver` resolving to the locked version (no scheduler exists yet). Integration re-run with scheduler-driven visitors at 6.12.
+    - **Validates: Requirements R22.1, R22.4, R52.6, R54.2, R54.3, R54.8, R54.9, R54.10, R54.11, R54.12, R56.1**
+
+  - [ ] 4.12 [M03-W03] Write property test for protected surroundings
+    - **Property 25: Protected surroundings are protected**
+    - **Validates: Requirements R53.3, R53.4, R53.5, R53.6, R53.7**
+
+  - [ ] 4.13 [M03-W03] Write property test for semantic attributes and dated history
+    - **Property 26: Semantic attributes are independent of visual representation and respect dated history**
+    - **Validates: Requirements R11.8, R11.9, R55.8, R55.9, R55.10, R55.11, R65.9**
+
+  - [ ] 4.14 [M03-W03] Write property test for generation permissions with the real generator (integration re-run)
+    - **Property 3: Reference, identity and generation-permission validation**
+    - Re-run of 2.10 with the generator of 4.9: the generator never changes `Fixed`, `Excluded` or `IntentionallyUnknown` fields and respects `Constrained` bounds, and the validator rejects generator output that violates a control.
+    - **Validates: Requirements R23.3, R23.5**
+
+  - [ ] 4.15 [M03-W04] (Owner) Decision: persistent consequence variables and life-event categories (OD-18, OD-31)
+    - Kiro proposes the small declared set of consequence variables and initial life-event categories (ageing, moves, employment). Owner approves; decision recorded before the transition is built.
+    - _Requirements: R50.6; OD-18, OD-31_
+
+  - [ ] 4.16 [M03-W04] Build the two-case synthetic fixtures and expansion packages
+    - Case 1 and Case 2 fixtures with strictly ordered windows, a later package with a compatible resident/building, a deliberately future-dated resident and building, a second expansion for mid-case install, an authored dwelling reservation with and without a suitable newly added flat, a contradictory prior-tenancy variant, and case dates spanning a player age increment.
+    - _Requirements: R19.1, R20.3, R51.1, R51.3, R79.2_
+
+  - [ ] 4.17 [M03-W04] Implement the atomic Transition_Service, chronology, housing resolution and age derivation
+    - Prepare, validate, commit as one operation (career state, content lock, Case_Start_Backup); strict official sequence, accepted-failure progression, no rewind of time, `WaitingForNextCase` state, new-career start including later compatible content and excluding future-dated content, next-case integration of missing eligible content only, resolution hierarchy, relocation to a newly added dwelling or a dated move away, rejection of contradictory tenancy, no regeneration of realised elements, newer generator applied only to new content, Player age derived from birth information and world date, permitted consequence variables only.
+    - _Requirements: R19.1, R19.4, R19.6, R49.1, R49.2, R49.3, R49.4, R49.5, R49.6, R49.7, R50.1, R50.2, R50.3, R50.4, R50.5, R50.6, R51.1, R51.2, R51.3, R51.4, R51.5, R51.6, R52.3_
+
+  - [ ] 4.18 [M03-W04] Write property test for identity-preserving transitions
+    - **Property 23: Transition preserves identity and resolves housing safely**
+    - **Validates: Requirements R50.1, R50.3, R51.1, R51.2, R51.3, R51.4**
+
+  - [ ] 4.19 [M03-W04] Write property test for strictly ordered career progression
+    - **Property 24: Career progression is strictly ordered**
+    - **Validates: Requirements R49.1, R49.2, R49.3, R49.7**
+
+  - [ ] 4.20 [M03-W04] Write property test for content lock isolation across transitions (integration re-run)
+    - **Property 8: Content lock isolation**
+    - Re-run of 2.19 and 4.3 with the real Transition_Service (4.17): installing expansion content mid-case changes nothing under the active lock or its Case_Start_Backup, and the next-case transition integrates only eligible missing content.
+    - **Validates: Requirements R28.9, R52.1, R52.2, R52.5**
+
+  - [ ] 4.21 [M03-W04] Write property test for archive access across the career timeline (integration re-run)
+    - **Property 45: Archive access is evaluated at the time of access**
+    - Re-run of 2.26 with archive records produced by played cases, after a transition (4.17) and after restoring an earlier save or the Case_Start_Backup (4.4): access is evaluated against current time, permissions and ContentLock, and records of a later timeline are absent.
+    - **Validates: Requirements R28.13, R28.14, R28.15, R28.16**
+
+  - [ ] 4.22 [M03-W05] Implement failure injection and recovery
+    - Prepare/flush/commit-pointer write protocol, interrupted-write and failed-transition recovery with previous good state, missing or corrupt media and incompatible-revision handling, obsolete asynchronous completions ignored after restore (identified by the session epoch of the `JobStamp` from 2.21, so that M03 does not depend on M02), garbage collection only of unreferenced payloads, failure-injection fixtures for every step.
+    - _Requirements: R48.1, R48.2, R48.3, R48.4, R48.5, R79.3_
+
+  - [ ] 4.23 [M03-W05] Write property test for recoverable interruptions
+    - **Property 21: Interrupted writes and transitions are recoverable**
+    - **Validates: Requirements R48.1, R48.2, R48.3, R50.5**
+
+  - [ ] 4.24 [M03-GATE] Verify persistent career — M03 is achieved when this task passes
+    - Execute the eight-step roadmap integration scenario with the synthetic fixtures (4.16): (1) start Case 1 with later-package content, excluding the future-dated resident and building; (2) save with generated people, belongings and acquired information; (3) install another expansion mid-case and verify nothing changes; (4) reload the save, then restore the Case_Start_Backup and verify original circumstances and generated identities; (5) conclude Case 1 including accepted failure, advance only to Case 2, verify archived records reflect each prior evidence route, expose neither missing evidence nor the solution, and are absent from restored earlier state; (6) satisfy a dwelling reservation with both a new flat and a no-suitable-flat variant, losing no identity, tenancy or statement, and reject contradictory prior occupancy; (7) verify continuity and Case 2 solvability, with correct Player age at each date and after restoring an earlier save; (8) inject a failed save and a failed transition and recover the previous state.
+    - Also verify the Owner-approved generator-version compatibility policy (4.8) with an old save, a newer generator version and a direct in-case visitor-generation call under the locked version (scheduler-driven generation is verified at M05).
+    - Dialogue-dependent persistence checks are not part of this gate (M03 does not depend on M02); they are re-run at M06. Required checks: properties 8 (persistence and transition level), 20, 21, 22, 23, 24, 25, 26, 43 (contract level) and 44 (contract level) green, plus the re-runs of properties 3, 12 and 45 (4.14, 4.7, 4.21); M00 and M01 regression.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M03-GATE); R22, R46 to R56_
+
+- [ ] 5. M04 — Playable visual and asset reference
+  - Goal: Owner-approved style, asset pipeline and measured combined performance before bulk production. Child spec: `sf-visual-reference`. Concept and blockout may start after the M00 gate; completion needs M00, M01 and M02 gates.
+
+  - [ ] 5.1 [M04-W01] (Owner) Provide concept direction and reference material for the Swedish street corner
+    - **Preliminary (permitted before predecessor gates: M01, M02).** May start after M00-GATE (roadmap M04-W01). It produces concept and reference material only and does not complete or replace any gate.
+    - Owner supplies concept art/reference (see `docs/references/`) for the stylised-realism direction: mixed-use building, ground-floor shop, pavement, road, tree, parked car, representative residents, small accessible interior. Kiro records the inputs and the open style questions (palette, level of detail, lighting, material approach). Preliminary work, may start after M00.
+    - _Requirements: R63.8, R63.9, R63.10_
+
+  - [ ] 5.2 [M04-W01] Produce the reference-street blockout with editable sources
+    - **Preliminary (permitted before predecessor gates: M01, M02).** May start after M00-GATE (roadmap M04-W01). Blockout sources only; nothing here is an approved production asset.
+    - Blockout of the reference environment in Blender with editable sources kept apart from runtime exports; a concept image is never treated as a game-ready asset.
+    - _Requirements: R63.1, R63.4, R63.6_
+
+  - [ ] 5.3 [M04-W02] Verify the asset import contract and register; Decision: OD-26 pipeline and OD-06 application
+    - Verify metric scale, axes, pivots, materials, UV approach, collision, navigation, placement and interaction anchors and stable asset mappings by a Blender to Godot round trip; initial reusable building and material kit; asset register with source, creator/method, approval and licence status; apply the OD-06 binary policy; record the OD-26 decisions that belong here (texture workflow, repository policy).
+    - _Requirements: R63.2, R63.3, R63.4, R63.5, R63.7, R68.1, R68.2, R68.3, R68.4; OD-06, OD-26_
+
+  - [ ] 5.4 [M04-W03] Implement presentation bindings and the third-person reference scene
+    - `PresentationBinding` mapping `EntityId` to scene and asset revision, third-person movement, camera and contextual interaction using real domain identities, door and interior movement, identical affordances for equal object types, load/unload tests that never create, destroy or alter the logical entity; decision on interior/street edge presentation (OD-33).
+    - _Requirements: R7.3, R16.5, R64.1, R64.2, R64.3, R64.4, R66.2; OD-33_
+
+  - [ ] 5.5 [M04-W04] Build the character and outfit prototype; (Owner) approve rig decision (OD-26)
+    - Body/appearance families on a shared rig convention, clipping validation for clothing combinations, outdoor-to-indoor outfit transition from owned garment state, semantic-attribute-to-visual mapper that never writes back, colour variants. Owner approves the rig approach.
+    - _Requirements: R55.8, R55.9, R65.1, R65.2, R65.3, R65.5, R65.11; OD-26_
+
+  - [ ] 5.6 [M04-W04] Write property test for the semantic-to-visual mapper (integration re-run)
+    - **Property 26: Semantic attributes are independent of visual representation and respect dated history**
+    - Re-run of the visual-independence clauses of Property 26 with the real mapper of 5.5 and M01 `SemanticAttributes` (complements 4.13 at M03 without depending on it): the mapper never writes back, colour variants and clothing combinations do not change stored attributes, and dated history is respected.
+    - **Validates: Requirements R55.8, R55.9, R65.9**
+
+  - [ ] 5.7 [M04-W05] Prove close inspection and seasonal variants
+    - Readable Swedish text at the close-inspection distance, equal treatment of ordinary and important objects, seasonal tree variant keeping identity and position, document text/dates/names derived from authoritative content and not from image text.
+    - _Requirements: R8.5, R61.3, R66.1, R66.2, R66.3, R66.4, R66.5_
+
+  - [ ] 5.8 [M04-W06] Measure combined rendering and real-model performance
+    - Measure frame time, movement, character presentation, local inference latency and CPU/GPU/memory together with representative residents and the M02 real model, using the separate evaluation harness. Report only measured values. Propose initial supported hardware, responsiveness and asset-budget targets.
+    - _Requirements: R67.1, R67.2, R67.5, R67.6, R67.7; OD-08, C-01_
+
+  - [ ] 5.9 [M04-W06] (Owner) Review the reference scene and approve visual style and performance targets
+    - Owner reviews the playable scene at the intended gameplay camera, approves (or revises) the visual style, the reusable kit and the combined performance targets.
+    - _Requirements: R63.5, R63.10, R67.2_
+
+  - [ ] 5.10 [M04-GATE] Verify visual reference and asset pipeline — M04 is achieved when this task passes
+    - Deliver the Owner-approved playable reference scene, representative editable sources, documented export/import conventions and a measured combined-performance report. Demonstrate a coherent recognisable style at the gameplay camera, usable door and room movement, clothing compatibility and a seasonal variant. A static concept image or an empty-scene frame rate is not sufficient.
+    - Required checks: binding load/unload tests; round-trip import check; the re-run of property 26 (5.6); M00, M01, M02 regression.
+    - **Owner approval:** visual direction and performance targets (5.9). No large-volume asset production is approved before this gate passes.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M04-GATE); R35, R63 to R68_
+
+- [ ] 6. M05 — Game time and living-world simulation
+  - Goal: a small town that stays logically active and consistent when not rendered. Child spec: `sf-world-time`. Depends on M01 and M03 gates.
+
+  - [ ] 6.1 [M05-W01] Implement the authoritative World_Clock and activity-rate configuration
+    - Single `IWorldClock` with injected real-time source, authored historical start, `Advance`/`AdvanceBy`, activity-dependent rates as data, stop at the Case deadline, rate-table validator rejecting careful activities that are not strictly slower than travel and search, technical waiting never charged.
+    - _Requirements: R57.1, R57.2, R57.3, R57.4, R57.5, R57.6, R57.12, R33.2_
+
+  - [ ] 6.2 [M05-W01] Write property test for careful-activity rates
+    - **Property 16: Careful activities run at a lower rate than travel and search**
+    - **Validates: Requirements R57.2, R57.3, R57.4**
+
+  - [ ] 6.3 [M05-W01] (Owner) Decision: time rules and awaited-response behaviour (OD-14, OD-14a)
+    - Kiro builds a prototype behind `IAwaitedResponseTimePolicy` (contract from 2.21 in M01; this task does not depend on M02) and compares every viable alternative A to E (A interview rate continues with a latency guard; B hold; C bounded game-time budget; D another prototype rule; E assigned simulated conversational duration independent of latency) using `ScriptedAwaitedJob` (2.21) and the World_Clock of 6.1 under fast and slow latency schedules. The parameterised conformance template checks R57.10: continuous activity-dependent time, no deadline crossing or lost opportunity from latency alone, no penalty for reading or typing speed, no disadvantage on slower hardware.
+    - Owner decides OD-14a and records initial game time, pause and menu rules, rates and explicit action durations (OD-14). No alternative is assumed before this decision (R57.11). Confirmation with the real model is done at 7.10.
+    - _Requirements: R57.8, R57.9, R57.10, R57.11; OD-14, OD-14a, C-18_
+
+  - [ ] 6.4 [M05-W02] Implement the Event_Scheduler
+    - Persisted `ScheduledEvent` with `CreationSeq`, layered deterministic order (deadline closure first, topological order over declared dependencies with priority only among unordered events, persisted tie-break), triggered events at the same instant, exactly-once execution with idempotency, execution of off-screen and accelerated events, per-instant unit of work with atomic abort at a configurable event/chain-depth bound (events, never real time), authored weather transitions, evidence deterioration/availability that never alters acquired records, colleague completions, tip and interview availability events.
+    - _Requirements: R34.1, R34.2, R34.3, R34.5, R58.1, R58.2, R58.3, R58.4, R58.5, R58.6, R58.7, R58.8, R58.9, R58.10, R58.11, R58.14, R58.15, R58.16_
+
+  - [ ] 6.5 [M05-W02] (Owner) Decision: numeric same-instant runtime bound (OD-37)
+    - Kiro measures representative and adversarial event chains and proposes the numeric limits (events per instant, chain depth) as technical configuration, not gameplay. Owner approves the values; the validator must not accept content that depends on the bound.
+    - _Requirements: R58.17, R58.18; OD-37_
+
+  - [ ] 6.6 [M05-W02] Extend the validator with ordering and same-instant fault classes
+    - Reject dependency cycles, dependencies ordering a completion before deadline closure, conflicting simultaneous effects with no declared order or independence, statically determinable same-instant trigger cycles, and content whose behaviour depends on the runtime bound. Extend the Property 34 generators accordingly.
+    - **Property 34: Scenario and world-semantic validation** (extension of 2.16)
+    - **Validates: Requirements R58.6, R58.12, R58.13, R58.18**
+    - _Requirements: R58.6, R58.12, R58.13, R58.18_
+
+  - [ ] 6.7 [M05-W02] Write property test for scheduler exactly-once and invariance
+    - **Property 14: Scheduler exactly-once, step invariance and save invariance**
+    - **Validates: Requirements R34.1, R58.1, R58.3, R58.7, R58.8, R58.9**
+
+  - [ ] 6.8 [M05-W02] Write property test for simultaneous-event ordering
+    - **Property 39: Simultaneous events have a deterministic order**
+    - **Validates: Requirements R58.2, R58.5, R58.6, R58.10, R58.11, R58.12**
+
+  - [ ] 6.9 [M05-W02] Write property test for the same-instant bound
+    - **Property 47: Exceeding the same-instant bound aborts the instant atomically**
+    - **Validates: Requirements R58.14, R58.15, R58.16, R58.17, R58.18**
+
+  - [ ] 6.10 [M05-W03] Implement resident presence, routines, journeys and bounded visitors
+    - Logical homes, workplaces, availability periods, routines, arrivals and departures, abstract off-map trips, unmodelled interiors as valid logical locations, scenario overrides limited to their interval, `Journey` records, visitors generated only by scheduler events under the Content_Lock and its generator version, protected bookings and observations untouched, recorded visitors keep identity. Decision: visitor bounds and retention of unobserved visitors (OD-22; not Owner-gated).
+    - _Requirements: R52.3, R56.1, R56.2, R56.3, R56.4, R56.5, R56.6, R56.7, R59.1, R59.2, R59.5; OD-22_
+
+  - [ ] 6.11 [M05-W03] Write property test for in-case visitors
+    - **Property 32: Visitors generated during a Case respect the lock and protected facts**
+    - **Validates: Requirements R52.6, R56.1, R56.2, R56.3, R56.4**
+
+  - [ ] 6.12 [M05-W03] Write property test for generator isolation with scheduler-driven visitors (integration re-run)
+    - **Property 44: Generator version isolation**
+    - Re-run of 4.11 with visitors generated by scheduled arrival events (6.10): after a newer generator version is installed, a visitor generated during an active Case resolves to the locked generator version, and the result is stable across save and reload.
+    - **Validates: Requirements R52.6, R54.8, R54.10, R56.1**
+
+  - [ ] 6.13 [M05-W04] Implement fidelity and presentation coordination
+    - Nearby physical actors versus logical off-screen activity, preserved location, travel time, identity and possessions across load/unload, materialisation at the logical position, validator rule that ordinary movement cannot create an uncontrolled case-critical witness, no per-resident language-model agents.
+    - Presentation is reached through a presentation port with a test-double presenter, so M05 does not depend on M04. The real Godot bindings are integrated at M06.
+    - _Requirements: R59.3, R59.4, R59.5, R59.6, R62.2_
+
+  - [ ] 6.14 [M05-W04] Write property test for fidelity changes
+    - **Property 31: Fidelity changes preserve consequential presence**
+    - **Validates: Requirements R59.2, R59.3, R59.4**
+
+  - [ ] 6.15 [M05-W05] (Owner) Decision: sleep, fatigue and waiting balancing values (OD-14, remaining part)
+    - Kiro prototypes with the World_Clock (6.1), the Event_Scheduler (6.4) and the activity-rate table from 6.3: amount of required sleep, fatigue and availability effects, waiting policy and consequences of night work, and compares alternatives on a synthetic night-work scenario under the single difficulty level. Owner approves; values are recorded before 6.16 is implemented.
+    - _Requirements: R57.8, R60.1, R60.6; OD-14_
+
+  - [ ] 6.16 [M05-W05] Implement sleep, waiting, deadline closure and pending-AI time policy
+    - Required sleep with player-chosen timing and night work, manageable fatigue/availability abstraction (balancing values decided at 6.15), no hunger or private life, mandatory deadline closure by the police chief distinct from prosecutor rejection, earlier authored closure conditions, closure ordered before pending completions, success never converted to failure, closure offers accepted failure or restore with non-spoiling feedback, clock jumps and late assignment results cannot bypass closure, background jobs never pause the clock.
+    - _Requirements: R29.6, R33.1, R33.2, R33.3, R33.4, R33.5, R33.6, R33.7, R41.5, R57.7, R60.1, R60.2, R60.3, R60.4, R60.5, R60.6_
+
+  - [ ] 6.17 [M05-W05] Write property test for deadline closure
+    - **Property 13: The clock never crosses the deadline unclosed**
+    - **Validates: Requirements R29.6, R33.1, R33.2, R33.3, R33.4**
+
+  - [ ] 6.18 [M05-W05] Write property test for background processing
+    - **Property 40: Background processing never pauses the world**
+    - Uses `ScriptedAwaitedJob` from 2.21 as the pending background job, so this test has no dependency on M02.
+    - **Validates: Requirements R41.5, R57.7**
+
+  - [ ] 6.19 [M05-W05] Write property test for technical waiting with the real World_Clock (integration re-run)
+    - **Property 15: Technical waiting adds no game time**
+    - Re-run of 2.22 with the real World_Clock (6.1) and Event_Scheduler (6.4) and the `ScriptedAwaitedJob`, under every latency schedule and with the awaited-response policy chosen at 6.3: clock advance depends only on activity rate and explicit durations.
+    - **Validates: Requirements R41.5, R57.6**
+
+  - [ ] 6.20 [M05-W06] Implement scheduled colleague activity and authored environment state
+    - Scheduled colleague work with completion notifications through the scheduler and the persisted assignment state machine, inexpensive predictable behaviour, `EnvironmentState` with separate season, weather, daylight and ground state, scenario-prescribed values, deterioration recorded off-screen without changing earlier photographs.
+    - _Requirements: R29.1, R29.2, R29.3, R29.4, R61.1, R61.2, R61.3, R61.4, R62.1, R62.2, R62.3_
+
+  - [ ] 6.21 [M05-W06] Write property test for assignment restore with the real scheduler (integration re-run)
+    - **Property 43: Assignments are restored and resumed exactly once**
+    - Re-run of 4.6 with the real Event_Scheduler and colleague work of 6.20: a save taken while an assignment completion event is pending restores with remaining duration, resources and completion event id intact, and the completion executes exactly once, including when it crosses the deadline closure.
+    - **Validates: Requirements R29.7, R29.8, R29.9, R47.7, R58.3**
+
+  - [ ] 6.22 [M05-W06] Write property test for acquired records under scheduled deterioration (integration re-run)
+    - **Property 10: Reading is not acquiring, and acquired records are immutable**
+    - Re-run of 2.24 with scheduler-driven evidence deterioration and availability events (6.4, 6.20): events change the state of sources but never alter an acquired record or earlier photograph.
+    - **Validates: Requirements R24.1, R34.5**
+
+  - [ ] 6.23 [M05-W06] Write property test for deadline closure with scheduled colleague work (integration re-run)
+    - **Property 13: The clock never crosses the deadline unclosed**
+    - Re-run of 6.17 with the real scheduled colleague work of 6.20: results that complete at or after the deadline, and clock jumps by sleep or waiting, cannot bypass closure, and an earlier success is never converted to failure.
+    - **Validates: Requirements R29.6, R33.1, R33.2, R33.3**
+
+  - [ ] 6.24 [M05-W06] Write property test for prescribed environment
+    - **Property 33: Prescribed environment is never overridden**
+    - **Validates: Requirements R61.1, R61.2, R61.4**
+
+  - [ ] 6.25 [M05-GATE] Verify living-world time — M05 is achieved when this task passes
+    - In a compact test environment: several residents move between ordinary activities; a colleague's work and an authored environmental/evidence event occur off-screen; the player switches between travel and careful examination or interview with consistent time effects. Save and restore pending activities without skipped or repeated events.
+    - Demonstrate the chosen sleep mechanism and controlled night work. Test mandatory closure at and when crossing the hard deadline, including unresolved supplementation, pending work, save/reload and earlier success; no solution access on failure and no conversion of success to failure. Test an earlier closure condition separately and a fixture without it staying open until its own deadline. Verify retry and accepted-failure progression to the later authored case start.
+    - Required checks: properties 13, 14, 16, 31, 32, 33, 34 (extended), 39, 40, 47 green, plus the re-runs of properties 10, 13, 15, 43 and 44 (6.22, 6.23, 6.19, 6.21, 6.12); OD-14, OD-14a, OD-14 sleep and fatigue (6.15) and OD-37 decisions recorded; M01 and M03 regression. M05 does not depend on M02.
+    - Not required: traffic, broad life simulation, all seasonal assets.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M05-GATE); R33, R34, R56 to R62_
+
+- [ ] 7. M06 — Integrated 3D investigation vertical slice
+  - Goal: first genuine playable investigation loop in Godot, internal and synthetic. Child spec: `sf-vertical-slice`. Depends on M02, M03, M04 and M05 gates.
+
+  - [ ] 7.1 [M06-W01] Implement case launch, player character and third-person navigation
+    - Start the synthetic Case in a small accessible environment: `CreatePlayerCharacter` command with simple supported appearance and age choices (or representative equivalents; scope approved at 8.7, OD-34), Semantic_Attributes stored independently of visuals, stable identity bindings, navigation. Case_Start_Backup written before play.
+    - _Requirements: R47.1, R64.1, R65.6, R65.7, R65.9, R69.1, R69.7_
+
+  - [ ] 7.2 [M06-W01] Build the synthetic vertical-slice content
+    - Synthetic Case content for the slice: small environment, a modelled private interior with consent/authorisation path, ordinary and authored objects, several residents, authored and prior-played archive fixtures, a colleague task. States that it is neither the official first Mystery nor a release.
+    - _Requirements: R69.4, R69.6, R79.1_
+
+  - [ ] 7.3 [M06-W02] Implement physical interaction, evidence handling, access control and custody; Decision: OD-12 basic permissions
+    - Inspect ordinary and authored objects, read a note in place, photograph or collect when allowed, review the acquired archive record, later examine a secured object at an accessible examination location (the Journal holds records, not virtual access), consent/authorisation for private spaces with request, decision and action as separate events, authored examination results with cost, provenance and limitations.
+    - Record the basic permission rules decision (OD-12; Owner approval).
+    - _Requirements: R24, R25, R26.1, R26.2, R26.3, R26.4, R26.5, R30.1, R30.2, R30.6, R30.7, R35.1, R35.2; OD-12_
+
+  - [ ] 7.4 [M06-W02] Write property test for per-category permissions
+    - **Property 28: Permissions are enforced per category**
+    - Contract level for R30.3 to R30.5: categories registered by the test itself (including one that requires prosecutor approval) exercise the per-category decision model. The telephone and financial categories are re-run at 15.3.
+    - **Validates: Requirements R30.1, R30.3, R30.4, R30.5**
+
+  - [ ] 7.5 [M06-W03] Implement the in-world free interview and transcript UI
+    - Approach one person at a time, free written Swedish through the real dialogue mechanism, optional suggested questions from public details and acquired material only, evidence presentation, exact transcripts, delegated interviews recorded independently, ordinary resident interaction.
+    - _Requirements: R7.5, R37, R42, R44.1, R44.2, R44.3, R69.1_
+
+  - [ ] 7.6 [M06-W04] Implement the investigation journal, field access and archive lookup; Decisions: OD-11, OD-27
+    - Swedish Journal at the police-station computer with acquired records, separate notes and limited field access, no hidden truth or automatic deductions, archive search over authored and prior-played fixtures with provenance and no spoiler metadata.
+    - Record decisions on Journal automation and field access (OD-11) and archive search fields and request workflow (OD-27), Owner approval.
+    - _Requirements: R8.1, R27.1, R27.2, R27.3, R27.4, R27.5, R27.6, R28; OD-11, OD-27_
+
+  - [ ] 7.7 [M06-W05] Implement delegation, assignments and specialist examination; Decision: OD-13
+    - Delegate a task with time, availability, provenance and completion; delegated interview or examination with case-defined uncertainty; qualitative advice from acquired records only; re-verify assignment restore against 4.4 in the 3D slice.
+    - Record the level of Player control over delegated questioning (OD-13; Owner approval).
+    - _Requirements: R7.2, R26.2, R26.3, R29.1, R29.2, R29.3, R29.4, R29.5, R44.1, R44.4; OD-13_
+
+  - [ ] 7.8 [M06-W05] Write property test for assignment restore with real delegation (integration re-run)
+    - **Property 43: Assignments are restored and resumed exactly once**
+    - Re-run of 4.6 and 6.21 with the delegation commands of 7.7: delegated interviews and examinations restore with their persisted state and complete exactly once, and a resource that became unavailable leaves the assignment unable to proceed without losing it.
+    - **Validates: Requirements R29.6, R29.10, R29.11, R47.7, R48.6**
+
+  - [ ] 7.9 [M06-W06] Implement prosecutor submission, supplementation, success reveal and retry; Decision: OD-10 interface
+    - Player-facing selection of suspect and supporting records (OD-10 interface; Owner approval), qualitative feedback requesting supplementation, success without compulsory reconstruction, optional solution viewing after success only, unsuccessful outcome with Case_Start_Backup retry.
+    - _Requirements: R31, R32, R47, R69.2, R69.3; OD-10_
+
+  - [ ] 7.10 [M06-W07] Run integration regression in the 3D slice
+    - Verify clock, world identity, saves and content locks, pending AI cancellation, evidence preservation and local processing together. Re-measure combined performance against the 5.9 targets. Confirm the OD-14a policy with the real model and fast/slow latency (R57.10). Repeat the M03 persistence checks against the real dialogue interface through the re-run tasks 7.11, 7.12, 7.13, 7.14, 7.8 and 7.15.
+    - _Requirements: R16, R41, R57.10, R67.3, R69.5_
+
+  - [ ] 7.11 [M06-W07] Write property test for technical waiting in the integrated slice (integration re-run)
+    - **Property 15: Technical waiting adds no game time**
+    - Re-run of 2.22 with the real job queue (3.13), the World_Clock (6.1) and the real local model in the 3D slice: awaited interviews with real latency add no game time beyond the policy chosen at 6.3.
+    - **Validates: Requirements R41.5, R57.6**
+
+  - [ ] 7.12 [M06-W07] Write property test for invalid commands and stale results across restore (integration re-run)
+    - **Property 17: Invalid commands and stale results do not change state**
+    - Re-run of 3.15 across manual restore and case-start restore: a completion issued before a restore or after leaving an interview is discarded without state change, and invalid commands stay rejected through the 3D command path.
+    - **Validates: Requirements R16.7, R41.4, R48.5**
+
+  - [ ] 7.13 [M06-W07] Write property test for delayed interview responses across restore (integration re-run)
+    - **Property 42: Delayed interview responses are accepted only against the current state**
+    - Re-run of 3.14 with the persistence of 4.4: a save made with an uncommitted provider response never stores it as an accepted statement, and a response arriving after restore or interview change is discarded.
+    - **Validates: Requirements R40.10, R40.11, R40.12, R41.7, R48.5**
+
+  - [ ] 7.14 [M06-W07] Write property test for disclosure and history with generated residents (integration re-run)
+    - **Property 48: Historical retrieval does not override knowledge, belief or disclosure**
+    - Re-run of 3.9 with residents produced by the generator of 4.9: a generated resident discloses only what the stored profile and dated history permit, and retrieval of dated history does not grant knowledge.
+    - **Validates: Requirements R11.12, R55.11**
+
+  - [ ] 7.15 [M06-W07] Write property test for save and restore with interview state (integration re-run)
+    - **Property 20: Save and restore round trip**
+    - Re-run of 4.5 with real interview transcripts, media payloads and 3D-slice state: save, restore and case-start restore reproduce the observable state without regenerating anything.
+    - **Validates: Requirements R46.3, R46.7, R47.2, R47.3, R47.4, R47.6**
+
+  - [ ] 7.16 [M06-W07] (Owner) Review the vertical slice
+    - Owner plays the slice and confirms the player, not a model or label, performs the deduction (R7.6).
+    - _Requirements: R7.6, R69.1_
+
+  - [ ] 7.17 [M06-GATE] Verify integrated investigation — M06 is achieved when this task passes
+    - A tester enters the world, explores, secures information, freely questions people, organises evidence, requests colleague work, makes a reasoned submission and reaches the correct outcome with no developer editing of game state. The tester can also make an insufficient or incorrect submission, receive non-spoiling feedback and recover through save or retry.
+    - Verify on-site reading versus preserved records, later physical examination at an accessible location, single-interviewee transcripts, basic archive retrieval from authored and prior-played fixtures, success-only solution reveal, consent/authorisation path. This is an internal synthetic slice, not Case 1 or a release.
+    - Required checks: property 28 (contract level) and the M06 re-runs of properties 15, 17, 20, 42, 43 and 48 green, and all earlier properties; M02, M03, M04, M05 regression.
+    - **Owner approval:** Owner review of the slice (7.16).
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M06-GATE); R24 to R32, R37, R42 to R44, R47, R64, R69_
+
+- [ ] 8. M07 — First mystery and town production plan
+  - Goal: Owner-approved first case, mechanics, geography and release profile. Child spec: `sf-case-one`. Outlines may start early; the gate depends on M04 and M06 gates. **Kiro does not invent the Case 1 story, start, deadline or year.**
+
+  - [ ] 8.1 [M07-W01] (Owner) Provide the Case 1 outline
+    - **Preliminary (permitted before predecessor gates: M04, M06).** Owner input that may be provided after M00-GATE. It does not complete or replace any gate.
+    - Owner provides start and mandatory latest completion deadline, opening circumstances (murder or disappearance), true sequence, persons and roles, motives, information sources, ordinary misleading material, conclusion and success/failure conditions. Preliminary input; may be provided before M07 gate work begins.
+    - _Requirements: R70.1, R70.2; OD-16, C-11_
+
+  - [ ] 8.2 [M07-W01] Record Case 1 protected truth separately and validate its chronology
+    - Store Owner-provided protected truth apart from the player-facing description using the content schema, and validate start/deadline against the chronology rules. Nothing is invented; gaps are returned to the Owner.
+    - _Requirements: R20.1, R20.2, R70.2_
+
+  - [ ] 8.3 [M07-W02] (Owner) Provide evidence and witness design
+    - **Preliminary (permitted before predecessor gates: M04, M06).** Owner input that may be provided after M00-GATE and 8.1. It does not complete or replace any gate.
+    - Owner defines qualitative submission requirements, valid alternative paths, contradictions, missed opportunities, the Protected_Surroundings extent, which people and facts are authored or reviewed, and any archived investigations used (source, availability, mechanics).
+    - _Requirements: R53.3, R53.5, R70.3_
+
+  - [ ] 8.4 [M07-W02] Encode the evidence design as validation fixtures and acceptance scenarios
+    - Express the Owner design as sufficiency combinations, counter-evidence relations, protected-surroundings declarations and archive availability rules that the validator can check; no optional prior-case record is made essential without an alternative.
+    - _Requirements: R28.11, R31.4, R53.3, R53.7, R70.3_
+
+  - [ ] 8.5 [M07-W03] (Owner) Approve the implicit onboarding design
+    - Kiro drafts natural situations introducing station, journal, physical investigation, questioning, authorisation and colleagues without conspicuous tutorial or revealed deductions, with manageable resources and time under the single difficulty level; Owner approves.
+    - _Requirements: R70.4, R72.3_
+
+  - [ ] 8.6 [M07-W04] (Owner) Decision: town plan and accessible interiors (OD-36)
+    - Kiro prepares the compact town layout proposal, fixed landmarks, addresses, interior list and indicative expansion plan weighing long-term reuse, and whether a railway station is needed. Owner approves; required versus ambience versus future interiors are distinguished (C-12).
+    - _Requirements: R70.5, R70.8, R71.3, R71.4, R71.10; OD-36_
+
+  - [ ] 8.7 [M07-W05] (Owner) Decision: release profile, mechanics traceability and pull-forward list (OD-17, OD-34)
+    - Kiro maps every mechanic the approved story needs to a proven capability or an M14 work package and proposes the public profile (recommended: includes M10 and M11) and the alpha player-creation scope (OD-34). The complete public-release creation scope is confirmed later at 13.2. Owner decides.
+    - **Required step: pull-forward closure.** For each M14 capability selected, Kiro moves its whole closure and not only the headline task: (i) the M14 implementation task; (ii) every M14 task in its `after` list; (iii) every Decision task that gates it, with its Owner approval; (iv) every property-based, re-run and integration task that verifies it. Default closures: access, search and arrest decisions = 15.1; telephone and financial records = 15.1, 15.2, 15.3; specialist analysis and archive search = 15.4; public communication, tips and information transfer = 15.5, 15.6, 15.7, 15.8; team resources and guidance = 15.9; richer social and evidential conditions = 15.10; complex case structure and multiple culpable persons = 15.11, 15.12. Task 15.13 (aggregate fixtures and regression) is never pulled forward; fixtures for a selected mechanism are created inside that mechanism's own tasks.
+    - Kiro then (a) lists the selected tasks in `pulledForward` of the Task Prerequisites section, (b) places them after the M07 gate (8.10) and before 10.3 in the Task Dependency Graph, (c) adds them to the `after` lists of 10.3, the M09 gate (10.9) and the M12 gate (13.13), (d) updates the Milestone_Tracker, and (e) re-runs the traceability validator (1.10).
+    - **No circular dependency.** M09-GATE and M12-GATE depend on the individual pulled-forward tasks and never on M14-GATE (15.14). M14-GATE depends on M09-GATE (10.9) and re-verifies the pulled-forward capabilities together with the rest of M14 as regression. The validator rejects any dependency path from 15.14 to 10.3, 10.9, 13.13 or a pulled-forward task.
+    - Task 8.7 is not complete until the steps above are done. If M10 or M11 is deferred, record Deferred_Scope with its own gate and remove the 13.3 and 13.13 dependency for that capability only.
+    - _Requirements: R3.9, R4.2, R4.3, R4.7, R70.6, R74.11; OD-17, OD-34_
+
+  - [ ] 8.8 [M07-W06] Create the asset and validation register for Case 1
+    - Bounded list of required asset families, models, authored records, reusable materials, AI character profiles and ordinary generation controls, with acceptance scenarios, permitted earlier/later states and approval responsibilities; package separation for town and case.
+    - _Requirements: R17.1, R17.6, R70.5, R70.8_
+
+  - [ ] 8.9 [M07-W05] (Owner) Approve the first-case production plan
+    - Owner approves outline, investigation logic, intended mechanics, initial geography, public-release profile and the single difficulty level. Recorded as the Owner-approval input of 8.10.
+    - _Requirements: R70.7, R4.2_
+
+  - [ ] 8.10 [M07-GATE] Approve first-case production plan — M07 is achieved when this task passes
+    - Verify that the Owner approved the Case 1 outline, investigation logic, mechanics, initial geography and release profile (8.9), that the single difficulty level is confirmed (no selectable presets), that all story-required functionality is either proven already or linked to an explicit prerequisite work package and gate (8.7), and that the production list needs no full city or unrelated simulation.
+    - Required checks: traceability from story mechanics to tasks reviewed; M04 and M06 regression.
+    - **Owner approval:** Case 1 plan and release profile.
+    - Large scenario-dependent production must not start if story, setting or mechanics are unresolved. Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M07-GATE); R4, R53, R70_
+
+- [ ] 9. M08 — Initial playable town and persistent population
+  - Goal: compact, populated town centre for Case 1. Child spec: `sf-case-one`. Depends on M03, M04, M05 and M07 gates. Content follows the Owner-approved plan (8.6, 8.8) and invents no story.
+
+  - [ ] 9.1 [M08-W01] Build the authored town structure and the town package skeleton
+    - Approved area (square, town hall, police station, mixed-use apartment buildings, office premises, town hotel, restaurant/pub, river boundary; railway station only if approved) with stable addresses, spatial containment, locations as logical places and dated historical definitions, as a separately versioned town package.
+    - _Requirements: R17.1, R35.1, R35.4, R35.5, R71.1, R71.8, R71.9_
+
+  - [ ] 9.2 [M08-W02] Produce modular assets and approved accessible interiors
+    - Approved interiors under existing building identities, exterior-only buildings keeping addresses and future-compatible anchors (C-12), reviewed geometry and reusable modules, equal quality for ordinary and relevant objects.
+    - _Requirements: R19.4, R35.2, R35.3, R66.2, R71.2, R71.3, R71.4_
+
+  - [ ] 9.3 [M08-W03] Populate authored and generated residents with ordinary contents
+    - Authored/reviewed relevant residents plus persistent generated households with homes, workplaces, wardrobes, furniture and possessions, validated placement, compatible appearance, stable persistence.
+    - _Requirements: R55.1, R55.2, R55.3, R55.5, R55.6, R65.1, R65.3, R71.5_
+
+  - [ ] 9.4 [M08-W04] Implement businesses, visitors and daily life
+    - Shops, workplaces, public locations, hotel visitors under the case-locked generator, plausible schedules and access restrictions, free dialogue with any available resident regardless of importance, controlled ordinary generated observations, ambience irrelevant to the investigation.
+    - _Requirements: R35.5, R56.1, R56.2, R59.1, R59.6, R71.5, R71.6_
+
+  - [ ] 9.5 [M08-W05] Apply first-case season, weather and vehicle ambience; measure production performance
+    - First-case season/time/weather, vegetation and parked-vehicle ambience, navigation, scale, access and readability checks, integrated real-model performance with representative resident counts against the approved targets, approved interior-binding contracts.
+    - _Requirements: R61.1, R61.2, R61.3, R64.4, R67.3, R67.4, R71.5_
+
+  - [ ] 9.6 [M08-W06] Publish and validate the town and catalogue packages; test several generated careers
+    - Separately versioned validated town and catalogue packages, generated backgrounds verified across several careers, consistency checks and state preservation on reload.
+    - _Requirements: R17.1, R17.6, R21.3, R71.7, R79.4_
+
+  - [ ] 9.7 [M08-W06] (Owner) Review the first playable town
+    - Owner reviews the town for coherence, ordinary-life feel and scope.
+    - _Requirements: R71.8_
+
+  - [ ] 9.8 [M08-GATE] Verify first playable town — M08 is achieved when this task passes
+    - The approved central area is navigable and coherently populated, with the station and investigation-location interiors required by the plan. Ordinary citizens are encountered and approached for free dialogue; the town reads as a town and not a collection of clues; not every building needs an interior; assets, generated state, scene bindings and performance meet the approved scope; the area was not enlarged to compensate for emptiness.
+    - Required checks: package validation (9.6) green; generated-background consistency across careers; M03, M04, M05, M07 regression.
+    - **Owner approval:** Owner review of the town (9.7).
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M08-GATE); R35, R55, R59, R71_
+
+- [ ] 10. M09 — Complete introductory mystery (internal alpha)
+  - Goal: Case 1 end to end for internal testing. Child spec: `sf-case-one`. Depends on M06, M07 and M08 gates plus every M14 capability selected at 8.7. Story content comes only from the Owner-approved plan.
+
+  - [ ] 10.1 [M09-W01] Implement Case 1 as a separately versioned Mystery package
+    - Authored events, characters and knowledge (PNI, authored lies), initial resources, evidence, restrictions, weather/time, evaluation rules, archive availability and mandatory deadline, referencing shared town residents and locations without duplication.
+    - _Requirements: R17.1, R17.6, R72.1, R70.2_
+
+  - [ ] 10.2 [M09-W02] Implement protected and ordinary surroundings
+    - Reviewed neighbours, witnesses, absent persons and controlled red herrings; non-critical generated population and items without contradictions or clue markers; validator check that generated activity cannot intersect protected observations.
+    - _Requirements: R53.3, R53.4, R53.6, R53.7, R53.8, R53.9, R72.2_
+
+  - [ ] 10.3 [M09-W03] Complete the required investigation flow including pulled-forward M14 capabilities
+    - Implement every mechanic the approved Case 1 needs: access conditions, collection/photography, interviews, records, colleague assignments, specialist findings and prosecutor feedback. Execute the M14 closure selected at 8.7 (the tasks listed in `pulledForward`, under their own M14-Wxx IDs). They are prerequisites of this task; no placeholder mechanic remains.
+    - _Requirements: R3.9, R72.2, R72.5_
+
+  - [ ] 10.4 [M09-W04] Implement natural guidance, player creation scope, interface access and sleep handling
+    - Colleague and context-based introduction of tools without solving the case, player appearance and age at the approved alpha scope, station and field interface accessibility, sleep and time handling in context.
+    - _Requirements: R60, R65.7, R72.3, R72.9_
+
+  - [ ] 10.5 [M09-W05] Verify failure, retry and completion paths
+    - Successful submission without reconstruction; near-sufficient submission needing further work; wrong accusation; authored failure including police-chief closure (in a supporting fixture if Case 1 does not use it); solution viewing only after success and never automatic; no perpetrator or decisive undiscovered evidence revealed on failure; free saves and independent restore of the start backup.
+    - _Requirements: R32, R33, R34, R47, R72.6_
+
+  - [ ] 10.6 [M09-W06] (Owner) Arrange blind playtesting
+    - Owner supplies testers who do not know the solution; Kiro prepares build, session protocol, logging and a review form focused on questions, evidence acquisition, uncertainty, time pressure, inhabitants and guidance.
+    - _Requirements: R7.6, R72.4_
+
+  - [ ] 10.7 [M09-W06] Analyse playtests, fix logical gaps and sample generated worlds
+    - Fix accidental omissions through content tests and never by exposing the answer; run several eligible generated worlds; confirm more than one valid route where the scenario permits.
+    - _Requirements: R53.10, R72.4, R72.5, R72.7_
+
+  - [ ] 10.8 [M09-W06] (Owner) Review gameplay and Case logic
+    - Owner reviews gameplay and case logic against the intended feeling of personally solving the mystery.
+    - _Requirements: R7.6, R72.8_
+
+  - [ ] 10.9 [M09-GATE] Verify complete internal Case 1 — M09 is achieved when this task passes
+    - A player without prior knowledge of the solution begins and completes Case 1 from start to prosecutor handover through the implemented interfaces without developer assistance or manual state intervention. Where the scenario permits, more than one valid route succeeds. Implicit onboarding and credible ambience are present, and it is a genuine case and not a feature test.
+    - Required checks: all pulled-forward M14 tasks selected at 8.7 are complete and verified by their own acceptance, property and integration tasks (not through M14-GATE, which depends on this gate); failure/retry paths (10.5); player creation at alpha scope; M06, M07, M08 regression.
+    - The alpha may be text-only with limited transport and must not be presented as the finished public feature set if M10/M11 remain mandatory in the approved profile.
+    - **Owner approval:** Owner review of gameplay and Case logic (10.8).
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M09-GATE); R32, R47, R53, R60, R65, R72_
+
+- [ ] 11. M10 — Local Swedish speech and interview recordings
+  - Goal: spoken Swedish through the same controlled interview path. Child spec: `sf-speech`. Depends on M02 and M06 gates. The evaluation spike may start early.
+
+  - [ ] 11.1 [M10-W01] Spike: evaluate offline Swedish speech recognition and synthesis candidates
+    - **Preliminary (permitted before predecessor gates: M02, M06).** May start after M00-GATE (roadmap M10-W01). It is a measurement spike and does not complete or replace any gate.
+    - Preliminary technical spike (may start after M00): run candidates on representative hardware, measure accuracy on names, numbers, times and negations, latency and resource use; report only measured values. Add speech cases to the evaluation corpus.
+    - _Requirements: R45.7, R67.5; OD-21b, OD-30_
+
+  - [ ] 11.2 [M10-W01] (Owner) Decision: speech engines, audio retention and microphone interaction (OD-21b)
+    - Kiro presents the spike results and alternatives; Owner decides engines, voice selection, retention of recordings and recording interaction; licences recorded (OD-30). Setup and failure feedback are defined in Swedish.
+    - _Requirements: R45.4, R45.5, R45.7; OD-21b, OD-30_
+
+  - [ ] 11.3 [M10-W02] Implement speech input with review and correction
+    - `ISpeechRecognizer` adapter, word-level confidence, reviewable text, mandatory review where names, numbers, times or negations may have changed, routing through the existing interpretation and authorisation path, typed input always available.
+    - _Requirements: R45.1, R45.2, R45.5, R45.6_
+
+  - [ ] 11.4 [M10-W02] Write property test for uncorrected speech text
+    - **Property 30: Uncorrected speech text creates no effect**
+    - **Validates: Requirements R45.2, R45.6**
+
+  - [ ] 11.5 [M10-W03] Implement speech output of accepted answers
+    - `ISpeechSynthesizer` voicing exactly the accepted text; no lip-synchronisation or advanced emotional performance required; modest voice catalogue.
+    - _Requirements: R45.3, R45.5_
+
+  - [ ] 11.6 [M10-W04] Implement interview recording and transcript retention
+    - Preserve delivered questions and statements with provenance and the approved audio retention, stored through the media-payload mechanism, compatible with manual saves, restore and text interviews.
+    - _Requirements: R42.1, R42.2, R45.4, R46.6_
+
+  - [ ] 11.7 [M10-W05] Test local concurrency and failure handling
+    - Speech, dialogue inference, rendering and background jobs together; failed recognition, wrong names or numbers, unavailable services, cancellation and pending work without duplicate state changes; performance on the agreed hardware.
+    - _Requirements: R41.1, R41.3, R41.4, R45, R67.3_
+
+  - [ ] 11.8 [M10-GATE] Verify speech-enabled interviews — M10 is achieved when this task passes
+    - A player conducts a representative interview in spoken Swedish, corrects a significant misrecognition, hears the accepted response and reviews the recording and transcript through the investigation records. Typed input remains available. Grounding and knowledge constraints are identical for text and speech, and all processing is local in ordinary play. Required performance and usability targets are met on the agreed hardware.
+    - Required checks: property 30 green; M02 and M06 regression.
+    - Not required: advanced voice performance or emotional animation. No Owner approval is stated beyond decisions at 11.2.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M10-GATE); R45_
+
+- [ ] 12. M11 — Personal driving and colleague-assisted transport
+  - Goal: choose between driving personally and being driven. Child spec: `sf-transport`. Depends on M04, M05 and M06 gates.
+
+  - [ ] 12.1 [M11-W03] Spike: personal driving feasibility in an isolated scene
+    - **Preliminary (permitted before predecessor gates: M04, M05, M06).** May start after M00-GATE. It uses placeholder geometry only, binds no domain identities, produces no approved assets and does not complete or replace any gate.
+    - Build an isolated Godot scene with a placeholder vehicle, third-person driving, entry and exit, and measure physics and frame cost. Report only measured values and any needed change of the first-release profile as an Owner decision (roadmap risk register, speech and driving).
+    - _Requirements: R67.5, R73.2, R73.3_
+
+  - [ ] 12.2 [M11-W01] Extend logical journeys and route connections
+    - Extend `Journey` with origin, destination, mode, interval and route state; preserve observations and Case events during travel; no full traffic network.
+    - _Requirements: R59.1, R73.1, R73.5_
+
+  - [ ] 12.3 [M11-W01] Write property test for journey consistency
+    - **Property 35: Journey state is consistent**
+    - **Validates: Requirements R59.1, R73.1**
+
+  - [ ] 12.4 [M11-W02] Establish the initial drivable vehicle family
+    - Vehicle contract (dimensions, driver/passenger anchors, collision, colours, historical availability), individual vehicle instances with registration and ownership, limited civilian and police catalogue entered in the asset register.
+    - _Requirements: R55.6, R68.1, R68.4, R73.2_
+
+  - [ ] 12.5 [M11-W03] Implement personal driving
+    - Manageable third-person vehicle controls, entry/exit, observation along the route, stopping where supported, travel time consistent with the World_Clock.
+    - _Requirements: R57.1, R73.3_
+
+  - [ ] 12.6 [M11-W04] Decision and implementation: colleague-assisted travel presentation (OD-20)
+    - Prototype real-time and arrival-transition presentations, Owner decides (OD-20); implement and verify timing; skipped observations never become acquired evidence.
+    - _Requirements: R73.4, R73.6; OD-20_
+
+  - [ ] 12.7 [M11-W05] Implement relevant traffic and persistence of vehicles and journeys
+    - Ordinary traffic and parked vehicles for the initial area and relevant routes; consequential vehicle locations, registrations and journeys persisted; no metropolitan traffic simulation.
+    - _Requirements: R46.2, R73.5_
+
+  - [ ] 12.8 [M11-W06] Integrate with cases and measure performance
+    - Personal and delegated transport through representative streets, events and saved states, with observation opportunities intact, without unnecessary physics or AI cost; re-measure combined performance.
+    - _Requirements: R67.3, R73.1, R73.3, R73.4_
+
+  - [ ] 12.9 [M11-GATE] Verify two transport options — M11 is achieved when this task passes
+    - A player reaches a supported destination by driving personally and by colleague transport; both respect observation opportunities, the authoritative clock, vehicle identity and simulation continuity. A small route network and vehicle catalogue are sufficient.
+    - Required checks: property 35 green; saved-state continuity for journeys and vehicles; M04, M05, M06 regression.
+    - No Owner approval is stated beyond the OD-20 decision (12.6). Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M11-GATE); R73_
+
+- [ ] 13. M12 — First public release candidate and release
+  - Goal: deliverable, installable first release of the complete Case 1. Child spec: `sf-release-one`. Depends on the M09 gate; on M10 and M11 gates unless the Owner-approved profile (8.7) defers either.
+
+  - [ ] 13.1 [M12-W01] (Owner) Decision: final revision-retention, severe-defect recovery and migration-range policy (OD-19)
+    - Kiro reviews the initial policy recorded at 4.1 against the behaviour of the real saves, packages and the synthetic subsequent-case packages, and proposes the final policy. The Owner has accepted this timing (initial policy at 4.1, final policy here). Owner approves before the persistence and integrity verification tasks of this milestone (13.5, 13.11). Checked at M12-GATE (13.13).
+    - _Requirements: R22.3, R22.7; OD-19_
+
+  - [ ] 13.2 [M12-W01] (Owner) Decision: confirm the complete public-release Player character-creation scope (OD-34)
+    - Kiro lists the creation options, value ranges, asset variants and interface implemented for the alpha (10.4) and proposes the complete public-release set. Owner approves. No placeholder may ship in place of an approved option. The decision is recorded before the scope verification task 13.3.
+    - _Requirements: R65.6, R65.7, R65.8, R65.10; OD-34_
+
+  - [ ] 13.3 [M12-W01] Verify scope and feature integration against the approved profile
+    - Verify the M09 gate and the M07-approved profile; require M10 and M11 gates unless the Owner deferred them (then record Deferred_Scope, known limitations and a retained later gate); verify every M14 capability required by Case 1 is complete; no case-critical placeholder ships; all approved Player-creation options (OD-34, scope confirmed at 13.2) are present.
+    - _Requirements: R4.2, R4.3, R4.4, R65.8, R74.1, R74.10, R74.11_
+
+  - [ ] 13.4 [M12-W06] (Owner) Decision: tamper protection and recovery-save status (OD-29, OD-23)
+    - Kiro prepares the review of OD-29 (recommended: logical separation only, no tamper protection) and OD-23 (automatic recovery saves, slot UX and backup retention; required only if added). Owner decides; the outcome is recorded before release integrity verification (13.11). The revision-retention and severe-defect policy (OD-19) is decided separately at 13.1.
+    - _Requirements: R22.3; OD-23, OD-29_
+
+  - [ ] 13.5 [M12-W03] Verify persistence and content resilience on the release build
+    - Normal and case-start saves, reload, restore, interruption recovery, schema and version warnings, update isolation; synthetic subsequent-case packages prove career progression before a second public mystery exists.
+    - Verify behaviour against the final OD-19 policy (13.1).
+    - _Requirements: R22, R46, R47, R48, R74.4_
+
+  - [ ] 13.6 [M12-W04] (Owner) Decision: public deployment, compatible hardware and package and model distribution policy
+    - Kiro presents the measured results (5.8, 9.5, 11.7, 12.8), the licence register (OD-30) and alternatives for distributing the game, the model and runtime, and content packages (bundled or separate, update path, hardware tiers). Owner decides the supported hardware, the distribution channel and the update policy. Recorded before packaging (13.7).
+    - _Requirements: R67.2, R68.3, R74.5, R74.6; OD-30_
+
+  - [ ] 13.7 [M12-W04] Package the desktop release and verify local inference
+    - Validated desktop release with compatible model/runtime setup, content packages, dependency and licence documentation (OD-30), Swedish player instructions; test that ordinary play makes no non-local AI connection.
+    - Apply the deployment, hardware and distribution policy decided at 13.6.
+    - _Requirements: R8.1, R36.2, R68.3, R74.5; OD-30_
+
+  - [ ] 13.8 [M12-W05] Verify performance, usability and accessibility
+    - Measurements against approved hardware and AI/graphics targets with representative populations; readable text and documents, discoverable controls, recoverable Swedish provider and content errors without spoilers.
+    - _Requirements: R8.4, R67.3, R74.6_
+
+  - [ ] 13.9 [M12-W02] (Owner) Conduct blind Swedish playtests across generated backgrounds
+    - Owner supplies testers; Kiro prepares the release-build protocol covering successful, incomplete and failed paths, implicit tutorial, presence, access, time, evidence preservation, free interviews and prosecutor outcome. Success permits optional solution viewing; other paths withhold it.
+    - _Requirements: R7.6, R74.2_
+
+  - [ ] 13.10 [M12-W02] Repeat closure, physical-evidence and single-interviewee checks on the release build
+    - Automated and scripted repeats of the M05/M06 checks on the released build; confirm no selectable difficulty rule sets.
+    - _Requirements: R26.1, R33, R37.2, R74.3_
+
+  - [ ] 13.11 [M12-W06] Verify release integrity
+    - Asset provenance and package revision retention, reproducible release artefacts, build and test results, release notes, known limitations distinguishing approved deferrals from defects, installation checks, baseline revisions needed by supported Case 1 saves.
+    - Verify that retention, migration and severe-defect recovery behave as the final OD-19 policy (13.1) requires.
+    - _Requirements: R22.2, R68, R74.7, R74.9_
+
+  - [ ] 13.12 [M12-W06] (Owner) Approve the release candidate
+    - Owner approves after test results, scope verification and gameplay review. Publication happens only through the authorised release process and a separate explicit Owner instruction.
+    - _Requirements: R1.8, R74.8_
+
+  - [ ] 13.13 [M12-GATE] Approve and publish first release — M12 is achieved when this task passes
+    - Verify the M09 gate, the M10 and M11 gates as the approved profile requires, and every M14 capability Case 1 requires; blind playtest results (13.9); repeated checks (13.10); resilience (13.5); packaging and local-inference verification (13.7); performance and usability (13.8); release integrity (13.11).
+    - After Case 1 concludes the career waits for the next released case, without an unrelated open-world mode. Do not claim the long-term feature set is finished.
+    - Verify that the final OD-19 policy (13.1) is satisfied by the retention, migration and recovery tests, and that the OD-34 confirmation (13.2) is satisfied by the creation tests.
+    - **Owner approval:** release candidate (13.12). Publication only through the authorised process.
+    - Record evidence and limitations. Not authorisation to commit, push, tag or publish.
+    - _Requirements: Appendix A (M12-GATE); R3, R4, R22, R65, R67, R68, R74_
+
+- [ ] 14. M13 — Second mystery and verified real world expansion
+  - Goal: real second case and verified migration. Child spec: `sf-expansion`. Depends on the M12 and M03 gates. Story content comes from the Owner.
+
+  - [ ] 14.1 [M13-W01] (Owner) Provide the Case 2 outline; Decision: OD-25 runtime-generated persons in authored Mysteries
+    - **Preliminary (permitted before predecessor gates: M12).** May be provided before M12-GATE once 8.1 has fixed the Case 1 deadline. It does not complete or replace any gate; M03-GATE still applies.
+    - Owner provides Case 2 start (strictly after Case 1's latest deadline across supported revisions), deadline, histories and allowed effects of Case 1 outcomes. Decide whether authored Mysteries may involve runtime-generated persons (OD-25; default not allowed). Preliminary input may start before M12 completes.
+    - Update the protected multi-case history and expansion plan record with the approved Case 2 outline.
+    - _Requirements: R20.3, R20.7; OD-25_
+
+  - [ ] 14.2 [M13-W01] Implement Case 2 as a package and verify solvability after every permitted Case 1 outcome
+    - Case 2 package with shared locations and people, chronology validated across supported revisions, no contradictory prior tenancy, archive information guaranteed or with a supported alternative, solvability after accepted failure of Case 1.
+    - _Requirements: R28.11, R51.3, R51.5, R75.1_
+
+  - [ ] 14.3 [M13-W02] Add town enrichment through the package pipeline
+    - Bounded adjacent area, an interior in an existing building, new authored people or an approved combination, with historical applicability independent of release date.
+    - _Requirements: R19.1, R19.4, R75.3_
+
+  - [ ] 14.4 [M13-W03] Verify update and continuity across three career types
+    - Case 1 careers created before the expansion, active Case 1 saves and retries after installation, and new careers begun with Case 2 installed; chronology windows across supported revisions; both housing fallbacks with real or representative fixtures; generated households, outfits, furnishings and records preserved.
+    - _Requirements: R22.5, R50, R51, R52, R75.2, R75.3, R75.4_
+
+  - [ ] 14.5 [M13-W04] Verify actual cross-case continuity
+    - Reuse an established authored person or institution, test a dated transition (arrival, move or employment change), verify the Player's age across the actual case dates and through save/retry (using the M03 synthetic fixture where dates do not cross an age increment).
+    - _Requirements: R10, R49.4, R49.5, R75.5_
+
+  - [ ] 14.6 [M13-W05] Verify Case 2 gameplay and update the roadmap and migration records
+    - Complete gameplay, alternative paths, outcome conditions and expansion dependencies verified; migration tests and production records updated with lessons from Case 1.
+    - _Requirements: R75.1, R75.6, R79.4_
+
+  - [ ] 14.7 [M13-W05] (Owner) Review Case 2 and approve distribution
+    - Owner review and release approval before public distribution of the second Mystery.
+    - _Requirements: R75.6_
+
+  - [ ] 14.8 [M13-GATE] Verify real second-case expansion — M13 is achieved when this task passes
+    - A player who began with only Case 1 and a new player who begins with Cases 1 and 2 both progress in the canonical sequence without inconsistent history; later-added historically compatible places are available earlier for the new career; active saves keep their content; the older career integrates additions only between cases and preserves residents and records; Case 2 is solvable after permitted Case 1 outcomes; Player age is correct at each case date and after restoring earlier saves.
+    - Required checks: M03 regression (properties 20 to 26, 43, 44); M12 regression.
+    - **Owner approval:** review and release approval before public distribution (14.7).
+    - Record evidence and limitations. Not authorisation to commit, push, tag or publish.
+    - _Requirements: Appendix A (M13-GATE); R22, R28, R49, R51, R75_
+
+- [ ] 15. M14 — Broader investigation capabilities
+  - Goal: reusable investigation mechanics, delivered feature by feature. Child spec: `sf-investigation-extensions`. Depends on the M09 gate. **Each work package is independently schedulable; any package the approved Case 1 needs is pulled forward at 8.7 and must be verified before the M09 and M12 gates.** The static wave position below is the default; task 8.7 re-waves selected tasks.
+
+  - [ ] 15.1 [M14-W01] Implement broader access, authorisation and arrest decisions
+    - More complete access/search/arrest workflows enforced by game rules; wrong decisions carry only authored consequences and never automatically end the Case; arrest never establishes guilt. Record the full permission-rule decision (OD-12, Owner approval).
+    - _Requirements: R30.1, R30.2, R30.6, R30.7, R76.1; OD-12_
+
+  - [ ] 15.2 [M14-W02] Implement prosecutor-approved telephone and financial records
+    - Per category, pending, refused and approved decisions; retrieval request blocked until approval; authored records delivered only after an authorised retrieval completes, with provenance and time cost. Tests cover each category independently (extends Property 28; example tests for both categories).
+    - Requires the full permission decision of 15.1. The per-category property is re-run at 15.3.
+    - _Requirements: R30.3, R30.4, R30.5, R76.2_
+
+  - [ ] 15.3 [M14-W02] Write property test for per-category permissions with telephone and financial records (integration re-run)
+    - **Property 28: Permissions are enforced per category**
+    - Re-run of 7.4 with the telephone and financial categories of 15.2: pending, refused and approved prosecutor decisions are enforced per category, retrieval is blocked until approval, and the categories are independent.
+    - **Validates: Requirements R30.3, R30.4, R30.5**
+
+  - [ ] 15.4 [M14-W02] Expand specialist analysis and archive search
+    - Authored uncertain or incomplete specialist results with no invented certainty; archive search by case, person, address, date and recorded identifiers with request workflows (OD-27); authored historical files and earlier played-case records stay separate; no restricted or future entries leak; available archives never identify decisive clues. Property 45 fixtures are re-run.
+    - _Requirements: R26.2, R26.3, R28, R76.2; OD-27_
+
+  - [ ] 15.5 [M14-W03] (Owner) Decision: public communication and tip rules (OD-35)
+    - Kiro proposes media channels, tip categories and volumes, resource costs, prioritisation or triage alternatives (manual order; delegable arrival-order processing; delegable observable-property filter) and information-transfer rules, none revealing reliability. Owner decides before implementation.
+    - _Requirements: R76.18, R76.21; OD-35_
+
+  - [ ] 15.6 [M14-W03] Implement public communication, tips and information transfer
+    - Player-decided communication, scenario-defined Tips (relevant, irrelevant or incorrect), spontaneous contacts, tip processing costs colleague resources, information moves between individuals only through defined transfer events, rumours never become fact, no relevance flag, truth indication or ranking in the tip projection, no uncontrolled case-critical fact.
+    - _Requirements: R76.3, R76.10, R76.11, R76.12, R76.13, R76.14, R76.15, R76.16, R76.17, R76.18, R76.19, R76.20_
+
+  - [ ] 15.7 [M14-W03] Write property test for tips and information transfer
+    - **Property 27: Tips and information transfer are scenario-defined**
+    - **Validates: Requirements R76.10, R76.12, R76.15, R76.16, R76.17**
+
+  - [ ] 15.8 [M14-W03] Write property test for tip presentation
+    - **Property 46: Tip presentation does not reveal relevance**
+    - **Validates: Requirements R76.13, R76.18, R76.19, R76.20**
+
+  - [ ] 15.9 [M14-W04] Implement team resources and investigative guidance
+    - Scenario-defined staffing, work allocation, delegated questioning, advice and competing opportunities that never solve the case for the Player.
+    - _Requirements: R7.2, R29, R44, R76.4_
+
+  - [ ] 15.10 [M14-W05] Implement richer social and evidential conditions and validate with the real model
+    - Attitudes, repeated interviews, memories, constrained information spread, witness consistency, stronger and contradictory evidence, case-defined confession conditions; validate behaviour against the core safeguards with the real model through the evaluation harness.
+    - _Requirements: R38, R39, R40, R43, R76.5_
+
+  - [ ] 15.11 [M14-W06] (Owner) Decision: complex case structure and multiple culpable persons (OD-28)
+    - Kiro prepares design alternatives for murder and disappearance openings and multiple responsible persons; Owner approves the evaluation policy before it is used in any released case. The policy is not invented during implementation.
+    - _Requirements: R31.8, R76.6, R76.9; OD-28_
+
+  - [ ] 15.12 [M14-W06] Implement approved case-structure and evaluation support
+    - Murder and disappearance openings, approved handling of multiple culpable persons, controlled alternatives and permitted long-term outcomes, as approved at 15.11; submission types already carry a suspect list.
+    - _Requirements: R31.8, R76.6_
+
+  - [ ] 15.13 [M14-W07] Build integrated scenario fixtures and extend regression and validation
+    - Separate fixtures for each approved mechanism and later compatible mysteries; extend regression and authoring validation so new capabilities do not break earlier supported cases.
+    - _Requirements: R76.7, R76.8, R79.1, R79.2_
+
+  - [ ] 15.14 [M14-GATE] Verify expanded investigation capability baseline — M14 is achieved when this task passes
+    - Each delivered work package passes its own acceptance tests; prosecutor-approval flows and negative access tests are verified separately for telephone and financial records before either is claimed supported; each M14 capability is verified without requiring every Case to use it. Multiple perpetrators are claimed only after the Owner-approved policy (15.11) is implemented and verified; if further deferred, the remaining scope is recorded and the status deferred is set with a decision reference.
+    - Required checks: properties 27, 28 (per category), 45, 46 green; M09 regression.
+    - Pulled-forward M14 tasks (listed in `pulledForward`) are re-verified here as regression. They were already verified by their own tasks before M09-GATE and M12-GATE, which do not depend on this gate.
+    - **Owner approval:** multiple-perpetrator policy before it is claimed.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M14-GATE); R26, R28 to R31, R39, R76_
+
+- [ ] 16. M15 — Extended living world and repeatable content production
+  - Goal: bounded capability proofs for scalable production. Child spec: `sf-expansion`. Depends on the M13 gate and, by default, on M14-GATE (15.14). When M15 scope is defined, the M14 dependency may be narrowed to the specific verified M14 capabilities its deliverables require, subject to Owner approval. The Task Prerequisites and graph keep the default dependency on 15.14 until then.
+
+  - [ ] 16.1 [M15-W01] Deliver a bounded area and interior growth release
+    - Another bounded compatible expansion or enrichment through the package pipeline with common building template reuse and a multi-case spatial roadmap without isolated empty districts.
+    - _Requirements: R19.4, R77.1_
+
+  - [ ] 16.2 [M15-W02] Extend appearance and environment catalogues
+    - New bodies, hair, garments, furniture, vehicles and seasonal vegetation states through the catalogue and asset pipeline; verify existing characters, belongings and locations are unchanged; provenance and licences recorded.
+    - _Requirements: R55.1, R65.4, R68.5, R77.2_
+
+  - [ ] 16.3 [M15-W02] Write property test for stable generated state after catalogue extension (integration re-run)
+    - **Property 22: Generated state is stable and reproducible**
+    - Re-run of 4.10 after the catalogue extension of 16.2: existing realised characters, belongings, outfits and locations are unchanged when bodies, hair, garments, furniture, vehicles and vegetation states are added.
+    - **Validates: Requirements R65.4, R68.5**
+
+  - [ ] 16.4 [M15-W03] Implement constrained historical life transitions
+    - Ageing, residential and employment changes, visitors, travel to and from town and appropriate generated deaths that preserve identity, acquired records and authored future requirements; initial categories per OD-31.
+    - _Requirements: R11.3, R50.6, R77.3; OD-31_
+
+  - [ ] 16.5 [M15-W04] Add broader transport and activity where the case roadmap needs it
+    - Public transport stops, routes and schedules, additional traffic, expanded activity scheduling and logical off-map presence, with no metropolitan simulation.
+    - _Requirements: R59.1, R73.5, R77.4_
+
+  - [ ] 16.6 [M15-W05] (Owner) Decision: creator-tool scope and language (OD-24)
+    - Kiro proposes tool scope (English tools, no player-facing tools before an approved M16); Owner approves.
+    - _Requirements: R78.3; OD-24_
+
+  - [ ] 16.7 [M15-W05] Improve internal creator tools
+    - Define chronology, authored facts, individual knowledge, generation constraints and reservations; generate and selectively regenerate candidates; review and fix; validate references, dependencies and historical conflicts; publish separate versioned packages.
+    - _Requirements: R21.3, R23.4, R53.1, R77.5_
+
+  - [ ] 16.8 [M15-W06] Streamline the repeatable release and compatibility workflow
+    - Asset and content import, authoring, validation, build and release testing and version retention; test representative combinations of previous outcomes, installed releases and ongoing saves.
+    - _Requirements: R22.3, R77.6, R79.2_
+
+  - [ ] 16.9 [M15-W06] (Owner) Review the representative new Mystery or extension
+    - Owner reviews that the new content was produced mostly from established data and reusable capabilities.
+    - _Requirements: R77.6_
+
+  - [ ] 16.10 [M15-GATE] Verify scalable content production — M15 is achieved when this task passes
+    - Produce and validate a representative new Mystery or substantial extension mostly from established data, catalogue and reusable capabilities, not hardcoded mechanics per object or person. Demonstrate controlled life transitions, historical consistency, expandable assets, reusable authoring workflows and a coherent experience at greater scale.
+    - Required checks: the re-run of property 22 (16.3); M13 regression (including old-save and newer-generator fixtures); the M14 capabilities the deliverable uses are verified.
+    - Record evidence and limitations. Not authorisation to commit or publish.
+    - _Requirements: Appendix A (M15-GATE); R55, R65, R68, R77_
+
+## M16 — Optional future product extensions (status: NOT APPROVED, not executable)
+
+M16 is **Optional_Scope**. It is not part of the plan's executable task list, is not required to complete the single-player game, and receives no checkbox, no task number and no place in the Task Dependency Graph. It becomes plannable only after a separate explicit Owner approval of a specific extension, which then needs its own design, specification and acceptance criteria (R78.2). Networking, replication and public scenario tooling are not implemented in M00 to M15 (R78.3). Tracker status: **not approved** (R5.2, R5.7).
+
+- M16-W01 — Public scenario creation (not approved). Would resolve content trust, namespaces, compatibility, chronology, distribution and conflict policy first, and imported content could never bypass chronological progression (R78.4).
+- M16-W02 — Network or cooperative prototype (not approved). Would first need a product decision on experience, interview time, shared records, authority, AI processing and saves.
+- M16-W03 — Additional platform or presentation capability evaluation (not approved).
+- **[M16-GATE]** Separate approval and acceptance — **status: not approved; not executable; not required for completion of the intended single-player game.** It carries no acceptance procedure until the Owner approves an extension with its own design and criteria.
+
+_Requirements: R3.3, R4.6, R5.7, R78; Appendix A (M16-GATE)_
+
+## Notes
+
+- **Order and parallelism.** M02 and M03 run in parallel after the M01 gate. M04 concept and blockout (5.1, 5.2), M07 Owner outlines (8.1, 8.3), the M10 speech spike (11.1), the M11 driving spike (12.1) and the M13 Case 2 outline (14.1) are preliminary work that may start early. Their integration and gates stay in the roadmap §3 order. M05 needs the M01 and M03 gates and does not depend on M02. M06 needs the M02 to M05 gates. M10 and M11 run after M06 in parallel with M07 to M09. M14 packages are independent and run alongside M12 and M13 unless pulled forward.
+- **Pull-forward integration point (C-02, R3.9).** This is an explicit required step of task 8.7: the selected M14 closure (tasks, Decision tasks and verification tasks) is listed in `pulledForward`, re-waved after the M07 gate (8.10) and before 10.3, and added to the prerequisites of 10.3, 10.9 and 13.13. M14-GATE (15.14) is never a prerequisite of M09-GATE or M12-GATE. The static graph below shows the default (unselected) position.
+- **M15 predecessor rule.** M14-GATE (15.14) is the default predecessor of M15. When M15 scope is defined, it may be narrowed to the specific verified M14 capabilities that its deliverables require, subject to Owner approval. This rule is recorded only; the Task Prerequisites and graph keep the default dependency on 15.14.
+- **Release profile (OD-17).** If the Owner defers M10 or M11, the work stays as Deferred_Scope with its gate, and only the 13.3 and 13.13 dependency on that capability is removed (R4.3, R74.11).
+- **Decision tasks placed before dependents.** OD-01/OD-06 (1.2), OD-03 (1.4), OD-04/OD-05 direction (1.6), OD-05/OD-15/OD-21a (2.1), OD-09 (2.27), OD-32 (3.5), OD-30 (3.17, 11.2, 13.7), C-19 policy (4.8), OD-18/OD-31 (4.15), OD-26/OD-06 (5.3, 5.5), OD-14/OD-14a (6.3), OD-37 (6.5), OD-22 (6.10), OD-12 (7.3), OD-11/OD-27 (7.6), OD-13 (7.7), OD-10 (7.9), OD-16 (8.1), OD-36 (8.6), OD-17/OD-34 (8.7), OD-21b speech (11.2), OD-20 (12.6), OD-25 (14.1), OD-35 (15.5), OD-28 (15.11), OD-24 (16.6). OD-19 initial (4.1) and final (13.1), OD-14 sleep and fatigue (6.15), OD-34 final (13.2) and M12 deployment and distribution (13.6) are also placed before their dependents. OD-29 and OD-23 are recorded at 13.4.
+- **Optional tasks.** No task is marked optional with `*`; all example tests and every property test are required. If the Owner later marks a non-critical unit test optional, only that sub-task may carry `*`.
+- **Gate evidence.** Each gate records evidence, limitations and decision references in the Milestone_Tracker and updates the tracker row status. No gate is passed by stubs, placeholders or mocks alone (R3.7).
+- **Property coverage.** Properties 1 to 48 are placed at: 1 (2.5), 2 (2.6), 3 (2.10, 4.14), 4 (2.11), 5 (2.12), 6 (2.13), 7 (2.14), 8 (2.19, 4.3, 4.20), 9 (2.25), 10 (2.24, 6.22), 11 (2.29), 12 (2.33, 4.7), 13 (6.17, 6.23), 14 (6.7), 15 (2.22, 3.16, 6.19, 7.11), 16 (6.2), 17 (3.15, 7.12), 18 (3.11), 19 (3.7), 20 (4.5, 7.15), 21 (4.23), 22 (4.10, 16.3), 23 (4.18), 24 (4.19), 25 (4.12), 26 (4.13, 5.6), 27 (15.7), 28 (7.4, 15.3), 29 (2.15), 30 (11.4), 31 (6.14), 32 (6.11), 33 (6.24), 34 (2.16, 6.6), 35 (12.3), 36 (2.17), 37 (2.7), 38 (2.30), 39 (6.8), 40 (6.18), 41 (3.8), 42 (3.14, 7.13), 43 (4.6, 6.21, 7.8), 44 (4.11, 6.12), 45 (2.26, 4.21), 46 (15.8), 47 (6.9), 48 (3.9, 7.14). Where several tasks are listed, the first is the contract-level or original test and the later ones are integration re-runs.
+- **Roadmap §22 coverage.** Early risks: local AI grounding and rendering competition (3.4, 3.17, 5.8, 7.10, 11.7); generated citizens stable across updates (4.9, 4.10, 14.4); later mystery conflicting with prior failures (4.17, 14.2); invalid save or missing revision (4.22, 4.1, 13.1, 13.5); graphics cost (5.9, 8.6); unsupported police mechanics (8.7); tutorial feel (8.5, 10.6, 13.9); speech and driving difficulty (11.1, 12.1, 13.3); unmanageable chronological content (14.4, 16.8). Decisions by gate: initial platform at 1.4; submission prototype 2.27; dialogue model and criteria 3.3, 3.17; save and integration semantics 4.4, 4.17; visual direction and budgets 5.9; time, sleep, scheduler 6.3, 6.15, 6.5; permission and assignment implementation 7.3, 7.7; first mystery profile 8.7; speech 11.2; travel 12.6; deployment, hardware and distribution 13.6; cross-case experience 14.6; broader mechanics 15.1, 15.11; M16 only if approved.
+- **Specification only.** Completing this plan authorises no implementation or commit. To start work, open this file and use "Start task" on the first task.
+
+## Task Prerequisites
+
+This section is the machine-readable prerequisite data read by the traceability validator (task 1.10). `after` lists the explicit prerequisites of a task. Implicit prerequisites are added by the validator: every non-preliminary task follows the gate tasks of all predecessor milestones in the tracker, a Preliminary task follows only the predecessor gates not named in `preliminary`, and a gate task follows every task of its milestone and the gates of its predecessor milestones. Gate tasks therefore have no entry. `decides` and `uses` name decision IDs. `pulledForward` is empty until task 8.7 fills it, and its entries are then added to the `after` lists of 10.3, 10.9 and 13.13.
+
+```json
+{
+  "gates": {"M00": "1.11", "M01": "2.34", "M02": "3.18", "M03": "4.24", "M04": "5.10", "M05": "6.25", "M06": "7.17", "M07": "8.10", "M08": "9.8", "M09": "10.9", "M10": "11.8", "M11": "12.9", "M12": "13.13", "M13": "14.8", "M14": "15.14", "M15": "16.10"},
+  "pulledForward": [],
+  "tasks": {
+    "1.1": {"after": []},
+    "1.2": {"after": ["1.1"], "decides": ["OD-01", "OD-06"]},
+    "1.3": {"after": ["1.1"]},
+    "1.4": {"after": ["1.3"], "decides": ["OD-03"]},
+    "1.5": {"after": ["1.3"]},
+    "1.6": {"after": ["1.3"], "decides": ["OD-04"]},
+    "1.7": {"after": ["1.3"]},
+    "1.8": {"after": ["1.4"]},
+    "1.9": {"after": ["1.1"]},
+    "1.10": {"after": ["1.1", "1.7"]},
+    "2.1": {"after": [], "decides": ["OD-05", "OD-15", "OD-21a"]},
+    "2.2": {"after": ["2.1"], "uses": ["OD-05", "OD-15"]},
+    "2.3": {"after": ["2.2"]},
+    "2.4": {"after": ["2.1", "2.2"], "uses": ["OD-15"]},
+    "2.5": {"after": ["2.3"]},
+    "2.6": {"after": ["2.3"]},
+    "2.7": {"after": ["2.4"]},
+    "2.8": {"after": ["2.1", "2.2"], "uses": ["OD-05"]},
+    "2.9": {"after": ["2.3", "2.4", "2.8"]},
+    "2.10": {"after": ["2.9"]},
+    "2.11": {"after": ["2.8"]},
+    "2.12": {"after": ["2.8"]},
+    "2.13": {"after": ["2.9"]},
+    "2.14": {"after": ["2.9"]},
+    "2.15": {"after": ["2.8"]},
+    "2.16": {"after": ["2.9"]},
+    "2.17": {"after": ["2.8"]},
+    "2.18": {"after": ["2.8"]},
+    "2.19": {"after": ["2.18"]},
+    "2.20": {"after": ["2.3", "2.4"]},
+    "2.21": {"after": ["2.4", "2.20"]},
+    "2.22": {"after": ["2.21"]},
+    "2.23": {"after": ["2.9", "2.18", "2.20"]},
+    "2.24": {"after": ["2.20"]},
+    "2.25": {"after": ["2.23"]},
+    "2.26": {"after": ["2.23"]},
+    "2.27": {"after": ["2.3"], "decides": ["OD-09"]},
+    "2.28": {"after": ["2.20", "2.27"], "uses": ["OD-09"]},
+    "2.29": {"after": ["2.28"]},
+    "2.30": {"after": ["2.28"]},
+    "2.31": {"after": ["2.9", "2.21", "2.23", "2.28"]},
+    "2.32": {"after": ["2.31"]},
+    "2.33": {"after": ["2.28", "2.31"]},
+    "3.1": {"after": []},
+    "3.2": {"after": []},
+    "3.3": {"after": ["3.2"]},
+    "3.4": {"after": ["3.1", "3.2"]},
+    "3.5": {"after": ["3.1"], "decides": ["OD-32"]},
+    "3.6": {"after": ["3.5"]},
+    "3.7": {"after": ["3.6"]},
+    "3.8": {"after": ["3.6"]},
+    "3.9": {"after": ["3.6"]},
+    "3.10": {"after": ["3.6"]},
+    "3.11": {"after": ["3.10"]},
+    "3.12": {"after": ["3.6"]},
+    "3.13": {"after": ["2.21", "3.10"]},
+    "3.14": {"after": ["3.13"]},
+    "3.15": {"after": ["3.13"]},
+    "3.16": {"after": ["2.22", "3.13"]},
+    "3.17": {"after": ["3.3", "3.4", "3.12", "3.13"], "decides": ["OD-07", "OD-30"]},
+    "4.1": {"after": [], "decides": ["OD-19"]},
+    "4.2": {"after": ["4.1"], "uses": ["OD-19", "OD-04"]},
+    "4.3": {"after": ["2.19", "4.2"]},
+    "4.4": {"after": ["4.2"]},
+    "4.5": {"after": ["4.4"]},
+    "4.6": {"after": ["4.4"]},
+    "4.7": {"after": ["4.4"]},
+    "4.8": {"after": ["4.1"], "decides": ["C-19"]},
+    "4.9": {"after": ["4.2", "4.8"], "uses": ["C-19"]},
+    "4.10": {"after": ["4.9"]},
+    "4.11": {"after": ["4.9"]},
+    "4.12": {"after": ["4.9"]},
+    "4.13": {"after": ["4.9"]},
+    "4.14": {"after": ["4.9"]},
+    "4.15": {"after": [], "decides": ["OD-18", "OD-31"]},
+    "4.16": {"after": ["4.9", "4.15"]},
+    "4.17": {"after": ["4.4", "4.9", "4.15", "4.16"], "uses": ["OD-18", "OD-31", "C-19"]},
+    "4.18": {"after": ["4.17"]},
+    "4.19": {"after": ["4.17"]},
+    "4.20": {"after": ["4.3", "4.17"]},
+    "4.21": {"after": ["4.4", "4.17"]},
+    "4.22": {"after": ["4.4", "4.17"]},
+    "4.23": {"after": ["4.22"]},
+    "5.1": {"after": ["1.11"], "preliminary": ["M01", "M02"]},
+    "5.2": {"after": ["5.1"], "preliminary": ["M01", "M02"]},
+    "5.3": {"after": ["5.2"]},
+    "5.4": {"after": ["5.3"]},
+    "5.5": {"after": ["5.3"]},
+    "5.6": {"after": ["5.5"]},
+    "5.7": {"after": ["5.4"]},
+    "5.8": {"after": ["5.4", "5.5", "5.7"]},
+    "5.9": {"after": ["5.8"]},
+    "6.1": {"after": []},
+    "6.2": {"after": ["6.1"]},
+    "6.3": {"after": ["2.21", "6.1"], "decides": ["OD-14", "OD-14a"]},
+    "6.4": {"after": ["6.1"]},
+    "6.5": {"after": ["6.4"], "decides": ["OD-37"]},
+    "6.6": {"after": ["2.9", "6.4", "6.5"], "uses": ["OD-37"]},
+    "6.7": {"after": ["4.4", "6.4"]},
+    "6.8": {"after": ["6.4"]},
+    "6.9": {"after": ["6.4", "6.5"], "uses": ["OD-37"]},
+    "6.10": {"after": ["4.9", "6.4"], "decides": ["OD-22"]},
+    "6.11": {"after": ["6.10"]},
+    "6.12": {"after": ["4.11", "6.10"]},
+    "6.13": {"after": ["6.10"]},
+    "6.14": {"after": ["6.13"]},
+    "6.15": {"after": ["6.3", "6.4"], "decides": ["OD-14-sleep"]},
+    "6.16": {"after": ["4.4", "6.3", "6.4", "6.15"], "uses": ["OD-14", "OD-14-sleep"]},
+    "6.17": {"after": ["6.16"]},
+    "6.18": {"after": ["2.21", "6.16"]},
+    "6.19": {"after": ["2.22", "6.16"]},
+    "6.20": {"after": ["4.4", "6.4", "6.16"]},
+    "6.21": {"after": ["4.6", "6.20"]},
+    "6.22": {"after": ["2.24", "6.20"]},
+    "6.23": {"after": ["6.17", "6.20"]},
+    "6.24": {"after": ["6.20"]},
+    "7.1": {"after": []},
+    "7.2": {"after": ["7.1"]},
+    "7.3": {"after": ["7.1", "7.2"], "decides": ["OD-12"]},
+    "7.4": {"after": ["7.3"], "uses": ["OD-12"]},
+    "7.5": {"after": ["7.1", "7.2"], "uses": ["OD-32"]},
+    "7.6": {"after": ["7.3"], "decides": ["OD-11", "OD-27"]},
+    "7.7": {"after": ["7.3", "7.6"], "decides": ["OD-13"]},
+    "7.8": {"after": ["4.6", "7.7"]},
+    "7.9": {"after": ["7.6", "7.7"], "decides": ["OD-10"]},
+    "7.10": {"after": ["7.5", "7.9"]},
+    "7.11": {"after": ["2.22", "7.10"]},
+    "7.12": {"after": ["3.15", "7.10"]},
+    "7.13": {"after": ["3.14", "7.10"]},
+    "7.14": {"after": ["3.9", "4.9", "7.10"]},
+    "7.15": {"after": ["4.5", "7.10"]},
+    "7.16": {"after": ["7.8", "7.10", "7.11", "7.12", "7.13", "7.14", "7.15"]},
+    "8.1": {"after": ["1.11"], "preliminary": ["M04", "M06"], "decides": ["OD-16"]},
+    "8.2": {"after": ["8.1"], "uses": ["OD-16"]},
+    "8.3": {"after": ["8.1"], "preliminary": ["M04", "M06"]},
+    "8.4": {"after": ["8.2", "8.3"], "uses": ["OD-16"]},
+    "8.5": {"after": ["8.1"]},
+    "8.6": {"after": ["8.1"], "decides": ["OD-36"]},
+    "8.7": {"after": ["8.4", "8.5", "8.6"], "decides": ["OD-17", "OD-34"]},
+    "8.8": {"after": ["8.6", "8.7"]},
+    "8.9": {"after": ["8.7", "8.8"]},
+    "9.1": {"after": [], "uses": ["OD-36"]},
+    "9.2": {"after": ["9.1"]},
+    "9.3": {"after": ["9.1"]},
+    "9.4": {"after": ["9.3"]},
+    "9.5": {"after": ["9.2", "9.4"]},
+    "9.6": {"after": ["9.5"]},
+    "9.7": {"after": ["9.6"]},
+    "10.1": {"after": []},
+    "10.2": {"after": ["10.1"]},
+    "10.3": {"after": ["10.1"]},
+    "10.4": {"after": ["10.3"]},
+    "10.5": {"after": ["10.3"]},
+    "10.6": {"after": ["10.4", "10.5"]},
+    "10.7": {"after": ["10.6"]},
+    "10.8": {"after": ["10.7"]},
+    "11.1": {"after": ["1.11"], "preliminary": ["M02", "M06"]},
+    "11.2": {"after": ["11.1"], "decides": ["OD-21b"]},
+    "11.3": {"after": ["11.2"], "uses": ["OD-21b"]},
+    "11.4": {"after": ["11.3"]},
+    "11.5": {"after": ["11.2"], "uses": ["OD-21b"]},
+    "11.6": {"after": ["11.3", "11.5"]},
+    "11.7": {"after": ["11.6"]},
+    "12.1": {"after": ["1.11"], "preliminary": ["M04", "M05", "M06"]},
+    "12.2": {"after": []},
+    "12.3": {"after": ["12.2"]},
+    "12.4": {"after": []},
+    "12.5": {"after": ["12.1", "12.4"]},
+    "12.6": {"after": ["12.2", "12.4"], "decides": ["OD-20"]},
+    "12.7": {"after": ["12.2", "12.4"]},
+    "12.8": {"after": ["12.5", "12.6", "12.7"]},
+    "13.1": {"after": [], "decides": ["OD-19-final"]},
+    "13.2": {"after": [], "decides": ["OD-34-final"]},
+    "13.3": {"after": ["13.1", "13.2"], "uses": ["OD-34-final"]},
+    "13.4": {"after": [], "decides": ["OD-23", "OD-29"]},
+    "13.5": {"after": ["13.1", "13.3"], "uses": ["OD-19-final"]},
+    "13.6": {"after": ["13.3"], "decides": ["M12-distribution"]},
+    "13.7": {"after": ["13.6"], "uses": ["M12-distribution"]},
+    "13.8": {"after": ["13.7"]},
+    "13.9": {"after": ["13.5", "13.7"]},
+    "13.10": {"after": ["13.7"]},
+    "13.11": {"after": ["13.1", "13.5", "13.7", "13.8", "13.10"], "uses": ["OD-19-final"]},
+    "13.12": {"after": ["13.4", "13.9", "13.10", "13.11"]},
+    "14.1": {"after": ["1.11", "8.1"], "preliminary": ["M12"], "decides": ["OD-25"]},
+    "14.2": {"after": ["14.1"], "uses": ["OD-25"]},
+    "14.3": {"after": ["14.1"]},
+    "14.4": {"after": ["14.2", "14.3"]},
+    "14.5": {"after": ["14.2"]},
+    "14.6": {"after": ["14.4", "14.5"]},
+    "14.7": {"after": ["14.6"]},
+    "15.1": {"after": [], "decides": ["OD-12-full"]},
+    "15.2": {"after": ["15.1"], "uses": ["OD-12-full"]},
+    "15.3": {"after": ["7.4", "15.2"]},
+    "15.4": {"after": []},
+    "15.5": {"after": [], "decides": ["OD-35"]},
+    "15.6": {"after": ["15.5"], "uses": ["OD-35"]},
+    "15.7": {"after": ["15.6"]},
+    "15.8": {"after": ["15.6"]},
+    "15.9": {"after": ["7.7"]},
+    "15.10": {"after": ["3.4"]},
+    "15.11": {"after": [], "decides": ["OD-28"]},
+    "15.12": {"after": ["15.11"], "uses": ["OD-28"]},
+    "15.13": {"after": ["15.1", "15.2", "15.3", "15.4", "15.6", "15.7", "15.8", "15.9", "15.10", "15.12"]},
+    "16.1": {"after": []},
+    "16.2": {"after": []},
+    "16.3": {"after": ["4.10", "16.2"]},
+    "16.4": {"after": []},
+    "16.5": {"after": []},
+    "16.6": {"after": [], "decides": ["OD-24"]},
+    "16.7": {"after": ["16.6"], "uses": ["OD-24"]},
+    "16.8": {"after": ["16.7"]},
+    "16.9": {"after": ["16.8"]}
+  }
+}
+```
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1"] },
+    { "id": 1, "tasks": ["1.2", "1.3", "1.9"] },
+    { "id": 2, "tasks": ["1.4", "1.5", "1.6", "1.7"] },
+    { "id": 3, "tasks": ["1.8", "1.10"] },
+    { "id": 4, "tasks": ["1.11"] },
+    { "id": 5, "tasks": ["2.1", "5.1", "8.1", "11.1", "12.1"] },
+    { "id": 6, "tasks": ["2.2", "5.2", "8.3"] },
+    { "id": 7, "tasks": ["2.3", "2.4", "2.8"] },
+    { "id": 8, "tasks": ["2.5", "2.6", "2.7", "2.9", "2.11", "2.12", "2.15", "2.17", "2.18", "2.20", "2.27"] },
+    { "id": 9, "tasks": ["2.10", "2.13", "2.14", "2.16", "2.19", "2.21", "2.23", "2.24", "2.28"] },
+    { "id": 10, "tasks": ["2.22", "2.25", "2.26", "2.29", "2.30", "2.31"] },
+    { "id": 11, "tasks": ["2.32", "2.33"] },
+    { "id": 12, "tasks": ["2.34"] },
+    { "id": 13, "tasks": ["3.1", "3.2", "4.1", "4.15"] },
+    { "id": 14, "tasks": ["3.3", "3.4", "3.5", "4.2", "4.8"] },
+    { "id": 15, "tasks": ["3.6", "4.3", "4.4", "4.9"] },
+    { "id": 16, "tasks": ["3.7", "3.8", "3.9", "3.10", "3.12", "4.5", "4.6", "4.7", "4.10", "4.11", "4.12", "4.13", "4.14", "4.16"] },
+    { "id": 17, "tasks": ["3.11", "3.13", "4.17"] },
+    { "id": 18, "tasks": ["3.14", "3.15", "3.16", "3.17", "4.18", "4.19", "4.20", "4.21", "4.22"] },
+    { "id": 19, "tasks": ["3.18", "4.23"] },
+    { "id": 20, "tasks": ["4.24", "5.3"] },
+    { "id": 21, "tasks": ["5.4", "5.5", "6.1", "14.1"] },
+    { "id": 22, "tasks": ["5.6", "5.7", "6.2", "6.3", "6.4"] },
+    { "id": 23, "tasks": ["5.8", "6.5", "6.7", "6.8", "6.10", "6.15"] },
+    { "id": 24, "tasks": ["5.9", "6.6", "6.9", "6.11", "6.12", "6.13", "6.16"] },
+    { "id": 25, "tasks": ["5.10", "6.14", "6.17", "6.18", "6.19", "6.20"] },
+    { "id": 26, "tasks": ["6.21", "6.22", "6.23", "6.24"] },
+    { "id": 27, "tasks": ["6.25"] },
+    { "id": 28, "tasks": ["7.1"] },
+    { "id": 29, "tasks": ["7.2"] },
+    { "id": 30, "tasks": ["7.3", "7.5"] },
+    { "id": 31, "tasks": ["7.4", "7.6"] },
+    { "id": 32, "tasks": ["7.7"] },
+    { "id": 33, "tasks": ["7.8", "7.9"] },
+    { "id": 34, "tasks": ["7.10"] },
+    { "id": 35, "tasks": ["7.11", "7.12", "7.13", "7.14", "7.15"] },
+    { "id": 36, "tasks": ["7.16"] },
+    { "id": 37, "tasks": ["7.17"] },
+    { "id": 38, "tasks": ["8.2", "8.5", "8.6", "11.2", "12.2", "12.4"] },
+    { "id": 39, "tasks": ["8.4", "11.3", "11.5", "12.3", "12.5", "12.6", "12.7"] },
+    { "id": 40, "tasks": ["8.7", "11.4", "11.6", "12.8"] },
+    { "id": 41, "tasks": ["8.8", "11.7", "12.9"] },
+    { "id": 42, "tasks": ["8.9", "11.8"] },
+    { "id": 43, "tasks": ["8.10"] },
+    { "id": 44, "tasks": ["9.1"] },
+    { "id": 45, "tasks": ["9.2", "9.3"] },
+    { "id": 46, "tasks": ["9.4"] },
+    { "id": 47, "tasks": ["9.5"] },
+    { "id": 48, "tasks": ["9.6"] },
+    { "id": 49, "tasks": ["9.7"] },
+    { "id": 50, "tasks": ["9.8"] },
+    { "id": 51, "tasks": ["10.1"] },
+    { "id": 52, "tasks": ["10.2", "10.3"] },
+    { "id": 53, "tasks": ["10.4", "10.5"] },
+    { "id": 54, "tasks": ["10.6"] },
+    { "id": 55, "tasks": ["10.7"] },
+    { "id": 56, "tasks": ["10.8"] },
+    { "id": 57, "tasks": ["10.9"] },
+    { "id": 58, "tasks": ["13.1", "13.2", "13.4", "15.1", "15.4", "15.5", "15.9", "15.10", "15.11"] },
+    { "id": 59, "tasks": ["13.3", "15.2", "15.6", "15.12"] },
+    { "id": 60, "tasks": ["13.5", "13.6", "15.3", "15.7", "15.8"] },
+    { "id": 61, "tasks": ["13.7", "15.13"] },
+    { "id": 62, "tasks": ["13.8", "13.9", "13.10", "15.14"] },
+    { "id": 63, "tasks": ["13.11"] },
+    { "id": 64, "tasks": ["13.12"] },
+    { "id": 65, "tasks": ["13.13"] },
+    { "id": 66, "tasks": ["14.2", "14.3"] },
+    { "id": 67, "tasks": ["14.4", "14.5"] },
+    { "id": 68, "tasks": ["14.6"] },
+    { "id": 69, "tasks": ["14.7"] },
+    { "id": 70, "tasks": ["14.8"] },
+    { "id": 71, "tasks": ["16.1", "16.2", "16.4", "16.5", "16.6"] },
+    { "id": 72, "tasks": ["16.3", "16.7"] },
+    { "id": 73, "tasks": ["16.8"] },
+    { "id": 74, "tasks": ["16.9"] },
+    { "id": 75, "tasks": ["16.10"] }
+  ]
+}
+```

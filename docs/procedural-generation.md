@@ -208,7 +208,7 @@ The realised state is authoritative. A seed is useful for controlled initialisat
 Relevant generation provenance may include:
 
 - Source definition or template.
-- Content and generator revision where required for reproducibility.
+- Content revision and generator version for every procedurally generated element (Owner decision C-19). Fully authored elements need no artificial generator provenance. The generator version is also recorded in the case's content lock, so that a supported active case or save can still use its locked generator for permitted in-case generation such as bounded temporary visitors, and installing a newer generator does not invalidate an otherwise supported save. The compatibility policy is defined at M03-W03.
 - Constraints governing the generated element.
 - Stable instance identity.
 - Whether a value was generated, reviewed and fixed, or manually overridden.

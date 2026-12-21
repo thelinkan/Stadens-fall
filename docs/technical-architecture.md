@@ -286,7 +286,7 @@ Consequential examples:
 
 The scheduler must process all relevant events crossed when game time advances, including while a scene is unloaded or the player chooses a faster travel/activity option.
 
-If two events occur at the same game time, use explicit priority or dependency semantics where ordering matters. Do not rely on arbitrary hash iteration or node update order for authored consequences.
+If two events occur at the same game time, use explicit priority or dependency semantics where ordering matters. Declared dependencies take precedence over priority; priority orders only events that no dependency orders, and a persisted stable tie-break resolves any remainder (Owner decision, Requirement 58). Do not rely on arbitrary hash iteration or node update order for authored consequences. Protect against runaway event chains at one game instant with validation where possible and a deterministic runtime bound whose breach aborts that instant atomically with a diagnostic (Owner decision, Requirement 58).
 
 Persist relevant pending activities and events. They must not be lost or duplicated on save, load or restoration.
 
