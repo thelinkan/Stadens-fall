@@ -1,14 +1,62 @@
 # Milestone tracker
 
-This file is the Milestone_Tracker of the master spec. Task definitions, order and prerequisites live in `.kiro/specs/stadens-fall/tasks.md` and are referenced here, not duplicated (R5.3). Status values: not started, in progress, achieved.
+This file is the Milestone_Tracker of the master spec. Task definitions, order and prerequisites live in `.kiro/specs/stadens-fall/tasks.md` and are referenced here, not duplicated (R5.3). Status values (R5.2): planned, in progress, blocked, ready for verification, achieved, deferred, not approved. The rules for updating a row are in "How to update" below. The traceability validator (task 1.10) checks this table on every run of `tools/verify.ps1`.
 
 ## Milestones
 
+Gate task numbers refer to `tasks.md`. Predecessor gates are those of roadmap section 3 (`docs/development-roadmap.md`). The tracker table in `tasks.md` carries the same predecessors, the task ranges and the Preliminary tasks, and its Status column must equal the Status column here.
+
 | Milestone | Gate task | Predecessors | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| M00 | see tasks.md | none | in progress | See "Verification evidence" below |
+| M00 | 1.11 (M00-GATE) | none | in progress | See "Verification evidence" below |
+| M01 | 2.34 (M01-GATE) | M00 | planned | none yet |
+| M02 | 3.18 (M02-GATE) | M01 | planned | none yet |
+| M03 | 4.24 (M03-GATE) | M01 | planned | none yet |
+| M04 | 5.10 (M04-GATE) | M00, M01, M02 | planned | none yet |
+| M05 | 6.25 (M05-GATE) | M01, M03 | planned | none yet |
+| M06 | 7.17 (M06-GATE) | M02, M03, M04, M05 | planned | none yet |
+| M07 | 8.10 (M07-GATE) | M04, M06 | planned | none yet |
+| M08 | 9.8 (M08-GATE) | M03, M04, M05, M07 | planned | none yet |
+| M09 | 10.9 (M09-GATE) | M06, M07, M08 | planned | none yet |
+| M10 | 11.8 (M10-GATE) | M02, M06 | planned | none yet |
+| M11 | 12.9 (M11-GATE) | M04, M05, M06 | planned | none yet |
+| M12 | 13.13 (M12-GATE) | M09; M10 and M11 by default (per the Owner-approved release profile) | planned | none yet |
+| M13 | 14.8 (M13-GATE) | M12, M03 | planned | none yet |
+| M14 | 15.14 (M14-GATE) | M09 (features pulled forward when Case 1 needs them) | planned | none yet |
+| M15 | 16.10 (M15-GATE) | M13, M14 (default predecessor: M14-GATE, 15.14; may be narrowed to specific verified M14 capabilities only with Owner approval once M15 scope is defined) | planned | none yet |
+| M16 | M16-GATE (section "M16" of tasks.md; no task number) | separate Owner approval | not approved | none, not executable |
 
-Rows for M01 to M15 are added when the tracker is completed by the later M00 tasks (see tasks.md, tasks 1.2 to 1.10).
+## How to update
+
+Task 1.10 defines this procedure. The validator (`tools/StadensFall.Traceability`, run by `tools/verify.ps1` and CI) reports a violation of any rule below with the task numbers involved. Nothing here authorises a commit, push or tag.
+
+### When a gate task is verified
+
+1. Tick the gate task and the milestone's tasks in `tasks.md` (`- [x]`). Detailed task status lives only in those checkboxes.
+2. In this table set the milestone's Status to `achieved` and fill the Evidence cell with links (or relative paths) to the evidence: test or CI runs, decision records in `docs/decisions/`, measurement records, Owner approvals. List decision IDs (OD-xx, C-xx) that the gate recorded or confirmed and the known limitations. Put longer text in a section below ("Verification evidence") and link it from the cell.
+3. Set the same Status in the tracker table of `tasks.md` (section "Milestone tracker (R5)"). The two tables must agree. The validator also requires Status `achieved` exactly when the gate task is ticked.
+4. Update the cross-cutting items the gate requires (roadmap section 22.3): setup documentation, provenance register, decision review, and the expansion plan when a new story was approved.
+5. Run `./tools/verify.ps1`. Do not change predecessors, task ranges or gate numbers here. They are part of the plan and change only through an approved change to `tasks.md` and the roadmap.
+
+### Other status changes
+
+- `in progress`: set when the first task of the milestone is started. Not required by the validator, but keep it current.
+- `ready for verification`: all work-package tasks are ticked and the gate task is being executed. The gate checkbox stays unticked.
+- `blocked`: a prerequisite, decision or Owner input is missing. Name the blocking task or decision ID in the Evidence cell. Do not edit task order to work around the block.
+- `deferred`: the Owner deferred the milestone's capability (for example M10 or M11 through the release profile, OD-17). Record the Owner decision and keep the milestone and its gate as Deferred_Scope. Only the dependency on that capability is removed from the M12 tasks 13.3 and 13.13, as task 8.7 specifies.
+- `not approved`: only M16. Do not change it without a separate explicit Owner approval of a specific extension.
+
+### When task 8.7 pulls M14 tasks forward (R3.9)
+
+Task 8.7 selects the M14 capabilities that the approved Case 1 story needs. For the selected closure (the implementation task, every M14 task in its `after` list, the Decision tasks that gate it, and every property-based, re-run and integration task that verifies it; task 15.13 is never pulled forward):
+
+1. In the Task Prerequisites JSON of `tasks.md`, list the task numbers in `pulledForward`.
+2. In the Task Dependency Graph, move the tasks to waves after the M07 gate (8.10) and before 10.3. Renumber the later waves so that wave IDs stay contiguous from 0 and every task stays strictly after each task in its `after` list.
+3. Add the tasks to the `after` lists of 10.3, and add entries for the M09 gate (10.9) and the M12 gate (13.13) that list them (gate tasks otherwise have no entry). Never add 15.14 as a prerequisite of 10.3, 10.9, 13.13 or a pulled-forward task.
+4. Tracker rows: keep the predecessors of M14 as they are (the M14 row already notes the pull-forward). Add a line to the Evidence cell of M14 and M09 naming the pulled tasks. Task ranges and gate numbers do not change.
+5. Run `./tools/verify.ps1`. The validator then checks that every pulled task is an M14 task, is after 8.10 and before 10.3, appears in the three `after` lists, has its whole M14 closure pulled, and has no dependency path from 15.14.
+
+If M10 or M11 is deferred instead, follow the `deferred` rule above and remove only the matching dependency from 13.3 and 13.13.
 
 ## Verification evidence
 
@@ -98,3 +146,22 @@ Status of task 1.4 is set by the orchestrator. Full record: `docs/decisions/OD-0
 Status of task 1.7 is set by the orchestrator. Usage: `docs/development-setup.md` ("Build and test").
 **Evidence.** `tools/verify.ps1` runs locked restore, Release build (warnings are errors), deterministic tests with `--filter-not-trait "Category=LocalInference"`, and a content-validation placeholder, and exits non-zero on any failure. Local run on Windows (with `STADENSFALL_RUN_LOCAL_INFERENCE=1` set in the calling shell, to prove the exclusion): restore, build 0 warnings and 0 errors, 75 passed, 0 failed, 0 skipped, content step "no content packages yet", exit 0, about 16 s. A stray file in `content/` made the command exit 1. NuGet lock files (`packages.lock.json`, 9 projects) are committed and `RestorePackagesWithLockFile` is on in `Directory.Build.props`. On Ubuntu 22.04 (WSL, SDK 10.0.405) locked restore passed, the whole solution including `StadensFall.Godot` built with 0 warnings and 0 errors, and the tests passed (75). `.github/workflows/ci.yml`: Ubuntu 24.04 runner, `actions/checkout` v7.0.1 and `actions/setup-dotnet` v6.1.0 pinned to full SHAs, `contents: read`, no secrets, concurrency cancel, 20-minute timeout, runs `./tools/verify.ps1`. YAML parsed with PyYAML. The real-model suite stays separate (`--filter-trait "Category=LocalInference"` with the environment variable).
 **Known limitations.** The workflow has not run on GitHub because nothing is pushed. The first real CI run follows an Owner-authorised commit and push (the Ubuntu 22.04 check is a stand-in for the 24.04 runner). Content validation is a placeholder until task 2.9. CI covers neither the Godot editor and export nor the real-model suite. Earlier milestone entries were not changed.
+**CI result.** First GitHub Actions run passed on ubuntu-24.04 for commit d3d4a97 (job 'CI / Build, test and validate', 30 s), confirming locked restore on Linux, verify.ps1 under pwsh and the NuGet cache. Source: Owner-provided screenshot of the GitHub checks panel.
+
+### Task 1.8 [M00-W04]: provisional performance criteria, hardware candidates and profiling approach (OD-08, C-01)
+
+Status of task 1.8 is set by the orchestrator. Full record: `docs/decisions/OD-08-provisional-performance-criteria.md`.
+
+**Evidence.** The record is provisional and sets no targets (R67.7). It contains: the development machine as one hardware candidate (AMD Ryzen 7 5825U, 8 cores and 16 threads, about 15.4 GiB RAM, integrated AMD Radeon graphics with 512 MiB dedicated memory, no discrete GPU, Windows 11 Home 10.0.26300, NVMe SSD), placeholders for a minimum and a recommended candidate class with open questions, the performance dimensions to measure (no numeric thresholds), the profiling approach and recording rules, the indicative facts from tasks 1.4, 1.5 and 1.6 (labelled not benchmarks), and the decision points: M02-GATE (tasks 3.3 and 3.18), M04-W06 (tasks 5.8 and 5.9) and the release hardware decision (task 13.6), each needing Owner approval. Hardware was read with read-only queries only.
+
+**Known limitations.** No benchmark was run and no tool was installed. The GPU memory figure is the integrated GPU's reserved carve-out (`Win32_VideoController` and the registry agree), not its shared-memory capacity. Whether Ollama uses the GPU on this machine is not checked. Minimum and recommended candidates are not chosen. `docs/benchmarks/` does not exist yet. Earlier milestone entries were not changed.
+
+### Task 1.10 [M00-W05]: task tagging, milestone tracker upkeep and the traceability validator
+
+Status of task 1.10 is set by the orchestrator. Usage and rule list: `docs/development-setup.md` ("Traceability validator"). Update procedure: "How to update" above.
+
+**Evidence.** `tools/StadensFall.Traceability` (console tool and library, BCL only, no package) reads `.kiro/specs/stadens-fall/tasks.md`, `docs/development-roadmap.md` and this file and reports each violated rule with a rule code and the task numbers involved. `tests/StadensFall.Traceability.Tests` has 83 tests: one run against the real files (zero findings), line-ending and byte-order-mark variants, command-line exit codes, and one synthetic fixture per rule that breaks exactly that rule and asserts the diagnostic. Checks: identifiers and structure; tracker versus roadmap section 3 (including the M12, M14 and M15 notes), task ranges, Preliminary lists and gate IDs; prerequisites and waves (one entry and one graph place per task, contiguous wave IDs, strictly later waves, no cycle); gate ordering with the Preliminary exception; pull-forward rules and the 15.14 path ban; decisions (`uses` after `decides`); Property 1 to 48 coverage and the re-run map; all 98 work-package IDs; one gate per milestone M00 to M15; no M16 checkbox, number, prerequisite or graph entry; this tracker file. `./tools/verify.ps1`: 158 passed, 0 failed (Windows).
+
+**Result on the real plan.** The validator found no inconsistency in the task list, Task Prerequisites or Task Dependency Graph. This tracker now has rows M00 to M16 with the approved status vocabulary. One status-only edit in `tasks.md`: the M00 row of its tracker table was set from `planned` to `in progress` so that it equals this file.
+
+**Known limitations.** The validator checks structure and ordering, not whether a task's content or requirement references are right. The "capability a re-run integrates" is checked as a non-empty `after` list plus the ordering rules, because tasks.md does not name the capability in machine-readable form. A pulled-forward closure is checked through `after` and decision links only. The Linux run is covered by CI after an Owner-authorised push.

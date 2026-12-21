@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Traceability validator (task 1.10). Console tool and library in one assembly.
+       No package references: only the BCL (System.Text.Json). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>StadensFall.Traceability</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

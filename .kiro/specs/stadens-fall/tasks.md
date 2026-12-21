@@ -59,7 +59,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
 | Milestone | Predecessor gates (roadmap §3) | Work-package tasks | Preliminary tasks | Gate task | Status |
 | --- | --- | --- | --- | --- | --- |
-| M00 | none | 1.1 to 1.10 | none | 1.11 | planned |
+| M00 | none | 1.1 to 1.10 | none | 1.11 | in progress |
 | M01 | M00 | 2.1 to 2.33 | none | 2.34 | planned |
 | M02 | M01 | 3.1 to 3.17 | none | 3.18 | planned |
 | M03 | M01 | 4.1 to 4.23 | none | 4.24 | planned |
@@ -122,7 +122,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - Add a CI workflow for the fast command. Regression suites of earlier milestones are included by each gate.
     - _Requirements: R15.1, R15.2, R15.4, R79.1_
 
-  - [ ] 1.8 [M00-W04] Record provisional performance criteria, hardware candidates and profiling approach
+  - [x] 1.8 [M00-W04] Record provisional performance criteria, hardware candidates and profiling approach
     - Record candidate target hardware, an initial profiling approach and provisional criteria to be refined at M02-GATE and M04-W06 (staging C-01, OD-08). No benchmark results are invented.
     - _Requirements: R15.3, R67.2, R67.5, R67.6; OD-08, C-01_
 
@@ -131,7 +131,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - Owner confirms the baseline and initial development scope; Kiro records the outcome in a decision record.
     - _Requirements: R2.1, R2.2, R2.5, R2.6, R4.2, R6.7; OD-02, C-05_
 
-  - [ ] 1.10 [M00-W05] Establish task tagging, milestone tracker upkeep and the traceability validator
+  - [x] 1.10 [M00-W05] Establish task tagging, milestone tracker upkeep and the traceability validator
     - Add a script and a fast test that read this file, its Task Prerequisites section and `docs/development-roadmap.md` (work-package definitions and the milestone table in §3), and fail with a precise diagnostic when any of the following checks fails.
     - Identifiers and structure: every task identifier is unique and well-formed; each task has exactly one checkbox; all 98 roadmap work-package IDs (M00-W01 to M16-W03) and every `[Mxx-GATE]` ID appear as specified; exactly one gate task exists per milestone M00 to M15; the M16 entries carry no checkbox, no task number and no entry in Task Prerequisites or the graph (M16-GATE is non-executable).
     - Tracker and roadmap: the tracker's predecessor gates equal the roadmap §3 table (default release profile for M12, pull-forward for M14 and relevant capabilities for M15 noted); the tracker's task ranges, preliminary lists and gate IDs match the task list.

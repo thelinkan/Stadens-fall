@@ -54,7 +54,7 @@ It works in Windows PowerShell 5.1 and PowerShell 7 (`pwsh`) on Windows and Linu
 
 1. `dotnet restore StadensFall.slnx --locked-mode`. Fails if a package or version differs from the committed `packages.lock.json` files.
 2. `dotnet build` in Release. Warnings are errors (`Directory.Build.props`). The solution includes the Godot host project (see "CI").
-3. `dotnet test --solution StadensFall.slnx --no-build --filter-not-trait "Category=LocalInference"`. The real-model test stays excluded even when `STADENSFALL_RUN_LOCAL_INFERENCE` is set (the script also clears that variable). Reference run: 75 passed, 0 failed, 0 skipped.
+3. `dotnet test --solution StadensFall.slnx --no-build --filter-not-trait "Category=LocalInference"`. The real-model test stays excluded even when `STADENSFALL_RUN_LOCAL_INFERENCE` is set (the script also clears that variable). Reference run: 158 passed, 0 failed, 0 skipped (includes the 83 traceability tests, task 1.10).
 4. Content validation. **Placeholder until task 2.9:** it prints "no content packages yet" and fails if `content/` contains anything other than `README.md` or `.gitkeep`, so content cannot be added without a validator being wired in. Task 2.9 replaces `Invoke-ContentValidation` in `tools/verify.ps1` with the real validator.
 
 Options: `-Configuration Debug`, `-Solution <path>`, `-UpdateLockFiles` (see "Lock files").
@@ -111,6 +111,33 @@ After deliberately adding or changing a package or version in `Directory.Package
 The workflow could not run on GitHub until the Owner authorises a commit and push. Its first real run happens after that.
 
 `global.json` opts in to the Microsoft.Testing.Platform runner for `dotnet test` (required by xunit.v3 on .NET 10 SDK). Shared settings are in `Directory.Build.props` (net10.0, nullable, implicit usings, warnings as errors, deterministic). Package versions are central in `Directory.Packages.props`.
+
+## Traceability validator (task 1.10)
+
+The validator checks that `.kiro/specs/stadens-fall/tasks.md`, `docs/development-roadmap.md` and `docs/milestone-tracker.md` agree with each other. It is a console tool (`tools/StadensFall.Traceability`, BCL only, no package) plus a test project (`tests/StadensFall.Traceability.Tests`). The test project is part of `StadensFall.slnx`, so `tools/verify.ps1`, `dotnet test` and CI run it with no extra step. The test `RealRepositoryTests.Real_plan_roadmap_and_tracker_have_no_findings` is the authority: it fails and prints every finding.
+
+Run it on its own for a readable report (from the repository root, on Windows and Linux):
+
+```powershell
+dotnet run --project tools/StadensFall.Traceability
+```
+
+Exit code 0: no findings. 1: findings, one line each in the form `[rule] message` with the task numbers involved. 2: usage or file error. Options: `--repo <root>`, `--tasks <file>`, `--roadmap <file>`, `--tracker <file>`. Files are read as UTF-8 with CRLF or LF line endings.
+
+What it checks (all rules are in `tools/StadensFall.Traceability`; the rule code in brackets is part of every message):
+
+| Area | Rules |
+| --- | --- |
+| Identifiers and structure (`ids.*`, `gates.*`, `wp.*`, `m16.*`) | Task IDs are unique and well-formed, numbered consecutively under their milestone parent, tagged with that milestone, and carry exactly one checkbox. All 98 roadmap work-package IDs and every `[Mxx-GATE]` ID appear. Exactly one gate task per milestone M00 to M15, as the last task. M16 entries have no checkbox, task number, prerequisite entry or graph entry. |
+| Tracker and roadmap (`tracker.*`) | Predecessor gates in the tracker equal roadmap section 3 (parenthesised notes are ignored). The default release profile (M12), pull-forward (M14) and relevant-capabilities (M15) notes are present. Task ranges, Preliminary lists and gate IDs match the task list. Status is in the approved vocabulary, M16 is `not approved`, and `achieved` holds exactly when the gate task is ticked. |
+| Prerequisites and waves (`prereq.*`, `graph.*`, `waves.*`) | Every task has exactly one entry in Task Prerequisites (gate tasks have none, except the M09 and M12 gates, which list pulled-forward tasks) and exactly one place in the Task Dependency Graph. Wave IDs are contiguous from 0. Every task is in a wave strictly after each task in its `after` list. The prerequisite graph, including the implicit gate edges, has no cycle. Unknown JSON keys (for example a typo) are reported. |
+| Gate ordering (`order.*`, `preliminary.*`) | A non-preliminary task is after the gate of every predecessor milestone of its milestone. A Preliminary task lists the gates it may precede (a subset of the predecessor gates), is after all other predecessor gates, and its marker in the task text equals `preliminary` in Task Prerequisites. A gate is after every task of its milestone and after the predecessor gates. |
+| Pull-forward (`pull.*`) | Every `pulledForward` task is an M14 task, after the M07 gate (8.10), before 10.3, listed in `after` of 10.3, 10.9 and 13.13, with its M14 closure (prerequisites and deciding tasks) also pulled. No dependency path leads from 15.14 to 10.3, 10.9, 13.13 or a pulled-forward task. A pulled-forward task is exempt from following the M09 gate. |
+| Decisions (`decisions.*`) | Every decision ID in `uses` has a task that lists it in `decides`, and the using task is in a later wave. |
+| Property coverage (`property.*`) | Each of Properties 1 to 48 has a property-test task (`**Property N: ...**`). The Notes list and the re-run map in the Conventions agree with those tags. Each re-run task has a prerequisite (the capability it integrates), is after its contract-level task, and is before its own milestone gate and before every gate whose "Required checks" name it. |
+| Milestone tracker file (`trackerfile.*`) | `docs/milestone-tracker.md` has one row per milestone M00 to M16 with the gate task, the predecessors, a valid status and the same status as the tracker table in `tasks.md`. It references `tasks.md` and does not copy task lists. |
+
+When the validator reports a finding, fix the document that is wrong. Do not weaken a rule to make it pass. A change of a rule needs the same review as a change of the plan. How rows and prerequisites are updated when a gate is verified and when task 8.7 pulls M14 tasks forward is described in `docs/milestone-tracker.md` ("How to update").
 
 ## Solution skeleton (task 1.3)
 | Project | Role |

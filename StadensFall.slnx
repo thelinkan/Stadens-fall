@@ -6,11 +6,15 @@
     <Project Path="src/StadensFall.Godot/StadensFall.Godot.csproj" />
     <Project Path="src/StadensFall.Persistence/StadensFall.Persistence.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/StadensFall.Traceability/StadensFall.Traceability.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StadensFall.Application.Tests/StadensFall.Application.Tests.csproj" />
     <Project Path="tests/StadensFall.Core.Tests/StadensFall.Core.Tests.csproj" />
     <Project Path="tests/StadensFall.Dialogue.Tests/StadensFall.Dialogue.Tests.csproj" />
     <Project Path="tests/StadensFall.Persistence.Tests/StadensFall.Persistence.Tests.csproj" />
+    <Project Path="tests/StadensFall.Traceability.Tests/StadensFall.Traceability.Tests.csproj" />
   </Folder>
 </Solution>
 
