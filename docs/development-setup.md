@@ -1,0 +1,175 @@
+# Development setup
+
+Status: updated at M00-W02 (task 1.4). Godot 4.8 .NET and net10.0 are verified and pinned (OD-03, docs/decisions/OD-03-toolchain.md).
+
+## Prerequisites
+
+| Item | State |
+| --- | --- |
+| Git | Required. Clone the repository. |
+| Godot editor | **Godot 4.8 stable, .NET (mono) edition** (`4.8.stable.mono.official.6b1d9928d`), e.g. `C:\Program Files\Godot_v4.8\Godot_v4.8-stable_mono_win64.exe`. Do not use the standard (non-.NET) build. |
+| Godot export templates | `4.8.stable.mono` templates (Windows debug and release x86_64) in `%APPDATA%\Godot\export_templates\4.8.stable.mono\`. |
+| .NET SDK | 10.0.405, pinned in `global.json` (`rollForward: latestFeature`). Godot 4.8 targets net10.0, so no change was needed (task 1.4). |
+| .NET test framework and property-testing library | xunit.v3 4.0.4 and CsCheck 5.0.2 (pins in `Directory.Packages.props`, reviewed at task 1.7 and kept unchanged, locked by `packages.lock.json`). |
+| Local model runtime (Ollama is a candidate) | Optional. Needed only for the real-endpoint connectivity test (task 1.5, see "Dialogue provider spike"). Ollama 0.40.25 was used. The model choice is open until M02 (OD-07). |
+| Blender | Not required until M04. |
+
+## Clean checkout
+
+1. Clone the repository and open the folder.
+2. Read `README.md`, `starter-spec.md`, `docs/` and `.kiro/specs/stadens-fall/`.
+3. Read `docs/code-conventions.md`.
+4. Build and test from the repository root (see below). The Godot host project is described below.
+
+## Layout
+
+| Folder | Purpose |
+| --- | --- |
+| `src/` | Source projects (created at tasks 1.3 and 1.4) |
+| `tests/` | Automated tests |
+| `tools/` | Development and authoring tools |
+| `content/` | Separate versioned content packages |
+| `docs/` | Design documents and project records (English) |
+| `.kiro/` | Steering and specifications |
+
+## Files kept out of source control
+
+`.gitignore` excludes build output, Godot generated data, local saves and databases, local model weights and caches, user and editor settings, and `.env` files. Do not commit them. Large authored binaries follow decision OD-06 (`docs/decisions/OD-06-large-binary-strategy.md`): Git LFS for large binary assets, ordinary Git for code and structured content. Git LFS will be required once asset tracking is activated at task 5.3 (M04-W02). Do not add LFS tracking before then.
+
+## Git workflow
+
+Commits, pushes and tags happen only on explicit Owner instruction. Kiro-assisted commits carry the trailer `Co-authored-by: Kiro <kiro@example.invalid>` (OD-01, option A, approved by the Owner; see `docs/decisions/OD-01-kiro-attribution.md`).
+
+## Build and test
+
+### The fast command (task 1.7)
+
+One command builds, runs the deterministic tests and runs content validation. Run it from anywhere inside the repository:
+
+```powershell
+./tools/verify.ps1
+```
+
+It works in Windows PowerShell 5.1 and PowerShell 7 (`pwsh`) on Windows and Linux, and exits non-zero at the first failing step. Steps:
+
+1. `dotnet restore StadensFall.slnx --locked-mode`. Fails if a package or version differs from the committed `packages.lock.json` files.
+2. `dotnet build` in Release. Warnings are errors (`Directory.Build.props`). The solution includes the Godot host project (see "CI").
+3. `dotnet test --solution StadensFall.slnx --no-build --filter-not-trait "Category=LocalInference"`. The real-model test stays excluded even when `STADENSFALL_RUN_LOCAL_INFERENCE` is set (the script also clears that variable). Reference run: 75 passed, 0 failed, 0 skipped.
+4. Content validation. **Placeholder until task 2.9:** it prints "no content packages yet" and fails if `content/` contains anything other than `README.md` or `.gitkeep`, so content cannot be added without a validator being wired in. Task 2.9 replaces `Invoke-ContentValidation` in `tools/verify.ps1` with the real validator.
+
+Options: `-Configuration Debug`, `-Solution <path>`, `-UpdateLockFiles` (see "Lock files").
+
+Each milestone gate runs this command, which includes the regression suites of all earlier milestones (R15.4). A gate also needs the milestone's own checks, which this command does not replace.
+
+Not part of the fast command, and run separately: the Godot editor and desktop export (section "Godot host project"), the real-model evaluation suites (below), integration suites that need a local model, and performance runs.
+
+Plain commands still work for day-to-day development:
+
+```powershell
+dotnet build
+dotnet test
+```
+
+`dotnet test` without a filter reports the real-model test as skipped unless `STADENSFALL_RUN_LOCAL_INFERENCE=1` is set.
+
+### Real-model suites (separate)
+
+Run them only on a machine with a local model runtime. They are never run by `tools/verify.ps1` or CI.
+
+```powershell
+$env:STADENSFALL_RUN_LOCAL_INFERENCE = "1"
+dotnet test --solution StadensFall.slnx --filter-trait "Category=LocalInference"
+```
+
+Future real-model and integration suites must carry the same trait (`Category=LocalInference`) so that the fast command excludes them by that one filter. A new trait name needs a matching change to the exclusion filter in `tools/verify.ps1`. The filter options are those of xunit.v3 on Microsoft.Testing.Platform (`--filter-trait`, `--filter-not-trait`).
+
+### Lock files
+
+`RestorePackagesWithLockFile` is on in `Directory.Build.props`, and each project has a committed `packages.lock.json`. The fast command and CI restore in locked mode, so a build uses exactly the recorded package versions and content hashes. The lock files were verified to restore unchanged on Windows and Ubuntu 22.04 (WSL).
+
+After deliberately adding or changing a package or version in `Directory.Packages.props` or a project, regenerate and commit the lock files:
+
+```powershell
+./tools/verify.ps1 -UpdateLockFiles
+```
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push and pull request (and manually through `workflow_dispatch`). It runs `./tools/verify.ps1` on a GitHub-hosted runner.
+
+| Item | Choice and reason |
+| --- | --- |
+| Runner | `ubuntu-24.04`, pinned rather than `ubuntu-latest` so the OS changes only through a reviewed edit. |
+| Actions | `actions/checkout` v7.0.1 and `actions/setup-dotnet` v6.1.0, each pinned to a full commit SHA with the release in a comment. No other actions. Update a pin only after verifying the new tag's commit. |
+| .NET SDK | Read from `global.json` (`global-json-file`). |
+| NuGet cache | `setup-dotnet` cache keyed on `**/packages.lock.json`. |
+| Permissions | `contents: read`. No secrets. `persist-credentials: false` on checkout. |
+| Runs | One job, 20-minute timeout, superseded runs for the same ref are cancelled. |
+| Godot project | **Included.** `StadensFall.Godot` (Godot.NET.Sdk 4.8.0 from nuget.org) builds with plain `dotnet build` on Linux without the Godot editor, checked with SDK 10.0.405 on Ubuntu 22.04 (WSL). Only the editor, import and export steps need Godot and are not in CI. |
+| Not in CI | Godot editor and export, real-model suites, performance runs. |
+
+The workflow could not run on GitHub until the Owner authorises a commit and push. Its first real run happens after that.
+
+`global.json` opts in to the Microsoft.Testing.Platform runner for `dotnet test` (required by xunit.v3 on .NET 10 SDK). Shared settings are in `Directory.Build.props` (net10.0, nullable, implicit usings, warnings as errors, deterministic). Package versions are central in `Directory.Packages.props`.
+
+## Solution skeleton (task 1.3)
+| Project | Role |
+| --- | --- |
+| `src/StadensFall.Core` | Engine-independent domain core. No Godot, SQLite or provider reference. |
+| `src/StadensFall.Application` | Application layer. References Core only. |
+| `tests/StadensFall.Core.Tests` | Core tests, property test smoke and the architecture test (`ArchitectureTests.cs`, forbidden list in one place, R16.1). |
+| `tests/StadensFall.Application.Tests` | Application tests. |
+
+## Persistence spike (task 1.6)
+| Project | Role |
+| --- | --- |
+| `src/StadensFall.Persistence` | Infrastructure project, the only one that may reference SQLite. Holds the spike stores (`Spikes/`). References Application. Spike only, not the production save repository (M03). |
+| `tests/StadensFall.Persistence.Tests` | Contract tests run against both spike stores, plus a SQLite-reference architecture test. Uses temporary directories. |
+
+Package pin: `Microsoft.Data.Sqlite` 10.0.16 in `Directory.Packages.props` (restores on net10.0; MIT; pulls `SQLitePCLRaw` 2.1.14 with the native library, Apache-2.0). Spike interface `ISnapshotStore` lives in `src/StadensFall.Application/Spikes/Snapshots/`. Direction record: `docs/decisions/OD-04-OD-05-direction.md`.
+
+The target framework is set once in `Directory.Build.props` (net10.0, which Godot 4.8 supports).
+
+## Dialogue provider spike (task 1.5)
+
+| Project | Role |
+| --- | --- |
+| `src/StadensFall.Dialogue` | Infrastructure project with the Ollama adapter (`OllamaDialogueProvider`). Uses BCL `HttpClient` and `System.Text.Json` only. Spike. |
+| `tests/StadensFall.Dialogue.Tests` | Allow-list tests, adapter tests against a fake HTTP handler, architecture tests, and one gated real-endpoint test. |
+
+The interface `IDialogueProvider` and the allow-list `LocalEndpointPolicy` are in `src/StadensFall.Application/Dialogue/`. Only loopback endpoints are accepted. Direction record: `docs/decisions/OD-07-provider-interface-direction.md`. Models and runtimes: `docs/model-register.md`.
+
+`dotnet test` does not need Ollama: the real-endpoint test is skipped unless enabled. To run it:
+
+```powershell
+# One-time: install Ollama (https://ollama.com), then pull the spike's connectivity model (about 400 MB).
+ollama pull qwen2.5:0.5b
+# Run only the real-endpoint test:
+$env:STADENSFALL_RUN_LOCAL_INFERENCE = "1"
+dotnet test --project tests/StadensFall.Dialogue.Tests --filter-trait "Category=LocalInference"
+```
+
+(The same suite can be run solution-wide, see "Real-model suites (separate)".)
+
+Optional overrides: `STADENSFALL_OLLAMA_ENDPOINT` (must be loopback, default `http://localhost:11434`) and `STADENSFALL_OLLAMA_MODEL` (default `qwen2.5:0.5b`). The result line is also written to `local-inference-result.txt` in the test output folder.
+
+## Godot host project (task 1.4)
+
+| Item | Detail |
+| --- | --- |
+| Project | `src/StadensFall.Godot` (`project.godot`, `Main.tscn`, `Main.cs`, `StadensFall.Godot.csproj` with `Godot.NET.Sdk/4.8.0`). References Core only. Host namespace `StadensFall.Presentation`. |
+| Solutions | `StadensFall.slnx` (root) includes the Godot project for `dotnet build` and `dotnet test`. `src/StadensFall.Godot/StadensFall.Godot.sln` exists because Godot's editor and export require a `.sln` next to `project.godot`. Keep both. |
+| Open in the editor | Start the Godot 4.8 .NET editor, choose Import, select `src/StadensFall.Godot/project.godot`. Build C# with the editor's Build button or `dotnet build`. |
+
+```powershell
+$godot = 'C:\Program Files\Godot_v4.8\Godot_v4.8-stable_mono_win64_console.exe'
+# Import, then run the main scene headless (exits after the scene is ready)
+& $godot --headless --path src/StadensFall.Godot --import --quit
+& $godot --headless --path src/StadensFall.Godot -- --quit-after-ready
+# Windows desktop export (create the output folder first; /exports/ is git-ignored)
+ni -ItemType Directory exports/windows -Force
+& $godot --headless --path src/StadensFall.Godot --export-release 'Windows Desktop' '../../exports/windows/StadensFall.exe'
+& exports/windows/StadensFall.exe --headless -- --quit-after-ready
+```
+
+Expected output: `StadensFall.Godot: Core assembly = StadensFall.Core`. The export folder is about 182 MB (the exe is about 100 MB). Ship the whole folder, including `data_StadensFall.Godot_windows_x86_64/`.

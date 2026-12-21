@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StadensFall.Application/StadensFall.Application.csproj" />
+    <Project Path="src/StadensFall.Core/StadensFall.Core.csproj" />
+    <Project Path="src/StadensFall.Dialogue/StadensFall.Dialogue.csproj" />
+    <Project Path="src/StadensFall.Godot/StadensFall.Godot.csproj" />
+    <Project Path="src/StadensFall.Persistence/StadensFall.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StadensFall.Application.Tests/StadensFall.Application.Tests.csproj" />
+    <Project Path="tests/StadensFall.Core.Tests/StadensFall.Core.Tests.csproj" />
+    <Project Path="tests/StadensFall.Dialogue.Tests/StadensFall.Dialogue.Tests.csproj" />
+    <Project Path="tests/StadensFall.Persistence.Tests/StadensFall.Persistence.Tests.csproj" />
+  </Folder>
+</Solution>
+

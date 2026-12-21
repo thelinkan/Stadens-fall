@@ -1,0 +1,69 @@
+# Stadens fall: files that must stay out of source control.
+# The large-binary strategy for authored assets is OD-06 (Git LFS, applied at
+# task 5.3). These rules only exclude generated, local and model data.
+
+# --- .NET build output and caches ---
+bin/
+obj/
+[Tt]est[Rr]esults/
+*.log
+*.binlog
+.nuget/
+*.nupkg
+coverage/
+*.coverage
+*.trx
+
+# --- Godot generated data and exports ---
+.godot/
+.mono/
+data_*/
+export_presets.cfg.bak
+/exports/
+/build/
+/dist/
+
+# --- Local saves and runtime data ---
+/saves/
+/local-saves/
+*.sav
+*.save
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+
+# --- Local model weights and model caches ---
+/models/
+/model-cache/
+*.gguf
+*.ggml
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+
+# --- User settings and editor/IDE files ---
+*.user
+*.suo
+*.DotSettings.user
+.vs/
+.vscode/
+.idea/
+*.swp
+.env
+.env.*
+*.local.json
+editor_layout.cfg
+/settings.local.*
+
+# --- OS files ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Scratch output ---
+/tmp/
+/scratch/

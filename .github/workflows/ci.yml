@@ -1,0 +1,43 @@
+# Fast CI gate (task 1.7, R15.1, R15.2, R15.4): locked restore, Release build,
+# deterministic core tests, content validation. It runs the same command as a developer:
+# tools/verify.ps1. The Godot editor, desktop export and the real-model evaluation suite
+# are not run in CI (see docs/development-setup.md).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: the job only reads the repository. No secrets are used.
+permissions:
+  contents: read
+
+# A newer run for the same ref cancels the superseded one.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build, test and validate
+    # Pinned image instead of ubuntu-latest: the runner OS does not change under the
+    # project without a reviewed edit to this line.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET SDK from global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Verify (restore in locked mode, build, test, validate content)
+        shell: pwsh
+        run: ./tools/verify.ps1

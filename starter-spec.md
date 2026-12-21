@@ -261,7 +261,7 @@ The gate must verify the corresponding roadmap acceptance conditions and record 
 Apply [Product Steering](.kiro/steering/product.md) and [Development Roadmap](docs/development-roadmap.md) §2.5 immediately, including while writing specifications. The binding Git rules are already recorded in permanent product steering; verify their inclusion at M00.
 
 - **Never create a Git commit without explicit owner instruction to commit the relevant changes.** Leave work uncommitted otherwise. No task, milestone, test, general implementation instruction or release preparation supplies that permission.
-- **Every authorised commit containing Kiro contributions must credit Kiro as co-author.** Use the owner-approved identity with the `Co-authored-by: Kiro <OWNER_APPROVED_KIRO_EMAIL>` trailer; the address is a placeholder, not a usable email. Provide the trailer for owner-created commits, never credit unrelated work, and do not replace the human author's identity.
+- **Every authorised commit containing Kiro contributions must credit Kiro as co-author.** Use the owner-approved identity with the `Co-authored-by: Kiro <kiro@example.invalid>` trailer (Owner-approved identity, OD-01; reserved non-routable domain). Provide the trailer for owner-created commits, never credit unrelated work, and do not replace the human author's identity.
 
 The roadmap contains the complete workflow, including scope, attribution verification and the distinction between commit and publication authorisation.
 

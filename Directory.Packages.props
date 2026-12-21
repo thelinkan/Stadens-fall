@@ -1,0 +1,12 @@
+<Project>
+  <!-- Central package pins. Initial pins; may be revised at M00-W04 (task 1.7). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
+    <!-- Task 1.6 spike (OD-04). Used only by StadensFall.Persistence. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+</Project>

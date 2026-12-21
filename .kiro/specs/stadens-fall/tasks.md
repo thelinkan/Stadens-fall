@@ -35,7 +35,7 @@ Child specification files (Appendix F of the requirements) do not exist yet. Eve
 
 - Kiro never creates a Git commit without an explicit Owner instruction to commit the relevant changes. Finishing a task, passing tests, achieving a milestone or preparing a release is **not** authorisation (R1.1, R1.2). No automatic, fixup, amend or hook-driven commits (R1.3).
 - Kiro reports changed files, test results and limitations, and may propose a commit message. An authorised commit is scoped to the relevant work and excludes unrelated Owner changes (R1.7).
-- Every authorised commit containing Kiro-assisted work carries `Co-authored-by: Kiro <OWNER_APPROVED_KIRO_EMAIL>` with an identity the Owner has confirmed (OD-01, task 1.2). The address is a placeholder and is never invented (R1.4, R1.5). Kiro provides the trailer for Owner-made commits (R1.6).
+- Every authorised commit containing Kiro-assisted work carries `Co-authored-by: Kiro <kiro@example.invalid>`, the Owner-approved identity (OD-01, task 1.2). No other address is ever invented (R1.4, R1.5). Kiro provides the trailer for Owner-made commits (R1.6).
 - Commit authorisation does not authorise a push, tag or publication. Each needs a separate explicit instruction (R1.8).
 
 ## Conventions used in this plan
@@ -82,42 +82,42 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 - [ ] 1. M00 — Project foundation and technical decisions
   - Goal: reproducible repository, verified toolchain, early decisions and quality checks before production work. Child spec: `sf-foundation`.
 
-  - [ ] 1.1 [M00-W01] Install repository organisation, conventions and setup documentation; verify steering rules
+  - [x] 1.1 [M00-W01] Install repository organisation, conventions and setup documentation; verify steering rules
     - Create the repository layout proposed in design.md (`src/`, `tests/`, `tools/`, `content/`), English code/test conventions and a development-setup document that a clean checkout can follow.
     - Verify that the binding Git workflow and Kiro attribution rules are present in `.kiro/steering/product.md` and `starter-spec.md`, and record that verification in the Milestone_Tracker.
     - Keep generated caches, local saves, model weights and user settings out of source control through ignore rules.
     - Verify that every design document listed in starter-spec §2 is present and that the roadmap revision contains §2.5 and the world-model revision keeps narrative recurrence and case involvement independent of person identity. Report any missing or conflicting revision to the Owner and do not reconstruct a missing design from assumptions. Record that player-facing text is Swedish only with no localisation system, and that code and development documents are English (starter-spec §§2 and 3).
     - _Requirements: R1.9, R12.1, R12.2, R12.5_
 
-  - [ ] 1.2 [M00-W01] (Owner) Decision: Kiro attribution identity (OD-01) and large-binary strategy (OD-06)
+  - [x] 1.2 [M00-W01] (Owner) Decision: Kiro attribution identity (OD-01) and large-binary strategy (OD-06)
     - Owner supplies the Kiro co-author identity. Kiro records it and never invents an address.
     - Decision record on large binary assets and model files (for example Git LFS) before significant binary production; confirm model weights stay out of source control. Final application is checked again at 5.3.
     - _Requirements: R1.4, R1.5, R12.3, R12.4; OD-01, OD-06_
 
-  - [ ] 1.3 [M00-W02] Create the solution skeleton with an engine-independent core and architecture test
+  - [x] 1.3 [M00-W02] Create the solution skeleton with an engine-independent core and architecture test
     - Create `StadensFall.Core`, `StadensFall.Application` and their test projects with no Godot, SQLite or provider reference, using the proposed C#/.NET toolchain pending the OD-03 verification at 1.4. Pin the .NET SDK, test framework and one property-testing library.
     - Add an architecture test that fails if Core or Application reference Godot, SQLite or provider assemblies.
     - Add one trivial automated core test.
     - _Requirements: R13.1, R13.3, R16.1, R16.8_
 
-  - [ ] 1.4 [M00-W02] Verify minimal Godot scene and desktop export; Decision: OD-03 toolchain record
+  - [x] 1.4 [M00-W02] Verify minimal Godot scene and desktop export; Decision: OD-03 toolchain record
     - Verify the proposed Godot 4 series, .NET-enabled editor and C# combination (Godot is the selected engine direction; the version series, .NET editor and language are the proposals under test).
     - Build a minimal Godot scene that references the .NET core, run it, and produce a working desktop export on the chosen primary platform.
     - Record exact tested versions of Godot, .NET, test framework and pinned dependencies. Pin the exact stable Godot version.
     - Decision record for OD-03. If a materially better alternative appears, present trade-offs and obtain Owner approval before adopting it; if Godot cannot meet a binding requirement, report evidence and do not change engine direction without Owner decision.
     - _Requirements: R13.2, R13.3, R13.4, R13.5, R13.6, R13.7; OD-03_
 
-  - [ ] 1.5 [M00-W03] Spike: local inference connectivity through a replaceable adapter
+  - [x] 1.5 [M00-W03] Spike: local inference connectivity through a replaceable adapter
     - Define a minimal `IDialogueProvider` adapter interface (values only, cancellation, failure result) and connect to a local inference endpoint. Restrict endpoints to a local allow-list.
     - Record the provider interface direction decision. The model choice stays open until M02 (OD-07).
     - _Requirements: R14.1, R14.3, R36.1, R36.2, R36.4; OD-07_
 
-  - [ ] 1.6 [M00-W03] Spike: storage and snapshot experiment; Decision: OD-04 and OD-05 direction
+  - [x] 1.6 [M00-W03] Spike: storage and snapshot experiment; Decision: OD-04 and OD-05 direction
     - Experiment with transactional write, snapshot and restore behind a repository interface (SQLite proposal versus an alternative).
     - Record decisions on save storage approach and initial content representation (JSON plus schema proposal), with rationale and Owner approval for any deviation from TA proposals. Final confirmation of OD-05 is at 2.1.
     - _Requirements: R14.2, R14.3, R14.4; OD-04, OD-05_
 
-  - [ ] 1.7 [M00-W04] Provide one reproducible build and fast test/validation command with CI
+  - [x] 1.7 [M00-W04] Provide one reproducible build and fast test/validation command with CI
     - Provide one command that builds, runs deterministic core tests and runs content validation. Keep real-model evaluation suites separately runnable.
     - Add a CI workflow for the fast command. Regression suites of earlier milestones are included by each gate.
     - _Requirements: R15.1, R15.2, R15.4, R79.1_
@@ -126,7 +126,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - Record candidate target hardware, an initial profiling approach and provisional criteria to be refined at M02-GATE and M04-W06 (staging C-01, OD-08). No benchmark results are invented.
     - _Requirements: R15.3, R67.2, R67.5, R67.6; OD-08, C-01_
 
-  - [ ] 1.9 [M00-W05] (Owner) Review roadmap baseline, release profile and open-decision register
+  - [x] 1.9 [M00-W05] (Owner) Review roadmap baseline, release profile and open-decision register
     - Kiro prepares the review packet: milestone dependencies, first-release profile (recommended: includes M10 and M11), document baseline status (OD-02, C-05) and the open-decision register of Appendix D.
     - Owner confirms the baseline and initial development scope; Kiro records the outcome in a decision record.
     - _Requirements: R2.1, R2.2, R2.5, R2.6, R4.2, R6.7; OD-02, C-05_

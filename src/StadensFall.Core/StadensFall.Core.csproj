@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Engine-independent core: no Godot, SQLite or provider reference (R16.1). -->
+</Project>

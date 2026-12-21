@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Infrastructure project. The only project allowed to reference SQLite (R16.1). Spike content only (task 1.6). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StadensFall.Application\StadensFall.Application.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Infrastructure project for local model runtime adapters (task 1.5, OD-07 direction). Uses only BCL HttpClient
+       and System.Text.Json, so no provider SDK is referenced. References Application. -->
+  <ItemGroup>
+    <ProjectReference Include="..\StadensFall.Application\StadensFall.Application.csproj" />
+  </ItemGroup>
+</Project>

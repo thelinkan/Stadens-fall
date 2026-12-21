@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Application layer: references Core only (R16.1). -->
+  <ItemGroup>
+    <ProjectReference Include="..\StadensFall.Core\StadensFall.Core.csproj" />
+  </ItemGroup>
+</Project>
