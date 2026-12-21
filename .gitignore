@@ -67,3 +67,6 @@ Desktop.ini
 # --- Scratch output ---
 /tmp/
 /scratch/
+
+# --- Kiro task tool metadata (generated per machine: execution and chat-session history) ---
+.kiro/specs/*/tasks.meta.json

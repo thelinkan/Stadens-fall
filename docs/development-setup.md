@@ -78,8 +78,10 @@ Run them only on a machine with a local model runtime. They are never run by `to
 
 ```powershell
 $env:STADENSFALL_RUN_LOCAL_INFERENCE = "1"
-dotnet test --solution StadensFall.slnx --filter-trait "Category=LocalInference"
+dotnet test --project tests/StadensFall.Dialogue.Tests --filter-trait "Category=LocalInference"
 ```
+
+Running the same filter solution-wide (`--solution StadensFall.slnx`) exits 8, because the other test assemblies match no test (Microsoft.Testing.Platform "zero tests ran").
 
 Future real-model and integration suites must carry the same trait (`Category=LocalInference`) so that the fast command excludes them by that one filter. A new trait name needs a matching change to the exclusion filter in `tools/verify.ps1`. The filter options are those of xunit.v3 on Microsoft.Testing.Platform (`--filter-trait`, `--filter-not-trait`).
 
@@ -176,7 +178,7 @@ $env:STADENSFALL_RUN_LOCAL_INFERENCE = "1"
 dotnet test --project tests/StadensFall.Dialogue.Tests --filter-trait "Category=LocalInference"
 ```
 
-(The same suite can be run solution-wide, see "Real-model suites (separate)".)
+(This is the same project-scoped command as in "Real-model suites (separate)". Do not run the filter solution-wide, it exits 8.)
 
 Optional overrides: `STADENSFALL_OLLAMA_ENDPOINT` (must be loopback, default `http://localhost:11434`) and `STADENSFALL_OLLAMA_MODEL` (default `qwen2.5:0.5b`). The result line is also written to `local-inference-result.txt` in the test output folder.
 
@@ -190,10 +192,13 @@ Optional overrides: `STADENSFALL_OLLAMA_ENDPOINT` (must be loopback, default `ht
 
 ```powershell
 $godot = 'C:\Program Files\Godot_v4.8\Godot_v4.8-stable_mono_win64_console.exe'
-# Import, then run the main scene headless (exits after the scene is ready)
+# Import, build the C# assembly (Debug, the configuration Godot loads), then run the main scene headless (exits after the scene is ready)
+# The fast command builds Release, which Godot does not load. Without this build Godot cannot instantiate Main.cs and the process does not exit.
 & $godot --headless --path src/StadensFall.Godot --import --quit
+dotnet build src/StadensFall.Godot
 & $godot --headless --path src/StadensFall.Godot -- --quit-after-ready
 # Windows desktop export (create the output folder first; /exports/ is git-ignored)
+# Export does not need the dotnet build above: Godot export runs dotnet publish itself.
 ni -ItemType Directory exports/windows -Force
 & $godot --headless --path src/StadensFall.Godot --export-release 'Windows Desktop' '../../exports/windows/StadensFall.exe'
 & exports/windows/StadensFall.exe --headless -- --quit-after-ready

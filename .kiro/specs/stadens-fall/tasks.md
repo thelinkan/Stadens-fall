@@ -59,7 +59,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
 | Milestone | Predecessor gates (roadmap §3) | Work-package tasks | Preliminary tasks | Gate task | Status |
 | --- | --- | --- | --- | --- | --- |
-| M00 | none | 1.1 to 1.10 | none | 1.11 | in progress |
+| M00 | none | 1.1 to 1.10 | none | 1.11 | achieved |
 | M01 | M00 | 2.1 to 2.33 | none | 2.34 | planned |
 | M02 | M01 | 3.1 to 3.17 | none | 3.18 | planned |
 | M03 | M01 | 4.1 to 4.23 | none | 4.24 | planned |
@@ -79,7 +79,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
 ## Tasks
 
-- [ ] 1. M00 — Project foundation and technical decisions
+- [x] 1. M00 — Project foundation and technical decisions
   - Goal: reproducible repository, verified toolchain, early decisions and quality checks before production work. Child spec: `sf-foundation`.
 
   - [x] 1.1 [M00-W01] Install repository organisation, conventions and setup documentation; verify steering rules
@@ -143,7 +143,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - Document how the Milestone_Tracker rows and Task Prerequisites are updated when a gate is verified and when 8.7 pulls M14 tasks forward.
     - _Requirements: R3.1, R3.2, R3.3, R3.9, R5.1, R5.2, R5.3, R5.5, R6.1_
 
-  - [ ] 1.11 [M00-GATE] Verify project foundation — M00 is achieved when this task passes
+  - [x] 1.11 [M00-GATE] Verify project foundation — M00 is achieved when this task passes
     - Demonstrate: clean documented setup from a fresh checkout, successful build, automated core test, running minimal Godot scene, working test desktop export, basic local provider connection and the storage experiment. Retain the technology decision record (1.2, 1.4, 1.5, 1.6) and the traceability check (1.10).
     - Required checks: fast command (1.7) green in CI; architecture test green; steering verification recorded (1.1).
     - **Owner approval:** initial development scope and any material deviation from proposed technology.

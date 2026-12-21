@@ -8,7 +8,7 @@ Gate task numbers refer to `tasks.md`. Predecessor gates are those of roadmap se
 
 | Milestone | Gate task | Predecessors | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| M00 | 1.11 (M00-GATE) | none | in progress | See "Verification evidence" below |
+| M00 | 1.11 (M00-GATE) | none | achieved | M00-GATE passed 2026-12-22 on revision 5079585 with Owner approval; record `docs/decisions/M00-GATE-verification.md`; decisions OD-01, OD-02, OD-03, OD-04/OD-05 (direction), OD-06, OD-07 (direction), OD-08 (provisional), C-05; see 'Task 1.11' below |
 | M01 | 2.34 (M01-GATE) | M00 | planned | none yet |
 | M02 | 3.18 (M02-GATE) | M01 | planned | none yet |
 | M03 | 4.24 (M03-GATE) | M01 | planned | none yet |
@@ -165,3 +165,13 @@ Status of task 1.10 is set by the orchestrator. Usage and rule list: `docs/devel
 **Result on the real plan.** The validator found no inconsistency in the task list, Task Prerequisites or Task Dependency Graph. This tracker now has rows M00 to M16 with the approved status vocabulary. One status-only edit in `tasks.md`: the M00 row of its tracker table was set from `planned` to `in progress` so that it equals this file.
 
 **Known limitations.** The validator checks structure and ordering, not whether a task's content or requirement references are right. The "capability a re-run integrates" is checked as a non-empty `after` list plus the ordering rules, because tasks.md does not name the capability in machine-readable form. A pulled-forward closure is checked through `after` and decision links only. The Linux run is covered by CI after an Owner-authorised push.
+
+### Task 1.11 [M00-GATE]: verification of the project foundation
+
+Full record: `docs/decisions/M00-GATE-verification.md`. Status: **gate passed and M00 achieved on 2026-12-22** after Owner approval. Task 1.11 is ticked and M00 is `achieved` in both trackers. The Owner's approvals are recorded and F1 and F2 were resolved before closure.
+
+**Evidence.** Revision `5079585` (`507958504bfab2d64f7e6985134a319a131d994a`, equals `origin/main`) checked out clean in a fresh clone outside the repository. `tools/verify.ps1`: restore, Release build 0 warnings and 0 errors, 158 passed, 0 failed, 0 skipped, exit 0. Architecture tests (Core, Dialogue, Persistence) and both storage implementations' contract tests passed. Traceability validator: no findings. Godot 4.8 .NET: headless scene printed `StadensFall.Godot: Core assembly = StadensFall.Core`, Windows export `StadensFall.exe` 104,797,696 bytes ran headless with the same output (exit 0). Real Ollama 0.40.25 test with `qwen2.5:0.5b` passed (2,280 ms, indicative). CI passed on GitHub for `d3d4a97` (30 s) and `5079585` (41 s), ubuntu-24.04, source: Owner screenshots. No item failed.
+
+**Findings (resolved 2026-12-22).** F1: the documented headless Godot run needed `dotnet build src/StadensFall.Godot` first. F2: the solution-wide real-model command exited 8 although its test passed. Both are fixed in `docs/development-setup.md`: the build step was added (with a note that export does not need it), and the real-model command is project-scoped, with a note on exit 8. Re-verified on a clean copy of 5079585 plus the corrected setup guide. Import, build, headless run, export and exported exe all exited 0 with the expected line, and the real-model command passed 1 test with exit 0. Record section 7a.
+
+**Owner approvals (2026-12-22):** initial development scope M01 to M15 according to the approved task plan, M16 unapproved. The technology choices and minor implementation decisions (record section 11) are approved, and all known limitations (record section 9) are accepted. F1 and F2 had to be fixed before closure, which is done.
