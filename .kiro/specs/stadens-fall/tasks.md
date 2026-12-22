@@ -60,7 +60,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 | Milestone | Predecessor gates (roadmap §3) | Work-package tasks | Preliminary tasks | Gate task | Status |
 | --- | --- | --- | --- | --- | --- |
 | M00 | none | 1.1 to 1.10 | none | 1.11 | achieved |
-| M01 | M00 | 2.1 to 2.33 | none | 2.34 | planned |
+| M01 | M00 | 2.1 to 2.33 | none | 2.34 | in progress |
 | M02 | M01 | 3.1 to 3.17 | none | 3.18 | planned |
 | M03 | M01 | 4.1 to 4.23 | none | 4.24 | planned |
 | M04 | M00, M01, M02 | 5.1 to 5.9 | 5.1, 5.2 | 5.10 | planned |
@@ -153,7 +153,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 - [ ] 2. M01 — Data-driven investigation core
   - Goal: smallest meaningful investigation model outside a 3D world. Child spec: `sf-investigation-core`. Depends on M00 gate.
 
-  - [ ] 2.1 [M01-W02] Decision: content representation, time policy and campaign-sequence ownership (OD-05, OD-15, OD-21a)
+  - [x] 2.1 [M01-W02] Decision: content representation, time policy and campaign-sequence ownership (OD-05, OD-15, OD-21a)
     - Confirm canonical content format, container and identifier/revision syntax (OD-05). Decide one engine-wide time precision, civil date and time-zone policy (OD-15). Decide the single owner of the official campaign sequence file (OD-21a, C-07; Owner approval).
     - Record decisions before any dependent type is implemented.
     - _Requirements: R11.6, R18.5, R20.7; OD-05, OD-15, OD-21a, C-07_
@@ -169,6 +169,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
   - [ ] 2.4 [M01-W01] Implement time types and dated-value histories
     - Implement `WorldInstant`, `TimeInterval`, `TimeKnown`, append-only `History<T>` with `AsOf` and current-state-as-`AsOf(now)`, and minimal `SemanticAttributes` (birth as `Known<Date>`, stored attributes, derived age). Apply the OD-15 policy from 2.1.
+    - Implement the civil-time port with the NodaTime-backed adapter (pinned version and IANA data version recorded in docs/dependency-register.md). Investigate IANA `backzone` integration first (pinned, reproducible TZDB-based data for historical Sweden; the Stockholm = Berlin result is a defect, content-contracts §7.3.2); the fallback is an Owner-reviewed, source-verified correction behind the civil-time port. Tests: Swedish historical reference tests (1900–1980, including 1916 summer time and the years without summer time, values sourced from and cited to the pinned IANA `backzone` data) plus the modern golden table for Europe/Stockholm, identical on Windows and Linux CI (OD-15 Q1). Choose and record the Gregorian date representation and its exact bounds (content-contracts §7.3.3). The temporal-policy identity changes if the data source changes.
     - _Requirements: R11.1, R11.2, R11.3, R11.5, R11.7, R11.8, R11.9, R11.10, R11.11, R55.8, R55.10_
 
   - [ ] 2.5 [M01-W01] Write property test for statements and objective facts
@@ -185,6 +186,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
   - [ ] 2.8 [M01-W02] Implement package manifests, content loader and typed behaviour
     - Versioned town and mystery manifests (id, type, revision, schema version, engine compatibility, required capabilities, dependencies, entry points, integrity). Dependency-based typed merge (never file order). Canonical printer/parser. Typed conditions, triggers and effects only, bounded parsing, validated resource paths. No case-specific executable code for basic identities.
+    - Evaluate and select the schema-validation library first: Corvus.Text.Json.Validator (preferred, option C), fallback JsonSchema.Net 8.0.5 (option B); maintenance-fee-licensed releases require a separate Owner decision; record the evaluation in docs/dependency-register.md before adding the dependency; tests verify the portable subset of content-contracts §6 behind the schema-validation abstraction; semantic validation stays separate (OD-05 Q7).
     - _Requirements: R17.1, R17.2, R17.3, R17.4, R17.5, R17.6, R17.7, R18.5, R21.1, R21.2, R21.7_
 
   - [ ] 2.9 [M01-W02] Implement the layered Content_Validator

@@ -38,7 +38,7 @@ The long-term goal is to create additional mysteries primarily through data, ass
 | Game engine | World simulation, loading and validation, interaction rules, investigation mechanics, AI integration, save handling, rendering and supported condition/action capabilities. |
 | Town definition | Shared geographical structure, addresses, premises, historical availability, recurring authored people, enduring relationships and historical world events. |
 | Town extensions | Additions or controlled revisions to the shared town definition, such as a new district, a previously unmodelled interior or an additional authored household. |
-| Individual mystery | Case dates and order, authored solution and events, relevant characters and knowledge, evidence, optional authored historical police files, scenario constraints, resources and outcome rules. |
+| Individual mystery | Case start and deadline dates (case order is owned by the campaign sequence, Owner decision OD-21a, 2026-12-22), authored solution and events, relevant characters and knowledge, evidence, optional authored historical police files, scenario constraints, resources and outcome rules. |
 | Shared catalogues and generation rules | Names, profiles, reusable templates, ordinary contents, appearance options, vehicles, clothing and compatible generation constraints. |
 | Asset content | Models, textures, materials, scenes, animation, audio, images, documents and other presentation resources. |
 | Player career/save data | Realised generated instances, historical progression, outcomes and actual archived records of played cases, valid persistent changes and active investigation state. |
@@ -172,9 +172,10 @@ Example of a minimal illustrative mystery manifest, not an approved schema:
 {
   "package_id": "stadens-fall.case.004",
   "package_type": "mystery",
-  "package_revision": "1.0.0",
+  "revision": 1,
+  "backward_compatible_since": 1,
   "schema_version": 1,
-  "minimum_engine_version": "0.4.0",
+  "engine": { "min_version": "0.4.0" },
   "required_capabilities": [
     "investigation.interview",
     "investigation.evidence_collection",
@@ -182,12 +183,12 @@ Example of a minimal illustrative mystery manifest, not an approved schema:
   ],
   "dependencies": [
     {
-      "package_id": "stadens-fall.town.base",
-      "minimum_revision": "1.0.0"
+      "package": "stadens-fall.town.base",
+      "min_revision": 1
     },
     {
-      "package_id": "stadens-fall.town.extension.002",
-      "minimum_revision": "1.0.0"
+      "package": "stadens-fall.town.extension.002",
+      "min_revision": 1
     }
   ],
   "entry_points": {
@@ -196,7 +197,7 @@ Example of a minimal illustrative mystery manifest, not an approved schema:
 }
 ```
 
-The version numbers, capabilities and package identifiers are placeholders. Real compatibility declarations must specify the supported ranges or other acceptance rules required by the adopted version policy. A simple minimum version must not be interpreted as a guarantee that every future revision is compatible.
+(Owner decision OD-05, 2026-12-22: the revision members above follow [Content Contracts](content-contracts.md) §2 and §4, with integer revisions and `backward_compatible_since`. The example is still illustrative.) The version numbers, capabilities and package identifiers are placeholders. Real compatibility declarations must specify the supported ranges or other acceptance rules required by the adopted version policy. A simple minimum version must not be interpreted as a guarantee that every future revision is compatible.
 
 ### 4.3 Dependency resolution
 
@@ -323,7 +324,7 @@ The definition includes at least:
 
 - Stable mystery ID.
 - Swedish title and player-facing initial description.
-- Canonical chronological order, required historical starting date/time and required latest completion deadline (absolute fictional date/time or equivalent unambiguous representation).
+- Required historical starting date/time and required latest completion deadline (absolute fictional date/time or equivalent unambiguous representation). The case order is **not** a mystery field: it is the position in the campaign sequence (Owner decision OD-21a, 2026-12-22; see [Content Contracts](content-contracts.md) §8).
 - Case type and opening conditions.
 - Dependencies on engine capabilities and shared content.
 - Required historical state and permitted consequences from prior cases.
@@ -331,7 +332,7 @@ The definition includes at least:
 
 The career progresses through the defined chronological sequence, starting with the first mystery. The next mystery cannot be selected until the current investigation is successfully concluded or its failure is accepted.
 
-**Proposed:** an official campaign sequence declares the canonical ordered case identities and dates, validated against individual mystery metadata. This prevents file naming, installation order or ambiguous equal dates from determining progression. The sequence may be extended in future content releases.
+**Decided (Owner decision OD-21a, 2026-12-22):** one official campaign sequence, a separately versioned `campaign` package, declares the canonical ordered case identities, validated against the start and deadline dates in individual mystery metadata. This prevents file naming, installation order or ambiguous equal dates from determining progression. The sequence may be extended in future content releases.
 
 The source of the official sequence should have clear ownership. Do not maintain incompatible order lists in several packages.
 
@@ -512,7 +513,7 @@ The following versions serve different purposes and must not be conflated.
 | Save schema version | Format and semantics of persisted career and investigation state. |
 | Resolved case content set | Exact compatible content revisions established for a particular investigation. |
 
-**Proposed:** use a documented semantic or equivalent compatibility versioning policy for package and engine releases, and explicitly version schemas where format migrations are needed. Do not assume that a greater version number automatically implies compatibility.
+**Proposed:** use a documented compatibility versioning policy for engine releases and explicitly version schemas where format migrations are needed. Do not assume that a greater version number automatically implies compatibility. **Package revisions are monotonically increasing integers with explicitly declared and verified compatibility, not semantic-version strings** (Owner decision OD-05, 2026-12-22; see [Content Contracts](content-contracts.md) §4).
 
 A mystery may require new engine capabilities or a newer schema, even when it reuses most of the existing town.
 

@@ -249,7 +249,7 @@ public sealed class History<T>                                                  
 Time kinds are separate types (R11.1): `EventTime` (actual), `ClaimedTime` (as asserted), `ValidityInterval`, `ObservedAt`, `AcquiredAt`, `HistoricalAvailability` and `ContentRevision`.
 
 ```csharp
-public readonly record struct WorldInstant(long Ticks);          // absolute, civil mapping policy separate
+public readonly record struct WorldInstant(long Milliseconds);   // absolute, Unix epoch milliseconds, civil mapping policy separate (Owner decision OD-15, 2026-12-22: unit-explicit name, was Ticks)
 public sealed record TimeInterval(WorldInstant From, WorldInstant ToExclusive);
 public readonly record struct TimeKnown(WorldInstant Earliest, WorldInstant Latest);   // exact when equal
 
@@ -602,7 +602,7 @@ Design points:
 
 ### 13. Content packages, validation, Content_Lock (R17 to R23, R50 to R52)
 
-**Package model.** Logical package types are `town base`, `town extension`, `mystery`, `catalogue` and `asset bundle` (CF §4.1). Catalogue and asset bundle are a logical split and may ship together. A mystery never duplicates a shared building model. Case-unique resources may ship with the case. A manifest lists package id, type, revision, schema version, engine compatibility, required capabilities, dependencies, entry points and integrity data (R17.2). The `Content_Loader` rejects a package requiring an unsupported capability or an unresolved, conflicting or cyclic dependency (R17.3, R17.4). Competing definitions are merged by declared dependencies and typed merge rules, never by file order (R17.5). Rename of a file without an id change keeps references valid (R17.7).
+**Package model.** Logical package types are `town base`, `town extension`, `mystery`, `catalogue`, `asset bundle` (CF §4.1) and `campaign`, the separately versioned package of the official campaign sequence (Owner decision OD-05/OD-21a, 2026-12-22, content-contracts §2 and §8). Package revisions are monotonically increasing integers with explicitly declared and verified compatibility (`backward_compatible_since`, dependency `min_revision`), not semantic-version strings (Owner decision OD-05, 2026-12-22, content-contracts §4). Catalogue and asset bundle are a logical split and may ship together. A mystery never duplicates a shared building model. Case-unique resources may ship with the case. A manifest lists package id, type, revision, schema version, engine compatibility, required capabilities, dependencies, entry points and integrity data (R17.2). The `Content_Loader` rejects a package requiring an unsupported capability or an unresolved, conflicting or cyclic dependency (R17.3, R17.4). Competing definitions are merged by declared dependencies and typed merge rules, never by file order (R17.5). Rename of a file without an id change keeps references valid (R17.7).
 
 **Typed behaviour.** Scenario behaviour is `TypedCondition`, `TypedTrigger` and `TypedEffect` with a validated parameter schema. There is no scripting host, no file system access outside the data scope and no process execution (R21.1, R21.2). Parsing is bounded and resource paths are validated (R21.7).
 
@@ -614,7 +614,7 @@ Chronology validation (R20):
 - For consecutive Mysteries `next.Start > previous.Deadline` strictly. Equal boundaries and overlaps are rejected, against every supported predecessor revision. An author-defined margin is allowed with no global minimum (R20.3 to R20.5).
 - The official campaign sequence has one owning file and Owner approval of its source (R20.7, OD-21a, C-07).
 
-Mystery definition fields (CF §7.1): stable id, Swedish title and player-facing description, canonical order, start, latest completion deadline, **case type and opening conditions** (a discovered murder or a disappearance, with initial information reflecting what the police know and not what the author knows), engine capability dependencies, shared content dependencies, required historical state, permitted consequences from earlier Cases, and scenario resources and restrictions. Protected truth and the solution explanation are stored apart from player-facing text.
+Mystery definition fields (CF §7.1): stable id, Swedish title and player-facing description, start, latest completion deadline (case order is not a mystery field: it is the position in the official campaign sequence, Owner decision OD-21a, 2026-12-22), **case type and opening conditions** (a discovered murder or a disappearance, with initial information reflecting what the police know and not what the author knows), engine capability dependencies, shared content dependencies, required historical state, permitted consequences from earlier Cases, and scenario resources and restrictions. Protected truth and the solution explanation are stored apart from player-facing text.
 
 Dated changes to the town (construction, demolition, opening, closure, relocation, change of use, renovation that changes a layout) are typed definition extensions with declared merge rules and never a last-file-wins override (CF §6.3). Future-dated installed definitions may be read by the loader for reservation and compatibility checks. Their facts never reach the Player's knowledge, case material or dialogue context before they apply (CF §6.2).
 

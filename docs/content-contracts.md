@@ -1,0 +1,802 @@
+# Stadens fall — Content Contracts
+
+**Status:** Contracts recorded at task 2.1 (M01-W02), 2026-12-22. They implement the Owner decisions OD-05, OD-15 and OD-21a ([OD-05](decisions/OD-05-content-format.md), [OD-15](decisions/OD-15-temporal-policy.md), [OD-21a](decisions/OD-21a-campaign-sequence.md)). The Owner resolved the technical questions Q1 to Q8 and gave clarifications A to C on 2026-12-22 (section 12). Approved dependencies and their licences are listed in [Dependency Register](dependency-register.md).
+**Amendment (Owner decision, 2026-12-22):** the Owner decided the JSON Schema library direction (section 6), the historical Stockholm time-zone defect and the historical date range (section 7), the campaign adoption fallback (section 8.7) and old time-zone database handling (section 7.3.1). Section 12 records them. Documentation only, no dependency added.
+**Scope:** The detailed syntax and validation contracts that tasks 2.2 to 2.19 implement and test: package layout, manifest, identifiers, versions and locks, canonical JSON, schema dialect, time, campaign sequence and diagnostics. Documentation only. No production code, schema file, content or test exists yet.
+
+## 0. How to read this document
+
+- **Decided** means that it follows directly from an Owner decision (OD-05, OD-15, OD-21a). It changes only with Owner approval.
+- **Proposed** means that the Owner decisions leave room and this document proposes a concrete rule so that tasks 2.2 to 2.19 can be implemented and tested. A rule marked **[Q n]** was a technical question that the Owner has since resolved (section 12, 2026-12-22). Such a rule is now decided. Implementing tasks may build on a proposed rule, and must raise a deviation instead of silently changing it.
+- **Provisional** is a numeric limit or range. It is an initial value that the implementing task confirms or corrects by tests, and the correction is recorded here.
+- This document refines [Content Format](content-format.md) (CF). Where the illustrative examples of CF (for example the manifest in CF §4.2) differ, this document governs (section 13).
+- Examples use illustrative identifiers and dates. They establish no canonical scenario content (OD-16 is open).
+- JSON property names and enumerated values are lowercase `snake_case`. Everything in this document is English. Player-facing text inside content is Swedish.
+
+---
+
+## 1. Package layout on disk (development)
+
+**Decided (OD-05):** logically organised directories with separate files during development. The final distribution container and compression are deferred until distribution requirements justify the decision (OD-05). Nothing in the loader may depend on the container: it reads a package through an abstraction (a `IPackageSource`-like read-only view of relative paths and bytes), and the directory is the first implementation.
+
+**Proposed layout** (matches `content/README.md` and CF §13.1, without creating empty directories):
+
+```text
+content/
+  README.md                       (exists; the only file allowed until task 2.9, see below)
+  campaign/                       package type campaign (section 8)
+    manifest.json
+    sequence.json
+  town/
+    base/                         package type town_base
+      manifest.json
+      definitions/                structured definitions (any sub-directories)
+      resources/                  referenced long texts and other resources
+    extensions/<dir>/             package type town_extension
+  mysteries/<dir>/                package type mystery
+    manifest.json
+    definitions/                  player-facing and world definitions
+    protected/                    protected truth and solution explanation (separate access path, design D14)
+    resources/
+  catalogues/<dir>/               package type catalogue
+  assets/<dir>/                   package type asset_bundle
+schemas/
+  content/v1/*.schema.json        JSON Schema documents for schema_version 1 (section 6)
+tests/fixtures/content/           validator and loader fixtures (never under content/)
+```
+
+Rules:
+
+1. **Package root.** A package root is a directory that contains a file named exactly `manifest.json`. Discovery scans `content/` recursively for `manifest.json`. Directory names carry no meaning and are never an identity (R17.7). Convention: lowercase kebab-case.
+2. **No nesting.** A `manifest.json` below another package root is an error (`SFC-FILE-010`). Two package roots with the same `package_id` and `revision` are an error (`SFC-DEP-007` if digests differ, `SFC-REF-004` otherwise).
+3. **Discovery order is irrelevant.** Results never depend on directory enumeration order. Diagnostics are sorted (section 9.3).
+4. **Symbolic links and reparse points** inside a package are never followed and are rejected (`SFC-FILE-011`).
+5. **Where schemas live.** `schemas/content/v<schema_version>/` at the repository root is the source of truth. The engine embeds the schemas of the schema versions it supports as assembly resources at build time, so the loader never reads schemas from the content directory or from the repository. A package never carries its own schema.
+6. **Definition files.** Each file listed under `entry_points.definitions` (a file, or a directory containing `*.json` files recursively) is a UTF-8 JSON document of the form `{ "definitions": [ <definition>, ... ] }`. A definition is an object with the members `kind` (a definition kind, section 3.5) and `id` (section 3.1) plus kind-specific members. One file may contain several definitions, and moving a definition between files never changes its identity (R17.7). The schema version of every document in a package is the `schema_version` of the manifest. Documents carry no version of their own.
+7. **Long texts and other resources.** Longer Swedish texts, documents and other resources are stored as separate files under the paths listed in `entry_points.resources` (convention: `resources/`). A definition refers to a text by a **text reference**: either an inline string (at most 64 KiB, provisional) or the object `{ "resource": "<package-relative path>" }`. A resource file is not a domain entity and has no identity. The path is a location inside the package, never a domain key (section 3.6). Resource path rules:
+   - Package-relative, `/` as separator, no leading `/`, no `\`, no drive letter or UNC prefix, no `.` or `..` segment, no empty segment, no segment ending in `.` or space, no control characters, no Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, with or without extension), NFC-normalised.
+   - Segment length at most 64 and whole path length at most 240 characters (provisional, keeps Windows paths short).
+   - Two paths in one package that differ only by case are an error, so a package behaves identically on Windows and Linux.
+   - The resolved path must stay inside the package root after normalisation. A reference to a missing file is `SFC-FILE-009`.
+   - Allowed extensions at M01: `.json` (definitions) and `.txt` (plain UTF-8 Swedish text, no markup meaning). Other extensions (images, audio, models) are added by explicit decision together with the asset pipeline (`docs/asset-pipeline.md`).
+   - A text resource is UTF-8 without BOM, NFC, and LF line endings (CRLF is accepted on input and reported by the format check, section 5.3).
+8. **Placeholder interaction.** `tools/verify.ps1` currently fails if `content/` holds any file except `README.md` and `.gitkeep`, until task 2.9 replaces the placeholder with the real validator. Therefore no package may be added under `content/` before task 2.9. All fixtures for tasks 2.2 to 2.19 live under `tests/fixtures/content/`. Task 2.9 must also run the real validator over `content/campaign/` as soon as it exists.
+
+---
+
+## 2. Package manifest
+
+**Decided:** a manifest with package ID, type, revision, schema version, engine compatibility, required capabilities, dependencies, entry points and integrity information (R17.2). Package types are `town_base`, `town_extension`, `mystery`, `catalogue` and `asset_bundle` (design section 13).
+**Decided [Q6], Owner 2026-12-22:** `campaign` is a sixth package type, separately versioned, that holds the official campaign sequence (section 8). It has the same manifest, revision, integrity and Content_Lock mechanism as every other package type. There is no second versioning or locking path for the sequence.
+
+### 2.1 Fields
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `package_id` | package identifier (section 3.1) | yes | Stable identity of the package. |
+| `package_type` | enum | yes | `town_base`, `town_extension`, `mystery`, `catalogue`, `asset_bundle`, `campaign`. Selects the ownership and validation rules. |
+| `revision` | integer 1 to 2147483647 | yes | Package revision (section 4.1). |
+| `backward_compatible_since` | integer 1 to `revision` | yes | Lowest revision of this package that this revision is declared compatible with (section 4.3). Equal to `revision` means "compatible with nothing earlier". |
+| `schema_version` | integer ≥ 1 | yes | Content schema version used by every document in the package (section 4.2). |
+| `engine` | object | yes | `min_version` (engine version string, required) and `max_version_exclusive` (optional). |
+| `required_capabilities` | array of `{ "id", "version" }` | yes (may be empty) | Engine capabilities needed. `id` is a lowercase dotted name (`investigation.interview`), `version` an integer. Sorted by `id`, no duplicate `id`. |
+| `required_generator_version` | reserved | no | Reserved name for the generator version that the generation permissions need (R23.6, R54). Syntax is defined by the generator task. |
+| `dependencies` | array of dependency objects | yes (may be empty) | Section 2.2. Sorted by `package`. |
+| `entry_points` | object | yes | `definitions`: array of package-relative file or directory paths. `resources`: array of package-relative directory paths (may be empty). |
+| `integrity` | object | yes | Section 4.5. |
+| `public_metadata` | object | no | `title` and `description`, Swedish, without hidden case information (CF §4.2, design D14). |
+
+Unknown members are rejected (`additionalProperties: false`). A `campaign` package must have `dependencies: []`.
+
+### 2.2 Dependency object
+
+`{ "package": <package id>, "min_revision": <int>, "max_revision": <int, optional>, "optional": <bool, default false> }`
+
+The acceptance rule is in section 4.3. Required dependencies must resolve, closed and acyclic (R17.4). An optional dependency enhances ambience only, and a package must stay valid without it.
+
+### 2.3 Example (illustrative, canonical member order, placeholder digests)
+
+```json
+{
+  "backward_compatible_since": 1,
+  "dependencies": [
+    {
+      "min_revision": 3,
+      "package": "stadensfall:pkg/town-base"
+    }
+  ],
+  "engine": {
+    "max_version_exclusive": "1.0.0",
+    "min_version": "0.2.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/",
+      "protected/"
+    ],
+    "resources": [
+      "resources/"
+    ]
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 1834,
+        "path": "definitions/mystery.json",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "bytes": 2210,
+        "path": "resources/intro.txt",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "package_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "package_id": "stadensfall:pkg/case-001",
+  "package_type": "mystery",
+  "public_metadata": {
+    "description": "Platshållartext på svenska.",
+    "title": "Fall 1"
+  },
+  "required_capabilities": [
+    {
+      "id": "investigation.evidence_collection",
+      "version": 1
+    },
+    {
+      "id": "investigation.interview",
+      "version": 1
+    }
+  ],
+  "revision": 1,
+  "schema_version": 1
+}
+```
+
+### 2.4 Manifest-level validation (layers file/package, schema, dependency)
+
+- Schema valid, `schema_version` in the engine's explicit supported set (`SFC-SCHEMA-002`).
+- `package_id` kind package, not reserved-namespace misuse (section 3.3).
+- Every required capability supported by the engine at exactly that version (section 4.4). Otherwise loading or progression fails with `SFC-DEP-005`. The mechanic is never omitted (R17.3).
+- Engine version within `[min_version, max_version_exclusive)` (`SFC-DEP-006`).
+- Dependencies resolved by the rule in section 4.3 and cycle-checked (`SFC-DEP-001` to `SFC-DEP-004`). Competing definitions are merged only by declared dependencies and typed merge rules, never by file order or last-file-wins (R17.5). Two definitions with one `id` and no declared typed merge rule are `SFC-REF-004`.
+- Integrity: every listed file exists with the stated size and SHA-256, and no file under an entry point is unlisted (`SFC-FILE-008`, `SFC-FILE-009`).
+- A `mystery` package defines exactly one definition of kind `mystery`, and a `campaign` package exactly one of kind `campaign_sequence`.
+
+---
+
+## 3. Identifiers and references
+
+**Decided (OD-05):** stable, namespaced authored identifiers. Collision-safe persisted identities for generated entities. Identifiers do not depend on display names, file paths or presentation assets.
+
+### 3.1 Authored identifier grammar (proposed)
+
+```text
+id         = namespace ":" local
+namespace  = label *( "." label )
+label      = lc-alnum *( [ "-" ] lc-alnum )          ; e.g. stadensfall, acme-studio
+local      = segment *( "/" segment )
+segment    = lc-alnum *( [ "-" ] lc-alnum )
+lc-alnum   = %x61-7A / %x30-39                        ; a-z 0-9 only
+```
+
+- **ASCII lowercase only.** Uppercase is rejected, never folded. Swedish letters are transliterated (`å` `ä` → `a`, `ö` → `o`) because an identifier is not a display name. Comparison is ordinal.
+- **Separators.** `:` once, between namespace and local part. `.` between namespace labels. `/` between local segments (optional grouping with no meaning to the engine). `-` inside labels and segments (no leading, trailing or doubled hyphen). No `_`, no whitespace, no other punctuation.
+- **Length** (provisional): whole identifier at most 128 characters, each label and segment at most 48.
+- **Namespace** is the **content authority** (who owns the identifier space), not the package. An entity can move from a mystery package to a town extension without changing its ID. A package manifest does not restrict namespaces at this stage (third-party content is future scope, CF §13.3). Package IDs use the same grammar, by convention `<namespace>:pkg/<name>`.
+- **Entity kind is not part of the string.** The kind is bound by the defining document (section 3.5). Authors may group by convention (`stadensfall:person/...`) but the engine never parses the local part.
+- **Reserved namespaces.** `stadensfall` and `stadensfall.*` (official content), `engine`, `core`, `system`, `gen` (generated identities, section 3.4) and `test` / `test.*` (fixtures only). The validator profile `Release` rejects `test`, `engine`, `core`, `system` and `gen`. Only official packages may use `stadensfall`. Until package signing or an equivalent exists (OD-29 provides no tamper protection) this is a convention enforced by the release profile, not a security boundary. Violation is `SFC-REF-005`.
+- **Uniqueness.** An identifier names exactly one definition in a resolved content set, across all kinds. Reuse for a different entity is `SFC-REF-004` (R10.5). This is stricter than "unique per kind" in the design sketch and implies it.
+- **Stability.** An identifier never changes when a name, address, role, file or package changes. Changing an identifier creates a new entity. A retired identifier is never reused. At release validation, an identifier that exists in the previous published revision of the same package must keep its kind (`SFC-REF-008`).
+
+### 3.2 References in JSON (proposed)
+
+- A reference to an entity is a **plain string** holding an identifier when the schema field names its allowed kind(s) (`"x-sf-ref": ["person"]`). The validator checks that the target exists and has an allowed kind (R18.1, R18.2).
+- A field that may point to several kinds uses a **typed reference object** `{ "kind": "person", "id": "stadensfall:..." }`. The object's `kind` must equal the target's defining kind.
+- **Required versus optional (R18.3).** A required reference that is missing in the data, does not resolve, resolves to several definitions or has the wrong kind is an error (`SFC-REF-001`, `-003`, `-002`). An optional reference that is simply omitted is information only (`SFC-REF-007`). An optional reference that is present must still resolve.
+- **`null` is never a value in content.** Missing, explicit absence, unknown and "may generate" are four distinct meanings (R23.2). They are expressed by an omitted member, and by the explicit tagged forms that task 2.3 (`Known<T>`) and task 2.9 (generation controls) define. A JSON `null` anywhere is rejected (`SFC-SCHEMA-003`).
+- References never use names, addresses, array positions, node paths, file paths or asset names (section 3.6).
+- Resolution takes a `ContentLock` or a resolved content set, never global state (design section 1).
+
+### 3.3 Reference resolution scope
+
+References resolve against the **resolved content set**: the package itself plus its dependency closure at the exact revisions chosen by section 4.3. A reference into a package that is not in the closure is `SFC-REF-001` even if that package is installed (so resolution never depends on installation order).
+
+### 3.4 Generated identities (decided [Q4], Owner 2026-12-22)
+
+Career-specific instances (generated people, households, garments, vehicles, records, visitors) get a separate scheme:
+
+```text
+generated-id = "gen:" career-id ":" counter
+career-id    = 32 lowercase hexadecimal digits   ; a random UUID (version 4) created once when the career is created
+counter      = decimal integer 1 to 9223372036854775807, no leading zeros
+```
+
+- The `career-id` makes identities globally unique across careers, logs and bug reports. The `counter` comes from one allocator that is part of the career state, monotonic within a save branch, **never reused within a branch** (a departed or deleted entity keeps its number retired) and **persisted and restored with the career state**: it is stored in every save and in the Case_Start_Backup, and a restore returns the allocator to the value stored in the restored state.
+- **Deterministic allocation order.** The generator allocates in a deterministic order. Reproducibility applies to **equivalent generation sequences**: restoring a state and replaying the same generation inputs in the same order reproduces the same identity strings. This is why a time-ordered random scheme (UUID v7, ULID) is not used: it embeds wall-clock time and entropy, which makes replay, tests and the case-start retry non-reproducible.
+- The kind is stored on the persisted entity, not in the string. A generated identity is never derived from a display name, path or asset identifier, and never reassigned to an authored character to satisfy a reservation (CF §5.1).
+- `gen:` identifiers are **never valid in authored content** (`SFC-REF-006`). When an author approves generated material it is stored as authored content with a new authored identifier and optional provenance (R23.4).
+
+#### 3.4.1 Branch rule (decided in principle, details provisional until M03-W01)
+
+**Rule (decided):** a generated identity is valid only within the save branch (career timeline) that allocated it. Loading or merging state from another branch whose counter ranges conflict with the current branch is **detected and rejected**. It is never silently merged, and a reference from a discarded or divergent branch is never matched to an entity of the current branch by its string.
+
+Why a rule is needed: restoring an earlier save or the Case_Start_Backup and playing on reuses the counter values that the discarded branch had used (this is what makes equivalent generation sequences reproducible). Two entities in two divergent branches can therefore have the same `gen:` string. The string alone is unique only inside one branch.
+
+**Concrete proposal (provisional, confirmed at M03-W01 with the save schema, OD-23):**
+
+- **Branch identity.** A branch is identified by `(career_id, branch_id)`. `branch_id` is a random UUID (version 4, 32 lowercase hexadecimal digits). The identity string is unchanged. The branch is carried next to it.
+- **Allocator state recorded in every save and backup:**
+
+```json
+"id_allocator": {
+  "branch_id": "<32 hex>",
+  "next_counter": 1043,
+  "lineage": [
+    { "branch_id": "<32 hex>", "parent_branch_id": null,        "fork_counter": 0 },
+    { "branch_id": "<32 hex>", "parent_branch_id": "<32 hex>",  "fork_counter": 812 }
+  ]
+}
+```
+
+  `lineage` lists the current branch and all its ancestors. `fork_counter` is the highest counter that the parent branch had allocated at the fork point (0 for the root).
+- **Creating a career:** a fresh `branch_id`, lineage of one entry with `fork_counter` 0, `next_counter` 1.
+- **Allocating:** the entity receives `counter = next_counter`, then `next_counter` increases by one. The entity stores its `branch_id` (the allocating branch) next to its `gen:` identity. The persisted unique key is `(career_id, branch_id, counter)`.
+- **Restoring** a manual save, a Case_Start_Backup or any rewind **starts a new branch**: a fresh `branch_id`, and a new lineage entry whose parent is the restored state's branch and whose `fork_counter` is `restored.next_counter − 1`. `next_counter` continues from the restored value. The restored state's own entities keep their allocating branch ids and remain valid.
+- **Validity of an identity in a state S.** An entity allocated in branch `b` with counter `n` is valid in S if and only if `b` is in `S.lineage` and either `b` is `S.branch_id`, or `n ≤ fork_counter` of the lineage entry that is the child of `b` on the path to S.
+- **Load, merge or import** of any material (a save, a save fragment, an exported note, a log referencing identities, a test fixture) into a state S from a source X:
+  1. A different `career_id` is rejected.
+  2. If every identity of X is valid in S by the rule above (X's lineage is a prefix of S's lineage up to the fork counters, or X is S), the operation is allowed. Restoring an older state of the same branch is a restore, not a merge, and creates the new branch above.
+  3. Otherwise some counter `n` is claimed in X by a branch that is not valid in S, and S also holds counter `n` from another branch (conflicting ranges): the whole operation is rejected with `SFC-SAVE-001`, naming both branch ids and the conflicting counter range. Nothing is partly applied.
+  4. A reference to an identity that is not valid in S is reported as unresolved (`SFC-SAVE-001`). It is never resolved by comparing strings.
+- **Retention.** A lineage entry may be dropped only when no supported save, backup or retained record still carries entities allocated by that branch (retention policy: OD-19, OD-23). Until then lineage only grows. Its size is small (two UUIDs and a counter per fork).
+- **Not part of this rule:** authored identities (section 3.1) are global and never branch-dependent.
+
+**Alternative considered:** UUID v7 per entity. Rejected for the reproducibility reason above. It would remove the need for the branch rule, at the cost of non-reproducible identities.
+
+### 3.5 Entity kind binding
+
+The defining document binds the kind: `{ "kind": "person", "id": "..." }`. The kinds at M01 follow the design sketch (`person`, `location`, `building`, `premises`, `object`, `vehicle`, `garment`, `record`, `household`, `business`, `mystery`, `package`, `asset`) and are extended by later schema tasks (for example events, propositions, evidence sources, archive files). Two non-entity definition kinds exist at M01: `campaign_sequence` (section 8) and generation controls (task 2.9). A kind is a closed enumeration in the schema. An unknown kind is `SFC-SCHEMA-001`. The exact C# names (for example `Premise` versus `premises`) are decided at task 2.2.
+
+### 3.6 Forbidden keys
+
+A display name, street address, file path, resource path, asset or model name, scene or node path, array index or alphabetical position is **never** a domain key or a reference. File paths may appear only where the schema explicitly types a field as a package resource (section 1, rule 7) or as an asset binding target. The validator tests this by renaming files and reordering definitions: the resolved content must not change (R17.7, Property 5).
+
+---
+
+## 4. Versions, compatibility, integrity and the Content_Lock
+
+**Decided (OD-05):** independently versioned content packages and schema versions, explicit compatibility rules and exact revision locking. A newer revision is never assumed to be compatible. The seven version dimensions of CF §10.1 stay distinct (engine, content schema, package revision, asset or catalogue revision, generator, save schema, resolved case content set).
+
+### 4.1 Package revision (decided [Q5], Owner 2026-12-22)
+
+A revision is a **positive integer**, assigned per package, **monotonically increasing** at each publication (gaps are allowed, a lower number never follows a higher one) and **immutable once published**. A published revision never changes bytes. A correction is a new revision (CF §10.3). The integer says only "published later". It carries no compatibility meaning: **compatibility is explicitly declared (section 4.3) and verified, never inferred from revision numbers.** Exact revision locking for active cases and supported saves is preserved (section 4.6). This is why a semantic-version string such as `1.0.0` (the CF §4.2 illustration) is not used for packages: it suggests compatibility semantics that the Owner decision explicitly does not assume. Engine versions remain semantic versions (`MAJOR.MINOR.PATCH`, numeric, no pre-release identifiers in compatibility comparisons) because they identify a code release.
+
+### 4.2 Schema version
+
+`schema_version` is a positive integer for the structured content contract (all documents and the manifest of a package). The engine declares an **explicit set** of supported schema versions (initially `{1}`). A package whose version is not in the set is rejected (`SFC-SCHEMA-002`). There is no "greater or equal" rule. A schema migration of content is an authoring-time tool operation that produces a new package revision. The loader never migrates content silently.
+
+### 4.3 Compatibility declaration and dependency satisfaction
+
+Compatibility is declared by the **publisher of the dependency** and requested by the **dependent**:
+
+- A dependency is `min_revision` m (and optionally `max_revision`).
+- An installed revision r of the dependency **satisfies** it if and only if `r ≥ m`, `r ≤ max_revision` when given, and `r.backward_compatible_since ≤ m`.
+- So a newer revision is accepted only if its own manifest says that it remains compatible with the revision the dependent was built against.
+- **Resolution.** For one resolved content set, each package ID resolves to exactly one revision: the highest installed revision that satisfies every constraint placed on it by all packages in the closure. If none exists the result is `SFC-DEP-002` (single constraint) or `SFC-DEP-003` (constraints that conflict), naming the requiring packages. The choice does not depend on discovery order.
+- Case start then records the exact choice in the Content_Lock. Later resolution of that case never repeats the search (R22.2).
+- **Declared compatibility is verified, not trusted.** The `Release` validator checks a declaration `backward_compatible_since = k` (with `k < revision`) against the published revision `k` of the same package: every identifier defined in revision `k` must still exist in this revision with the same kind (`SFC-REF-008`), and every published package that depends on the package at a revision in `[k, revision)` must still validate against this revision. A declaration that fails is `SFC-DEP-009`. Without a declaration (`backward_compatible_since = revision`) nothing older is ever accepted. The declaration is a statement by the publisher and the validator is the evidence. A revision number is never the evidence.
+
+### 4.4 Engine and capability compatibility
+
+- `engine.min_version` is required. `engine.max_version_exclusive` is optional. Version comparison is numeric per component.
+- The engine publishes a capability registry: for each capability `id`, the explicit set of supported integer versions. A required capability is supported only if its `version` is in the set. A capability that the engine dropped therefore fails loudly.
+
+### 4.5 Integrity and digest (proposed)
+
+```json
+"integrity": {
+  "algorithm": "sha256",
+  "files": [ { "bytes": 1834, "path": "definitions/x.json", "sha256": "<64 lowercase hex>" } ],
+  "package_digest": "<64 lowercase hex>"
+}
+```
+
+- `files` lists every file under the package root except `manifest.json`, sorted by path (ordinal). `bytes` and `sha256` describe the file exactly as shipped (no newline translation).
+- `package_digest` is the SHA-256 of the UTF-8 bytes of the manifest in canonical form (section 5) **with the member `integrity.package_digest` removed**. Because the manifest contains every file hash, the digest covers the whole package. It is computed by the packaging tool and verified by the loader.
+- Integrity detects accidental corruption and incomplete installs (R17.2). It is **not** tamper protection (OD-29).
+
+### 4.6 Content_Lock records (R22.1, task 2.18)
+
+For each package of the resolved case content set the lock records `{ package_id, revision, package_digest }`, including the **campaign package** (section 8.6). It also records the generator version, catalogue revisions, generation inputs and the resolved archive set (design section 13), the **temporal policy version and the pinned TZDB version** (section 7.9: `{ "temporal_policy": 1, "tzdb": "2026f" }`), and, for a career, the identifier allocator state of section 3.4.1 (in the save, next to the lock). Resolution under a lock uses only these exact revisions. A missing revision is reported and never replaced (`SFC-DEP-008`, R22.4). The same `package_id` and `revision` with a different digest is `SFC-DEP-007`: a revision is immutable, so this is corruption or an unpublished change.
+
+---
+
+## 5. Canonical JSON form (R18.5)
+
+**Decided (OD-05):** UTF-8 JSON is the canonical structured format. The round-trip property is semantic equivalence: parsing the canonical print of a valid definition yields an equivalent definition (Property 4). The canonical *byte* form below makes files reviewable and hashable.
+
+### 5.1 Parsing (accepted input)
+
+- UTF-8, **no BOM**. A BOM or invalid UTF-8 is rejected (`SFC-FILE-001`).
+- RFC 8259 JSON only. No comments, no trailing commas, no single quotes, no NaN or Infinity.
+- **Duplicate object member names are rejected** (`SFC-FILE-003`), also when the parser would otherwise keep one of them.
+- **Strings** must be valid Unicode (no lone surrogates, no U+FFFE or U+FFFF) and in **NFC** (`SFC-FILE-006`). Property names follow the same rule. Non-NFC text is rejected and never silently normalised, so a hash never differs from what the author wrote.
+- **Numbers (Owner clarification B, 2026-12-22).** Fractional numbers are **not** prohibited globally. **Each schema field decides** whether it holds an integer or a decimal value, and a field is integer-only unless its schema declares it a decimal. The reader enforces the token form itself, because JSON Schema `type: integer` also accepts `1.0` (verified on JsonSchema.Net, section 6).
+  - **Integers.** `-?(0|[1-9][0-9]*)`, absolute value at most 2^53 − 1 (9007199254740991), no fraction, no exponent, no `-0`. The 2^53 limit is **kept**: it keeps every value exact in tools that read JSON numbers as IEEE doubles, and no content value needs more (exact times are strings, section 7.4, and the generated-identity counter lives in the save, not in content JSON). **Authoritative values are always integers and can never be declared decimal:** clock values and durations (milliseconds, minutes), counters, revisions, `schema_version`, capability versions, array positions and sizes.
+  - **Decimals.** A field is a decimal only if its schema says `"x-sf-type": "decimal"` with `"x-sf-scale": s` (maximum number of fractional digits, integer 1 to 9) and optionally `minimum` and `maximum`. Fixed-point integers (millimetres, basis points) remain the preferred choice where a unit exists. Rules:
+    1. **Input grammar:** `-?(0|[1-9][0-9]*)(\.[0-9]+)?`. No exponent (`1e2` is rejected), no `+`, no leading zeros, no `.5`, no `5.`, and no negative zero (`-0`, `-0.0`). The integer part is at most 2^53 − 1. More fractional digits than `x-sf-scale` is rejected and **never rounded**. Violations are `SFC-SCHEMA-010`.
+    2. **Parsing and comparison use `System.Decimal`, never `double` or `float`.** The reader takes the raw token text and converts it with `decimal.Parse` under `CultureInfo.InvariantCulture`. Two decimals are equal if and only if their `System.Decimal` values compare equal (`1.5`, `1.50` and `1.500` are equal). Trailing zeros on input are accepted and reported by the format check (section 5.3), because they do not change the value.
+    3. **Canonical print:** the shortest form that preserves the value: invariant culture, `.` as separator, no exponent, no `+`, no trailing zeros, no trailing decimal point, a digit before the point (`0.5`), and **integer values print without a fraction** (`2.0` prints `2`). Zero prints `0`, never `-0`. The printer strips trailing zeros itself, because `System.Decimal` keeps its scale (`1.50m`).
+    4. **Round trip (Property 4):** the printed text is a pure function of the decimal's value. So `parse(print(d))` equals `d` exactly, and `print(parse(print(d)))` equals `print(d)` byte for byte. Generators for Property 4 draw a decimal as (integer mantissa, scale 0 to 9), never as a double.
+    5. A schema-lint rule rejects a schema that declares `x-sf-type: decimal` together with `integer`-only types such as `revision` or `instant`, and a decimal field without `x-sf-scale`.
+- **No `null`** (section 3.2).
+- **Bounded parsing (R21.7).** All of these limits are **provisional** and checked before the content is used. Exceeding one is `SFC-FILE-004` and names the limit:
+
+| Limit | Initial value |
+| --- | --- |
+| JSON document size | 4 MiB |
+| Text resource size | 1 MiB |
+| Nesting depth | 32 |
+| Inline string length | 64 KiB (text field), 4 KiB (any other string) |
+| Property name length | 64 |
+| Members per object | 1,024 |
+| Elements per array | 10,000 |
+| Definitions per document | 10,000 |
+| Files per package | 20,000 |
+| Path length / segment length | 240 / 64 |
+
+### 5.2 Canonical print
+
+1. UTF-8 without BOM, LF line endings, exactly one final LF.
+2. Two-space indentation. One member or element per line. Empty `{}` and `[]` stay on one line. `"name": value` with exactly one space after the colon and none before.
+3. **Object members sorted by name**, ordinal comparison of the UTF-8 bytes. Member order is never significant to meaning.
+4. **Arrays keep their order.** The schema marks each array `"x-sf-array": "ordered"` (order is meaning, for example the campaign `entries`) or `"set"` (order is not meaning). The printer sorts `set` arrays by a key that the schema names (the `id`, `path` or `package` member, or the string itself). A loader never relies on the order of a `set` array (Property 5).
+5. **Strings:** escape only `"` as `\"`, `\` as `\\` and U+0000 to U+001F as `\b \t \n \f \r` where a short form exists, otherwise `\u00xx` with lowercase hex. Everything else, including `å ä ö`, U+007F and U+2028, is written literally. Never `\/`.
+6. **Numbers** as defined in section 5.1: integers as plain digits, decimals in the canonical decimal form above. Booleans `true` and `false`.
+7. **Time values** print in the canonical forms of section 7.4.
+
+### 5.3 Format check
+
+A validator mode reports a file that is valid but not byte-identical to its canonical print (`SFC-FILE-007`): a warning in the `Development` profile, an error in the `Release` profile (the packaging tool canonicalises before hashing). A formatting command (authoring tool, later) rewrites a file to canonical form. `.gitattributes` keeps LF in the repository (`* text=auto`), which is consistent.
+
+### 5.4 Round-trip obligations (Property 4, task 2.11)
+
+For every valid definition d: `parse(print(d))` equals d under semantic equality (member order ignored, `set` arrays compared as sets, time values compared by kind and instant, authored precision preserved). `print(parse(print(d)))` equals `print(d)` byte for byte. The generated inputs include Swedish letters, quotes, backslashes, control characters, empty containers, maximum depth, all time-value kinds, and decimals drawn as (mantissa, scale) including trailing-zero spellings, zero and the largest allowed magnitude.
+
+---
+
+## 6. Schema dialect and layering
+
+- **Dialect (decided [Q7], Owner 2026-12-22):** JSON Schema **draft 2020-12** (`"$schema": "https://json-schema.org/draft/2020-12/schema"`). Schemas use `$id` URNs of the form `urn:stadensfall:content:v1:<name>`. Every object schema sets `"additionalProperties": false` (or `unevaluatedProperties: false` where composition needs it).
+- **Portable subset.** Schema documents use only: `type`, `properties`, `required`, `additionalProperties`, `enum`, `const`, `pattern`, `minimum`, `maximum`, `minLength`, `maxLength`, `items`, `prefixItems`, `minItems`, `maxItems`, `uniqueItems`, `oneOf`, `$ref` and `$defs`, plus the custom annotations `x-sf-ref` (allowed target kinds), `x-sf-array` (`ordered` or `set`, with a sort key), `x-sf-type` (`identifier`, `generated_identifier`, `instant`, `time_value`, `time_bound`, `text_ref`, `resource_path`, `revision`, `decimal` with `x-sf-scale`, section 5.1). Custom annotations carry no validation power by themselves. The semantic layers implement them.
+- **JSON Schema is the schema layer only.** Identifier existence, kinds, dependencies, time-zone consistency, chronology and history are checked by semantic validators on top, as pure functions over the content graph (design section 13). Schema validation alone never establishes that an investigation is solvable (CF §14.1).
+- **Library (decided [Q7], Owner 2026-12-22).** Runtime schema validation uses an **established .NET JSON Schema library that supports draft 2020-12** (the library is selected at task 2.8, see the Owner decision of 2026-12-22 below; JsonSchema.Net was the example named in Q7). The project does **not** write a general-purpose JSON Schema validator. `System.Text.Json` (in the .NET base library) remains the parser and printer, and the reader of section 5 runs first (duplicate members, NFC, limits, number tokens), so the library only ever sees already-checked documents.
+  - **Version and licence (historical finding, verified 2026-12-22, task 2.1).** Latest stable on nuget.org is **JsonSchema.Net 9.7.3**, with target frameworks net8.0, net9.0, net10.0, net11.0 and netstandard2.0, so it runs on this project's net10.0. It depends on JsonPointer.Net 7.1.1, which depends on Json.More.Net 3.1.1 and Humanizer.Core 3.0.10. **Licence finding for Owner awareness:** the source code is MIT, but the NuGet binary of 9.x ships under the *Open Source Maintenance Fee Agreement* (file `OSMFEULA.txt`, not an MIT expression). That agreement charges a maintenance fee only to users with revenue-generating activity and annual gross revenue of at least US$10,000, and states that it is not a licence fee and that self-compiled binaries or the MIT source remain free. JsonPointer.Net 7.1.1 and Json.More.Net 3.1.1 carry the same agreement, Humanizer.Core is MIT. The last release with a plain MIT expression is JsonSchema.Net 8.0.5 (JsonPointer.Net 6.0.1, Json.More.Net 2.2.0, all MIT). Details are in [Dependency Register](dependency-register.md). (The text above is the task 2.1 finding, kept as historical evidence. The decision it asked for is made below.)
+  - **Owner decision, 2026-12-22: option C is the preferred direction, library selection is evaluated first at task 2.8.**
+    1. **Candidate C (preferred): `Corvus.Text.Json.Validator`.** It appears to support Draft 2020-12 runtime validation under Apache-2.0. Version, licence and dependencies are **unverified** and are checked at task 2.8. At task 2.8 the evaluation verifies: (a) functionality against the portable subset above, (b) diagnostics (instance location and failing keyword, mapping to `subject.pointer` and the message of section 9), (c) .NET 10 compatibility, (d) offline schema resolution (embedded schemas, no network fetch of `$ref` or `$schema`), (e) security (bounded evaluation, regular-expression timeouts and ReDoS exposure, no remote references), and (f) the licences of direct and transitive dependencies. If it satisfies these requirements it is used behind the schema-validation abstraction below.
+    2. **Fallback B: JsonSchema.Net 8.0.5** with JsonPointer.Net 6.0.1, Json.More.Net 2.2.0 and Humanizer.Core, including transitive dependencies, evaluated by the same checks if C does not satisfy them. Behaviour of 8.0.5 was not probed at task 2.1.
+    3. **Not approved:** the maintenance-fee-licensed releases (JsonSchema.Net 9.x, JsonPointer.Net 7.x, Json.More.Net 3.x). They need a separate Owner decision before any use. Option A (accept 9.7.3) is therefore not adopted.
+    4. The evaluation and the selected library are recorded in the [Dependency Register](dependency-register.md) **before** the dependency is added. The library evaluation is a prerequisite of task 2.8.
+  - **Pinning.** The exact version goes into `Directory.Packages.props` and the lock files, with no floating range, by task 2.8 only. Nothing is added by task 2.1 or by this amendment.
+  - **Required behaviour (historical probe result on JsonSchema.Net 9.7.3, a version that is not approved, Windows, task 2.1; it documents the behaviour the selected library must also show).** Draft 2020-12 with `additionalProperties: false`, `required`, `enum`, `pattern`, `$ref` to `$defs`, `uniqueItems`, `prefixItems`, `oneOf` and `maximum` evaluate correctly. An unknown keyword such as `x-sf-ref` is tolerated and does not fail validation. A failing instance yields the instance location (JSON Pointer such as `/rooms/1`), the evaluation path and the failing keyword, which map to `subject.pointer` and the message of section 9. The probe also showed `type: integer` accepting `1.0`, which is why the reader enforces number tokens (section 5.1). Task 2.8 repeats these checks as automated tests against the selected library over the portable subset above and adds the cases that the probe did not cover (embedding the schema as an assembly resource, no network or file `$ref` resolution, deterministic error order, limits).
+  - **Validation boundary.** The schema layer only checks shape. **Semantic validation stays separate** and is implemented by this project: identifier existence and kind (`x-sf-ref`), array order semantics (`x-sf-array`), time values, offsets, chronology, dependency and history checks, and decimal and integer token rules. The library is used behind a small project interface, so a schema failure becomes an `SFC-SCHEMA-001` diagnostic and the dependency can be replaced without touching the semantic validators.
+- **Layers (R21.3).** Diagnostic layers, in reporting order: `FILE` (file and package), `SCHEMA`, `REF` (reference), `DEP` (dependency), `HIST` (historical, including chronology), `SCEN` (scenario), `WORLD` (realised world), `SAVE` (save and load compatibility). M01 implements FILE, SCHEMA, REF, DEP, HIST and an initial SCEN (task 2.9). Execution order may differ from the reporting order (manifest-level dependency resolution runs before reference resolution because references resolve inside the dependency closure). A failure in a layer suppresses only the later checks that need its output, so independent problems are still reported.
+
+---
+
+## 7. Time contract (OD-15)
+
+### 7.1 Decided policy
+
+1. **Calendar:** proleptic Gregorian.
+2. **Civil time zone:** `Europe/Stockholm` for the whole game, independent of the player's machine settings, region and language.
+3. **Internal clock:** integer absolute world time with **millisecond** precision.
+4. **Authored precision is separate from clock precision.** Exact timestamps, date-only information, approximate times and uncertain intervals are distinct kinds. Unknown and approximate information is preserved and never turned into an invented exact timestamp.
+5. **Exact authored timestamps** use ISO 8601 with unambiguous offset handling: an explicit offset or `Z` is always required (Q3).
+6. **Historical conversions are deterministic and identical on every supported platform.** The zone rules are those of one **pinned TZDB version** delivered through **NodaTime** behind an engine-owned port (Q1, section 7.3). Historical daylight saving time of that TZDB version is honoured, not ignored (Q2).
+7. **Validity intervals are half-open `[start, end)`.**
+8. **Two distinct ranges (Q8):** a *playable* range for the world clock, case windows and `WorldInstant` during play, and a wider *historical* range for dates inside historical information (section 7.3.3).
+
+**Owner resolutions of 2026-12-22 (recorded faithfully):** Q1 NodaTime with a pinned TZDB version behind an appropriate abstraction. Q2 use the historical rules of the selected TZDB version, and remove the fixed UTC+01:00 before 1980 policy. Q3 offsets always required, nonexistent local times rejected, ambiguous local times require disambiguation. Q8 1900 to 2199 as the initial playable world-clock range, without imposing it on historical domain information.
+
+### 7.2 WorldInstant
+
+- `WorldInstant` is a signed 64-bit integer count of **milliseconds** since **1970-01-01T00:00:00.000Z** (Unix epoch, UTC). The design sketch names the member `Milliseconds` (Owner decision OD-15, 2026-12-22, aligned in design section 3). The implementation may choose a longer unit-explicit name (for example `UnixMilliseconds`), but never `Ticks`, so a tick is never mistaken for a .NET tick (100 ns). The unit is fixed at 1 ms.
+- Range of the 64-bit value is about ±292 million years. The **playable range** (section 7.3.3) is far smaller. All instant arithmetic is **checked**: overflow is an error and never wraps. Subtraction of two instants and addition of a duration use `long` milliseconds. Fractional clock rates are rational (integer numerator and denominator) with a stated rounding rule defined by the World_Clock task (OD-14), so hardware speed and floating point never influence game time.
+- A negative value is valid (instants before 1970).
+- The type has no implicit relation to the machine clock. `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now` and `Stopwatch` are not game time sources. The World_Clock takes an injected source (design section 3, rule 1).
+- `WorldInstant` is an engine type. **No NodaTime type appears in the public domain model of Core or Application** (section 7.3.1).
+
+### 7.3 Civil calendar and zone rules
+
+#### 7.3.1 Zone data source and the civil-time port (decided [Q1], Owner 2026-12-22)
+
+- **Library.** **NodaTime 3.3.7** (latest stable on nuget.org at 2026-12-22, licence Apache-2.0 by the package's licence expression, target frameworks net8.0 and netstandard2.0, one dependency on netstandard2.0 only). Its embedded tz database is **TZDB 2026f** (`DateTimeZoneProviders.Tzdb.VersionId` returned `TZDB: 2026f (mapping: 49)`, `TzdbDateTimeZoneSource.Default.TzdbVersion` returned `2026f`). The NodaTime package version fixes the TZDB version, so the pin is the exact package version, a lock file entry, and a test that asserts the TZDB version string. The package is added by task 2.4, not by task 2.1. See [Dependency Register](dependency-register.md).
+- **Port.** The engine owns an interface, for example `ICivilTimeRules`, **defined in Core** because Core's time types need civil conversions (a `date` form needs the start of the local day, section 7.5) and Core may not depend on Application. Its signature uses only engine types: `WorldInstant`, `CivilDate` and `CivilDateTime` (year, month, day, hour, minute, second, millisecond, no zone) and a UTC offset in whole seconds. Operations: `OffsetAt(instant)`, `ResolveLocal(civil date-time)` returning Unique, Ambiguous or Nonexistent (section 7.8), `StartOfDay(civil date)`, `PolicyVersion` and `TzdbVersion`. A pure-managed fake or a golden-table implementation can satisfy it in tests.
+- **Adapter.** The NodaTime-backed implementation lives in one small infrastructure project, proposed name **`StadensFall.Time`** (design layering rule 2: infrastructure implements interfaces that Core and Application define). It references Core and NodaTime and nothing else of the game. Composition roots (the Godot host, the tools and test projects) reference it and inject it. **Core, Application, Content and Generation never reference NodaTime.** The architecture tests of task 2.4 therefore add `NodaTime` to the forbidden assembly prefixes of Core and Application (`tests/StadensFall.Core.Tests/ArchitectureTests.cs`, same single source of truth) and add a test that no assembly except `StadensFall.Time` references `NodaTime`. The existing rule that Core must not reference Application is unchanged. The project name and the exact interface are confirmed by task 2.4 and recorded here.
+- **Only the pinned provider.** The adapter uses `DateTimeZoneProviders.Tzdb` (embedded data). It never uses `DateTimeZoneProviders.Bcl`, `TimeZoneInfo`, `DateTimeZone.Local` or the system clock, and parses and formats with invariant patterns. Core, Application and the content pipeline never call `TimeZoneInfo`, `TimeZoneInfo.Local`, `DateTime.Local` or `CultureInfo.CurrentCulture` (architecture test at 2.4).
+- **Cross-platform behaviour (expected, not yet verified).** NodaTime keeps its tz data in an embedded assembly resource (`NodaTime.TimeZones.Tzdb.nzd`, present in the assembly manifest on the Windows probe) and does not read the operating system's zone database when the TZDB provider is used. The results are therefore expected to be identical on Windows and Linux. **This has not been verified on Linux at task 2.1** (no SDK was installed there). Cross-platform verification is an **acceptance criterion of task 2.4**: one golden table of Europe/Stockholm instants and local forms, run by the same tests locally on Windows and in CI on ubuntu-24.04, must produce identical results.
+- **Changing the TZDB version.** Updating NodaTime changes the embedded TZDB. A new TZDB version may change the result of the golden table (for example when the EU changes its summer-time rule, which would alter the extrapolated future of the playable range). It is therefore a **new temporal policy version** with Owner approval, and the engine must keep the data of every policy version that a supported save or backup records (the NodaTime source can be built from a stored `.nzd` stream). The retention mechanics are decided at M03-W01 and M12. Until then policy version 1 and TZDB 2026f are the only ones.
+- **Retention and unavailable data (Owner decision, 2026-12-22).** The concrete retention and resolution mechanism for old time-zone databases is defined at **M03-W01**, and the release retention policy is finalised **before M12**. The temporal-policy version and the TZDB version are already recorded in the Content_Lock (section 4.6). **An unavailable historical TZDB version is never silently replaced with a different one.** If a save or case records a policy and TZDB version whose data is not available, the loader reports a diagnostic (a `SFC-SAVE-*` or `SFC-DEP-*` code, assigned in section 9 when the mechanism is defined at M03-W01) and the save or case is reported as **not loadable**. It is not reinterpreted under another version.
+- **Pinned data source (Owner decision, 2026-12-22).** The IANA release used (data version) is pinned and recorded alongside the NodaTime version in the [Dependency Register](dependency-register.md). If the data source changes (for example from the embedded TZDB to a separately built data file, section 7.3.2), the temporal-policy identity changes (section 7.3.3).
+
+#### 7.3.2 Historical rules (decided [Q2], Owner 2026-12-22)
+
+- **The historical zone rules of the pinned TZDB version are used.** The earlier proposal "fixed UTC+01:00 before 1980" is **removed**. Historical daylight saving time is not ignored.
+- **Known IANA fact, confirmed by probe.** From tzdb release 2022b `Europe/Stockholm` is a link to `Europe/Berlin` in the default build. NodaTime's embedded data follows this: `TzdbDateTimeZoneSource.Default.CanonicalIdMap["Europe/Stockholm"]` is `Europe/Berlin`, and Stockholm and Berlin gave identical offsets at every probed instant of 1900 to 1960.
+- **What the pinned version (TZDB 2026f, NodaTime 3.3.7) actually does for Europe/Stockholm** (probe on Windows, 2026-12-22, instants at 00:00Z of the date):
+
+| Instant | Offset | Zone interval name |
+| --- | --- | --- |
+| 1900-01-01 | +01:00 | CET (since 1893-03-31T23:06:32Z) |
+| 1916-06-01 | +02:00 | CEST (1916-04-30T22:00:00Z to 1916-09-30T23:00:00Z) |
+| 1950-06-01 | +01:00 | CET |
+| 1979-06-01 | +01:00 | CET (1949-10-02T01:00:00Z to 1980-04-06T01:00:00Z) |
+| 1980-06-01 | +02:00 | CEST (from 1980-04-06T01:00:00Z) |
+
+  Further probe points: 1917-06-01 and 1943-06-01 give +02:00, and 1945-06-01 gives **+03:00**. Before 1893-03-31T23:06:32Z the zone is local mean time (+00:53:28 in 1850 and 1880).
+- **Owner decision, 2026-12-22: the Stockholm = Berlin result is a defect to be resolved at task 2.4, not an accepted limitation.** Using Berlin's historical offsets for Sweden between 1916 and 1980 is **not** the intended behaviour. NodaTime stays the library. Task 2.4 resolves the defect as follows:
+  1. **Investigate first** a pinned and reproducible TZDB-based solution that uses the historical Swedish zone data of the IANA `backzone` file, for example a NodaTime-compatible time-zone data file built from a pinned IANA release including `backzone` and loaded through the NodaTime TZDB source API. This is **an option to evaluate**. It is not asserted to work, and whether NodaTime's tooling can build such a file and load it deterministically on Windows and Linux is established at task 2.4. A pinned TZDB-based source is preferred over independently maintaining historical rules.
+  2. **Fallback**, only if the supplementary data cannot reasonably be integrated: a small, source-verified historical correction for Sweden behind the existing civil-time port, presented to the Owner for review before it is adopted.
+  3. **Until task 2.4 resolves it, no content may rely on pre-1980 Stockholm offsets.** Authors use date-level forms for that period (the golden table below pins only what the current data does).
+  4. **Swedish historical reference tests** are part of task 2.4: reference instants for 1900 to 1980, including the 1916 summer time and the years without summer time, with values sourced from the pinned IANA `backzone` data and cited, plus the modern golden table (section 7.9), identical on Windows and Linux CI.
+  5. The IANA release (data version) used is pinned and recorded with the NodaTime version, and the temporal-policy identity changes if the data source changes (section 7.3.3).
+- **Defect description (task 2.1 finding, kept as evidence; the acceptance wording of the original text is withdrawn).** The embedded history of Europe/Stockholm is **Germany's** history. To our knowledge of the IANA `backzone` data, Sweden's actual history from 1900 to 1979 differs: Sweden used summer time only in 1916 (with other start and end dates than Germany), and not in 1917, 1918 or 1940 to 1949, and never the German double summer time of 1945 (+03:00). Sweden's pre-1900 local mean time also differs from Berlin's. So authored exact times in 1900 to 1979 may carry a summer-time offset that Sweden did not have, and 1900-01-01 to 1979-12-31 civil times are only as accurate as Berlin's. From 1980 on, Sweden and the TZDB agree (EU rules). This was not checked against the `backzone` file in this task. Consequences: (a) the result is a defect to resolve at task 2.4, not accepted (decision above), (b) the probe table above pins what the unmodified embedded data does, not what Sweden did, and must not be copied into the task 2.4 golden table for 1900 to 1980, (c) until 2.4 resolves it, authors use date-level forms for that period, and (d) the corrected data is a new temporal-policy version (section 7.3.3).
+
+#### 7.3.3 Ranges (decided [Q8], Owner 2026-12-22; historical details provisional)
+
+- **Playable range (decided):** the initial supported range of the **world clock, case windows and `WorldInstant` during play** is **1900-01-01T00:00:00.000+01:00** (instant −2,208,992,400,000) **to 2199-12-31T23:59:59.999+01:00** (instant 7,258,114,799,999). Both instants were confirmed by the NodaTime probe. A playable `instant` outside the range is `SFC-SCHEMA-006`. The tests at task 2.4 assert these two instants and the offsets on both sides (+01:00 at both edges). The range is initial, and widening it is additive.
+- **Historical range (Owner decision, 2026-12-22; exact representation type chosen at task 2.4).** The playable range 1900 to 2199 is unchanged and is **not** imposed on historical domain information. Birth dates, construction dates, historical documents, gravestones and other records must be able to say that something happened before 1900 **without inventing a precise timestamp**:
+  - **No general lower bound of 1600.** The earlier proposal of 1600-01-01 is withdrawn. The forms `date`, `month` and `year` (section 7.4) are proleptic Gregorian calendar values and support the **practical range of the selected Gregorian date representation**. The design uses an engine-owned `CivilDate` (section 7.3.1) whose supported range is **proleptic Gregorian years 1 to 9999**, the range of .NET `DateOnly` (NodaTime's `LocalDate` supports a wider range, years -9998 to 9999, and the engine type does not expose it). Exact bounds of the representation: 0001-01-01 to 9999-12-31. The lower bound of authored `date`, `month` and `year` values is that representation's lower bound. The upper bound of authored values stays 2199-12-31 (unchanged, next bullet). A date below the lower bound is `SFC-SCHEMA-006`. The representation type, and with it these exact bounds, is **chosen at task 2.4** and recorded here then. The calendar is always proleptic Gregorian. Dates in sources that used the Julian or the Swedish calendar (Sweden changed to Gregorian in 1753) are converted by the author, or recorded as approximate or date-only with a source note, and the contract carries no calendar tag in syntax version 1.
+  - **Exact historical instants before 1900-01-01T00:00:00+01:00 are not required at this stage** and stay disallowed for now (`exact`, `approx` and `between` are rejected there, `SFC-SCHEMA-006`). This is a statement about the current stage, not a permanent rule: it can be revisited when the Swedish historical zone data of section 7.3.2 is integrated and content needs it. Before 1900 the forms are `date`, `month`, `year` and `Unknown` (`Known<T>`).
+  - Where a `TimeKnown` range must be computed for such a form (section 7.5), the civil day boundaries before 1900-01-01 use the **fixed offset +01:00 as a stated convention**, not as a claim about history. The ranges stay honest because they are as wide as the authored precision.
+  - Dates after 2199-12-31 are not supported (`SFC-SCHEMA-006`).
+- **Frozen policy.** The temporal policy is named **Stockholm-1**, integer **version 1**, and means: Europe/Stockholm rules of TZDB 2026f via NodaTime 3.3.7 as embedded, with the ranges above. **Owner decision, 2026-12-22:** because the embedded Stockholm = Berlin result is a defect (section 7.3.2), Stockholm-1 is a provisional identity. If task 2.4 changes the data source (supplementary `backzone` data, or a Swedish correction), the temporal-policy identity and version change, and the IANA release used is pinned and recorded with the NodaTime version. A policy version never changes the result for any instant of its supported range once released. A later change (a new TZDB version, a different data source, or the correction of the defect) creates a new policy version with Owner approval, recorded in the Content_Lock and the save (section 4.6). Instants stored in saves are absolute and therefore unaffected by civil rule changes.
+
+### 7.4 Authored syntax in JSON (proposed)
+
+Four value types, all plain JSON strings or objects, never numbers (the only integer inside them is `tolerance_minutes`):
+
+| Type | Use | Form |
+| --- | --- | --- |
+| `instant` | A field that requires an exact time (for example mystery `start`, `deadline`) | String `YYYY-MM-DDThh:mm:ss[.f[f[f]]](Z\|±hh:mm)` |
+| `time_bound` | An interval bound | An `instant` string, or a date string `YYYY-MM-DD` meaning the start of that local day |
+| `time_value` | A field that may hold any precision | Exactly one tagged member, below |
+| `interval` | A validity interval | `{ "from": <time_bound>, "to": <time_bound> }` |
+
+`time_value` tagged forms (exactly one member; any other shape is `SFC-SCHEMA-005`):
+
+| JSON | Meaning |
+| --- | --- |
+| `{ "exact": "2031-03-14T08:30:00+01:00" }` | One instant. |
+| `{ "date": "2031-03-14" }` | Some time on that civil day (Stockholm). Date-only information. |
+| `{ "month": "2031-03" }` | Some time in that civil month. |
+| `{ "year": "2031" }` | Some time in that civil year. |
+| `{ "approx": { "center": "<instant>", "tolerance_minutes": 30 } }` | Approximately at `center`, plus or minus the tolerance. `tolerance_minutes` integer 1 to 1440 (provisional). |
+| `{ "between": [ "<instant>", "<instant>" ] }` | An uncertain interval, earliest and latest possible time. Both bounds are inclusive and `earliest < latest` strictly (use `exact` if they are equal). |
+
+Rules:
+
+- **Always an explicit offset (decided [Q3], Owner 2026-12-22).** An exact timestamp must end in `Z` or `±hh:mm`. A timestamp without an offset is rejected (`SFC-SCHEMA-005`), and when its local time is ambiguous or nonexistent the message says so and names the candidate offsets (so the author can disambiguate). The accepted offset is `Z` or the Stockholm offset at that instant according to the pinned rules (for example `+01:00`, `+02:00`, and in the historical range also `+03:00` for 1945). Any other offset is `SFC-SCHEMA-007` ("offset mismatch"). **A local time that does not exist (inside a spring gap) is rejected** as `SFC-SCHEMA-008` ("nonexistent local time"). **An ambiguous local time (inside an autumn overlap) is never accepted without disambiguation**: the explicit offset is the disambiguation, so `2031-10-26T02:30:00+02:00` and `2031-10-26T02:30:00+01:00` are two different valid instants, and the same local time with no offset is rejected. Justification: one syntax, nothing implicit, no author-visible dependence on zone data to read a value, and no silent choice between two instants. The cost is that authors must write the offset, which an authoring tool can offer.
+- **Fraction** of a second: 1 to 3 digits on input, anything longer is rejected (no silent rounding). Seconds are required. `24:00`, leap seconds (`:60`) and `-00:00` are rejected. `T` and `Z` are upper case.
+- **Dates** are validated against the proleptic Gregorian calendar, including leap years (1900 and 2100 are not leap years, 2000 and 2096 are).
+- **Ranges per form (Q8).** `exact`, `approx`, `between` and every `instant` field accept only the playable range (section 7.3.3). `date`, `month` and `year` accept the historical range of section 7.3.3 (lower bound: the selected Gregorian date representation, chosen at task 2.4; upper bound 2199-12-31). A field whose schema says `instant` (case `start` and `deadline`, world-clock values) accepts only the playable range.
+- **Canonical print** of an exact time: Stockholm local time with its offset (never `Z`), seconds always present, fraction omitted when zero and otherwise exactly three digits. A value written with `Z` parses and prints back as the same instant in offset form (semantic equivalence).
+- Open start or open end of an interval is expressed by omitting `from` or `to`. An interval with neither is rejected, and one writes no interval instead. An open bound is never a far-future or far-past sentinel date. The type carries explicit openness (task 2.4).
+- Approximate and uncertain bounds of a validity interval are not part of syntax version 1. Task 2.4 may add them as an additive syntax (the existing forms do not change).
+- An unknown time is not a time value. It is the `Unknown` case of `Known<T>` (task 2.3), and no timestamp is invented.
+
+### 7.5 Meaning as `TimeKnown` (closed bounds)
+
+`TimeKnown(Earliest, Latest)` holds the earliest and latest possible instant, **both inclusive**, `Earliest ≤ Latest`, exact when equal. This is a *possible-time range* and is distinct from the half-open validity interval of section 7.6. The authored precision kind (`Exact`, `Day`, `Month`, `Year`, `Approximate`, `Interval`) is kept next to it, so printing never turns a `date` into a `between` (R11.5).
+
+| Authored | Earliest | Latest |
+| --- | --- | --- |
+| exact t | t | t |
+| date d | start of day d | start of day d+1 minus 1 ms |
+| month m | start of first day | start of next month minus 1 ms |
+| year y | start of 1 January | start of next 1 January minus 1 ms |
+| approx c ± k min | c − k·60,000 ms | c + k·60,000 ms |
+| between a, b | a | b |
+
+"Start of day" is the first instant of that civil day in Stockholm: local 00:00:00.000, and if that local time does not exist (not the case for the pinned Stockholm rules from 1900, required of the implementation for any rule table), the first instant after the gap. A civil day is **23, 24 or 25 hours long** (and, around some historical transitions, other lengths). Code never adds a fixed 24 hours to reach the next day. **Before 1900-01-01T00:00+01:00** (historical `date`, `month` and `year` forms only) the day boundaries use the fixed offset +01:00 by convention (section 7.3.3, provisional).
+
+### 7.6 Intervals
+
+- `TimeInterval(From, ToExclusive)` contains `t` if and only if `From ≤ t < ToExclusive`. `From < ToExclusive` strictly (an empty or reversed interval is `SFC-SCHEMA-009`). An open end or open start is explicit.
+- Two intervals **overlap** if and only if `a.From < b.ToExclusive` and `b.From < a.ToExclusive`. Adjacent intervals `[a, b)` and `[b, c)` do not overlap and exactly one of them contains `b`.
+- `time_bound` date strings denote the start of that local day for both `from` and `to`, so `{ "from": "2010-01-01", "to": "2011-01-01" }` is exactly calendar year 2010 in local time.
+- Appending a dated change closes the previous open interval at the change's `From` (design section 2a). Gaps stay gaps and return `Unknown`.
+- An `AsOf` query at the exact instant of a boundary returns the later value (the interval that starts there).
+
+### 7.7 Case windows (R20)
+
+A case window is `[Start, Deadline]` for **chronology checks**. `Start` and `Deadline` are `instant` fields (exact only), `Start < Deadline` strictly, and the successor's `Start` must be **strictly greater than** the predecessor's `Deadline`. Equal boundaries are rejected even though two half-open intervals sharing a boundary would not overlap (R20.5). How the World_Clock treats the instant of the deadline itself is decided at M05 and does not change this check. There is no global minimum margin (R20.4).
+
+### 7.8 Transition and local-time semantics required of the implementation
+
+- `OffsetAt(instant)` returns the offset in force. The transition instant itself belongs to the new offset.
+- `ResolveLocal(local date-time)` returns exactly one of: **Unique** (one instant), **Ambiguous** (two instants, the earlier with the summer offset, the later with the winter offset: local times inside the autumn overlap), or **Nonexistent** (local times inside the spring gap, with the instants at the two edges of the gap).
+- For Stockholm under Stockholm-1 and the current EU rule (1996 and later): the spring gap is local 02:00:00.000 to 02:59:59.999 on the transition day (probe, 2010-03-28: local 02:00:00 and 02:30:00 map to no instant, 01:59:59 and 03:00:00 map to one). The autumn overlap is local 02:00:00.000 to 02:59:59.999 on the transition day, which occurs twice (probe, 2010-10-31: local 02:30:00 maps to two instants, 00:30:00Z with +02:00 and 01:30:00Z with +01:00, while 01:59:59 and 03:00:00 map to one). **Historical transitions use whatever the pinned TZDB says** (for example the 1916 and 1940s transitions, which have other hours and lengths), so the implementation never hard-codes "02:00 to 03:00".
+- Parsing an `instant` string computes `local − offset`, then requires `OffsetAt(result) == offset` (or `Z`). If that fails and `ResolveLocal(local)` is Nonexistent, the diagnostic is `SFC-SCHEMA-008`, otherwise `SFC-SCHEMA-007`.
+
+### 7.9 Temporal policy version and tests
+
+The temporal policy is named **Stockholm-1**, has the integer version 1 and means TZDB 2026f via NodaTime 3.3.7 (section 7.3.3, provisional: it changes identity if task 2.4 changes the data source, Owner decision 2026-12-22). The Content_Lock and every save record `{ "temporal_policy": 1, "tzdb": "2026f" }` (section 4.6). Tests required at the implementing tasks (2.4 time types, 2.7 dated values, 2.9 and 2.14 chronology, 2.11 round trip), all deterministic and platform independent, run locally on Windows and in CI on ubuntu-24.04 against the same golden table. **Cross-platform identity is an acceptance criterion of task 2.4** (OD-15 Q1):
+
+| Area | Cases |
+| --- | --- |
+| Midnight | 00:00:00.000 and 23:59:59.999 of ordinary, transition and year-end days. `date` bounds. |
+| Date boundaries | End of month, 28 February to 1 March, 31 December to 1 January, supported range edges, one step outside each edge. |
+| Leap years | 1900 (not leap), 2000, 2024, 2100 (not leap), 29 February valid only in leap years. |
+| Daylight saving | Both transitions of at least 1980, 1981, 1995, 1996, 2010, 2024, 2031 and the last supported year (2199). 23-hour and 25-hour days. `date` and `month` ranges across a transition. Instants one millisecond before, at and after a transition. |
+| Historical validity | `AsOf` at interval start, at last millisecond before end, at end, before the first entry, in a gap. |
+| Swedish historical reference (Owner decision, 2026-12-22) | Reference instants for 1900 to 1980, including the 1916 summer time and the years without summer time, with expected values **sourced from the pinned IANA `backzone` data and cited** in the test. The earlier probe values that follow Berlin (1917-06-01 +02:00, 1945-06-01 +03:00) are the defect of section 7.3.2 and are **not** expected values. Identical on Windows and Linux CI. |
+| Ambiguous local times | Autumn overlap resolved only through an explicit offset, and the same local time without an offset rejected with a message that names both offsets. `ResolveLocal` returns Ambiguous with the two correct instants (2010-10-31 02:30 local). |
+| Nonexistent local times | Spring gap rejected with `SFC-SCHEMA-008` (2010-03-28 02:30 local). `ResolveLocal` returns Nonexistent. |
+| Offsets | `Z`, correct offset, wrong offset, missing offset, `-00:00`, fractions of 0 to 4 digits. |
+| Ordering and arithmetic | Interval overlap and adjacency, strict `Start < Deadline`, equal boundaries, overflow in checked arithmetic. |
+| Ranges | Playable range edges (instants -2,208,992,400,000 and 7,258,114,799,999 and one step outside), historical `date`, `month` and `year` at the bounds of the selected date representation (section 7.3.3) and one step outside, exact forms before 1900 rejected, day bounds before 1900 with the +01:00 convention. |
+| Determinism | Results identical with every `TimeZoneInfo.Local` and `CurrentCulture` setting (test sets them) and across Windows and Linux. A golden table of instants and local forms generated from TZDB 2026f is compared, and a test asserts the TZDB version string. The architecture test shows that only `StadensFall.Time` references NodaTime. |
+| Round trip | Every authored time kind prints and parses back with its authored precision preserved. |
+
+---
+
+## 8. Official campaign sequence (OD-21a, C-07)
+
+### 8.1 Ownership (decided)
+
+One separately versioned **official campaign definition** is the authoritative owner of case order. It lives at `content/campaign/sequence.json` inside the package `content/campaign/` (type `campaign`, decided [Q6]: a separately versioned package type). Individual mystery definitions own their authored start, deadline and scenario-specific conditions. Chronological consistency is validated against the sequence.
+
+- Order is **never inferred** from file names, directory names, installation order, package discovery, mystery identifiers, dates or revision numbers.
+- There is **no second, independently editable order definition**. A mystery definition has **no** order, position, predecessor or successor member (the schema forbids it, `SFC-SCHEMA-003`). The "canonical order" in CF §7.1 and the mystery field list in design section 13 is satisfied by the position in the sequence and is not stored in the mystery (section 13).
+- Exactly one `campaign_sequence` definition exists in a resolved content set. A second one is `SFC-HIST-005`.
+- New official releases may extend the sequence under the rules of section 8.5.
+
+### 8.2 Manifest of the campaign package
+
+`package_type: "campaign"`, `dependencies: []` (the entries below are the dependency edges, derived by the resolver), `entry_points.definitions: ["sequence.json"]`, `entry_points.resources: []`. The **sequence revision** is the `revision` of this manifest. There is no second revision number.
+
+### 8.3 `sequence.json`
+
+```json
+{
+  "definitions": [
+    {
+      "entries": [
+        {
+          "mystery": "stadensfall:mystery/case-001",
+          "package": "stadensfall:pkg/case-001",
+          "supported_revisions": [1, 2]
+        },
+        {
+          "mystery": "stadensfall:mystery/case-002",
+          "package": "stadensfall:pkg/case-002",
+          "supported_revisions": [1]
+        }
+      ],
+      "id": "stadensfall:campaign/official",
+      "kind": "campaign_sequence"
+    }
+  ]
+}
+```
+
+(Canonical print would expand the arrays one element per line.) Illustrative only: the official identifiers and the Case 1 data are decided by OD-16.
+
+| Member | Meaning |
+| --- | --- |
+| `id` | Identifier of the sequence (kind `campaign_sequence`). The official sequence is `stadensfall:campaign/official`. |
+| `entries` | `x-sf-array: ordered`. **Position in this array is the case order** (first element is Case 1). The position is not stored anywhere else. |
+| `entries[].mystery` | Reference, kind `mystery`: the mystery definition. |
+| `entries[].package` | Reference, kind `package`: the package that defines it (type `mystery`). |
+| `entries[].supported_revisions` | Explicit, non-empty, strictly increasing list of revisions of that package that are valid for this slot. These are the **supported predecessor/successor revisions** of R20.3. |
+
+No margin member exists. R20.4 forbids a global minimum margin. A margin is whatever the authored start and deadline values express.
+
+### 8.4 Validation rules (task 2.9, Property 7 at task 2.14)
+
+For a resolved content set with one sequence:
+
+1. **References resolve** (`SFC-HIST-005`): each `mystery` resolves to a definition of kind `mystery` inside the named package, that package is of type `mystery`, and each listed revision of it is available (`SFC-DEP-008` if not).
+2. **No duplicates** (`SFC-HIST-004`): a mystery or a package occurs in at most one entry, and a revision at most once per entry.
+3. **Every mystery definition has valid `start` and `deadline`**: present, exact `instant`, `start < deadline` (`SFC-HIST-001`, `SFC-HIST-002`). Checked for **every supported revision** of every entry.
+4. **Strict successor rule** (`SFC-HIST-003`): for consecutive entries `i` and `i+1`, for **every** supported revision `p` of entry `i` and **every** supported revision `s` of entry `i+1`: `start(s) > deadline(p)`. This implies the rule for non-consecutive pairs, because each window has `start < deadline`. The diagnostic names both mysteries and both revisions and both instants.
+5. **Mystery not in sequence** (`SFC-HIST-004`, warning): an installed mystery package that no entry names is reported and is never playable. Order is never guessed.
+6. **Order is read only from the sequence.** A test replaces file names, directory names and discovery order and checks that the order is unchanged (Property 5, Property 7).
+7. **Locked deadlines.** If a package correction would change a deadline of a mystery revision that an active Case has locked, the loader keeps the locked revision and its deadline (`SFC-HIST-007`, R20.6).
+
+### 8.5 Extension and compatibility with earlier sequence revisions
+
+A new sequence revision B relative to every earlier revision A that a supported save may still lock:
+
+- **Append-only (`SFC-HIST-006`):** for every `i < len(A.entries)`, `B.entries[i].mystery == A.entries[i].mystery`. New entries are appended at the end. Insertion, removal, replacement and reordering of an existing position are rejected.
+- **Supported revisions only grow (`SFC-HIST-008`):** `A.entries[i].supported_revisions` is a subset of `B.entries[i].supported_revisions`. Retiring a revision is permitted only after the retention policy (OD-19, M03-W01 and M12-W01) defines it.
+- A new mystery revision is published by a new package revision and a new sequence revision that lists it. The chronology rules of section 8.4 apply to the whole new revision, including every combination with the other supported revisions.
+- `backward_compatible_since` of the campaign package follows section 4.3 (a sequence revision that satisfies these rules relative to revision k declares `backward_compatible_since ≤ k`).
+
+### 8.6 Relation to saves and the Content_Lock
+
+- The career's Content_Lock (and the Case_Start_Backup) records the **campaign package** `{ package_id, revision, package_digest }` together with the other packages. A restored case therefore resolves its order and its supported revisions under the locked sequence revision, never under the newest installed one (R22.2).
+- A completed case is recorded by the mystery identifier and the **exact revision played**. That revision must be in the `supported_revisions` of its position in the sequence in force at the time. Because sequences are append-only, position `i` names the same mystery in every later sequence revision.
+- At a case boundary the loader resolves the then-newest installed sequence revision that satisfies section 4.3 against the career's locked one, takes the entry at the position equal to the number of concluded cases, and chooses the highest installed revision from its `supported_revisions` that satisfies the dependency rules. The chronology rules guarantee that the chosen successor starts strictly after the deadline of the revision actually played (R20.3).
+- Restoring an earlier backup restores its earlier lock. Later outcomes are never merged (product rule).
+- The sequence cannot make a case unreachable: the loader never skips an entry and never selects a later one while an earlier one is unconcluded (R20 and GD §12).
+- **A career may adopt a newer, compatible campaign revision, but only at a case transition** (section 8.7).
+
+### 8.7 Adopting a newer campaign revision at a transition (Owner clarification A, 2026-12-22)
+
+An **active case retains its exact locked campaign revision** (R22.2, R52). An **existing career** must nevertheless be able to move to a newer campaign revision, for example when the career is in the `WaitingForNextCase` state because the locked revision has no further entry and a new official release now publishes one (design section 11, WM §2.2, R50, R74). The rule keeps previous case order, history and save semantics intact:
+
+1. **When.** Adoption happens only inside the atomic Transition_Service operation (prepare, validate, commit) that starts the next case, or when a career that is `WaitingForNextCase` is evaluated against newly installed content at such a transition. **Never** during an active case, never in any save made during an active case, and never in a Case_Start_Backup (a backup keeps and restores its own lock exactly).
+2. **What may be adopted.** A candidate campaign revision `N` that is installed, newer than the career's locked revision `L` (`N > L`), and compatible by section 4.3 (`N.backward_compatible_since ≤ L`). `N` must also be **append-only relative to `L`** for this career:
+   - `N.entries` has the **same prefix** as `L.entries`: for every `i < len(L.entries)`, `N.entries[i].mystery == L.entries[i].mystery`, in the same order (section 8.5, `SFC-HIST-006`). New entries come after.
+   - **Supported revisions are not removed for already played cases:** for every entry `i` that the career has played, the exact revision that was played is still in `N.entries[i].supported_revisions`. (Publication rule section 8.5 is stricter and requires the lists of every entry to only grow, `SFC-HIST-008`. The per-career check is the one that decides adoption, so an installed revision that broke the publication rule cannot damage a career.)
+   - The chronology rules of section 8.4 hold for `N` as a whole, and the next entry's every supported revision starts strictly after the deadline of the revision actually played (R20.3).
+3. **Recording.** The new case's Content_Lock records `N` as the campaign package `{ package_id, revision, package_digest }` together with the chosen mystery package revisions (section 4.6, task 2.18). The career's current campaign revision changes in the same atomic commit as the new Content_Lock and the new Case_Start_Backup, and in no other way.
+4. **History is untouched.** Earlier case records keep their **original lock** and their original played revision. The order of played cases, outcomes and acquired records are not rewritten. Restoring an earlier backup or save restores that state's lock, so the adoption is simply not part of it. A later transition from the restored state evaluates the then-installed revisions again.
+5. **Incompatible revision.** If `N` fails any check above, adoption is **rejected as a whole** with a clear diagnostic (`SFC-HIST-009`, naming `L`, `N` and the underlying `SFC-HIST-006`, `SFC-HIST-008`, `SFC-HIST-003` or `SFC-DEP-002` cause). Nothing is partly applied and the career keeps `L`. A career that is `WaitingForNextCase` **stays waiting** (R74: no unrelated activity mode is offered). If `L` itself still has a next entry, the transition proceeds under `L`, so an unusable newer revision never blocks a case that the locked revision can already start. **Decided (Owner decision, 2026-12-22):** if a candidate campaign revision is incompatible, the career continues under the currently supported (locked) revision when that revision contains a valid next case. A case is never skipped and previous case history is never modified.
+6. **Choosing among several candidates.** The transition considers the installed revisions of the campaign package from the highest down and adopts the **highest** that passes. The choice does not depend on installation order.
+7. **New careers** are not adoptions. A new career starts with the highest installed campaign revision that validates (CF §11.2), at its first entry.
+8. **Never silently.** The adoption is part of the transition report (old and new campaign revision). It never happens during load, startup or content installation.
+
+Tests (task 2.19, Property 8, and 4.17): adoption refused during an active case and for a backup restore, adoption at a transition, adoption while waiting, a candidate with a changed prefix, a candidate that dropped a played revision, a candidate that violates chronology, the earlier case records' locks unchanged, and a retry restoring the earlier lock.
+
+---
+
+## 9. Validation diagnostics contract
+
+### 9.1 Shape
+
+Every diagnostic is a value with these members (English, developer facing. Player-facing messages are Swedish and separate, R79.5):
+
+```json
+{
+  "code": "SFC-HIST-003",
+  "severity": "error",
+  "layer": "HIST",
+  "message": "Mystery 'stadensfall:mystery/case-002' revision 1 starts at 2031-03-01T08:00:00+01:00, which is not strictly after the deadline 2031-03-01T08:00:00+01:00 of predecessor 'stadensfall:mystery/case-001' revision 2.",
+  "subject": { "package_id": "stadensfall:pkg/case-002", "revision": 1, "file": "definitions/mystery.json", "pointer": "/definitions/0/start", "entity_id": "stadensfall:mystery/case-002" },
+  "related": [
+    { "role": "conflicts_with", "package_id": "stadensfall:pkg/case-001", "revision": 2, "file": "definitions/mystery.json", "pointer": "/definitions/0/deadline", "entity_id": "stadensfall:mystery/case-001" }
+  ],
+  "hint": "Move the start after the predecessor deadline."
+}
+```
+
+- `severity`: `error` (blocks play or release), `warning`, `info`. `pointer` is an RFC 6901 JSON Pointer. `file` is package-relative.
+- A diagnostic about **conflicting or duplicate definitions names every definition involved** in `subject` and `related` (R18.2, R23.5). `message` must be actionable.
+- Ordinary diagnostics that can reach a player-visible install screen must not contain protected case facts. Detailed diagnostics are authoring context only (CF §14.3, design D14).
+
+### 9.2 Code table (initial, extended by later tasks without renumbering)
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `SFC-FILE-001` | error | Not valid UTF-8, or has a BOM |
+| `SFC-FILE-002` | error | JSON syntax error (line and column in message) |
+| `SFC-FILE-003` | error | Duplicate object member name |
+| `SFC-FILE-004` | error | A parsing limit was exceeded (names the limit and value) |
+| `SFC-FILE-005` | error | Unsafe or invalid path (section 1, rule 7) |
+| `SFC-FILE-006` | error | String is not NFC or has invalid Unicode |
+| `SFC-FILE-007` | warning / error | File is not in canonical form (error in `Release`) |
+| `SFC-FILE-008` | error | Integrity mismatch (size, hash or digest) |
+| `SFC-FILE-009` | error | Referenced or listed file missing, or file not listed in `integrity.files` |
+| `SFC-FILE-010` | error | Missing manifest or nested package root |
+| `SFC-FILE-011` | error | Symbolic link or reparse point |
+| `SFC-SCHEMA-001` | error | Schema violation (names keyword and pointer) |
+| `SFC-SCHEMA-002` | error | Unsupported `schema_version` |
+| `SFC-SCHEMA-003` | error | `null` value or unknown member (including forbidden order members) |
+| `SFC-SCHEMA-004` | error | Invalid identifier syntax |
+| `SFC-SCHEMA-005` | error | Invalid time value syntax (including missing offset) |
+| `SFC-SCHEMA-006` | error | Time outside the supported range (playable range for exact forms, historical range for `date`, `month`, `year`, section 7.3.3) |
+| `SFC-SCHEMA-007` | error | Offset does not match the Stockholm offset at that instant |
+| `SFC-SCHEMA-008` | error | Nonexistent local time (spring gap) |
+| `SFC-SCHEMA-009` | error | Invalid interval (`from ≥ to`, or no bound) |
+| `SFC-SCHEMA-010` | error | Number form not permitted by the schema (fraction or exponent in an integer field, negative zero, more fractional digits than `x-sf-scale`, magnitude above 2^53 − 1) |
+| `SFC-REF-001` | error | Missing required reference (or target outside the dependency closure) |
+| `SFC-REF-002` | error | Reference of the wrong kind |
+| `SFC-REF-003` | error | Ambiguous reference (more than one definition) |
+| `SFC-REF-004` | error | Identifier reused for a different entity, or duplicate definition without a merge rule |
+| `SFC-REF-005` | error | Reserved namespace misuse |
+| `SFC-REF-006` | error | Generated identifier (`gen:`) in authored content |
+| `SFC-REF-007` | info | Optional reference absent |
+| `SFC-REF-008` | error | Identifier changed kind compared with the previous published revision |
+| `SFC-DEP-001` | error | Missing required dependency |
+| `SFC-DEP-002` | error | No installed revision satisfies a constraint (section 4.3) |
+| `SFC-DEP-003` | error | Conflicting constraints on one package (names every requirer) |
+| `SFC-DEP-004` | error | Dependency cycle (names the cycle) |
+| `SFC-DEP-005` | error | Unsupported capability or capability version |
+| `SFC-DEP-006` | error | Engine version outside the declared range |
+| `SFC-DEP-007` | error | Same package ID and revision with different digests |
+| `SFC-DEP-008` | error | Locked or supported revision unavailable |
+| `SFC-DEP-009` | error | Declared `backward_compatible_since` not verified (section 4.3) |
+| `SFC-HIST-001` | error | Mystery start or deadline missing, or not an exact instant |
+| `SFC-HIST-002` | error | Deadline not strictly after start |
+| `SFC-HIST-003` | error | Successor start not strictly after predecessor deadline (names both revisions) |
+| `SFC-HIST-004` | error / warning | Duplicate entry in the sequence (error), mystery not in the sequence (warning) |
+| `SFC-HIST-005` | error | Invalid sequence: second sequence definition, unresolved entry |
+| `SFC-HIST-006` | error | Sequence revision is not append-only relative to an earlier supported revision |
+| `SFC-HIST-007` | error | A correction would change a locked deadline |
+| `SFC-HIST-008` | error | Supported revisions of an entry shrank |
+| `SFC-HIST-009` | error | Campaign revision cannot be adopted by the career at the transition (section 8.7, names the cause) |
+| `SFC-SAVE-001` | error | Generated identity not valid in this save branch, or conflicting branch counter ranges on load or merge (section 3.4.1, provisional until M03-W01) |
+
+SCEN and WORLD codes and the remaining SAVE codes are added by tasks 2.9 (initial scenario checks), 2.16 and later. Generation-control and historical-contradiction codes (R19.5, R23) are added by tasks 2.9 and 2.16 in the same `SFC-<LAYER>-<nnn>` form.
+
+### 9.3 Determinism of reporting
+
+Diagnostics are sorted by `(package_id, revision, file, pointer, code)`, ordinal, so the output is independent of discovery and file order. The validator never stops at the first error within a layer, but caps the number reported per code at a configurable limit (default 100, provisional) to stay bounded.
+
+---
+
+## 10. Which task builds on which contract
+
+| Task | Uses |
+| --- | --- |
+| 2.2 identity and references | Sections 3.1 to 3.6, section 3.4 and 3.4.1 for generated identities and the branch rule |
+| 2.4 time types, 2.7 dated values | Section 7 (all, in particular the civil-time port and NodaTime adapter of 7.3.1 and the cross-platform acceptance criterion), 4.6 temporal policy version |
+| 2.8 manifests, loader, canonical printer | Sections 1, 2, 4, 5, 6 (JsonSchema.Net behaviour tests, decimal rule 5.1) |
+| 2.9 validator | Sections 2.4, 3, 4, 5, 6, 8.4, 9, and replaces the `verify.ps1` placeholder (section 1, rule 8) |
+| 2.10 Property 3 | Sections 3, 9 |
+| 2.11 Property 4 | Section 5.4, 7.4 |
+| 2.12 Property 5 | Sections 1, 3.3, 3.6, 4.3 |
+| 2.13 Property 6 | Sections 4.6, 7.6 |
+| 2.14 Property 7 | Sections 7.7, 8 |
+| 2.17 Property 36 | Sections 2.4, 4.2 to 4.4 |
+| 2.18 ContentLock, 2.19 Property 8 | Sections 4.5, 4.6, 8.6, 8.7 |
+| 4.2 durable lock, 4.17 Transition_Service | Sections 4.6, 8.6 |
+| 6.1 World_Clock (M05) | Sections 7.2, 7.7, 7.9 |
+
+---
+
+## 11. Verification of this document
+
+This document is verified by review and by the tests of the implementing tasks only. Nothing here is executable. A contract that a task finds impossible or inconsistent is reported to the Owner, and the correction is recorded here and in the decision records. It is not silently changed in code.
+
+---
+
+## 12. Technical questions Q1 to Q8: Owner resolutions (2026-12-22)
+
+All eight questions are **resolved**. The wording of the Owner's resolutions is recorded here and in the decision records. Details that the Owner left to this document are marked provisional.
+
+| # | Question | Owner resolution (2026-12-22) | Where specified | Status |
+| --- | --- | --- | --- | --- |
+| Q1 | Time-zone data source for the Stockholm policy. | Use NodaTime with a pinned TZDB version, behind an appropriate abstraction. Core must not depend on NodaTime types in its public domain model if avoidable. Record the library and TZDB versions. Consistent behaviour across Windows and Linux must be verified. | 7.3.1: NodaTime 3.3.7, TZDB 2026f, civil-time port in Core, adapter in `StadensFall.Time`. Verification: task 2.4 acceptance criterion (Windows local, ubuntu-24.04 CI). | Resolved. Port and adapter project name are a proposal that task 2.4 confirms. Linux not verified yet. |
+| Q2 | Pre-1980 policy. | Use the historical time-zone rules supplied by the selected TZDB version, and do not ignore historical DST. Remove the "fixed UTC+01:00 before 1980" policy. Record what the pinned version actually does for Europe/Stockholm, and record any difference from Sweden's real history as a known limitation, without working around it. | 7.3.2 (probe results, defect). | Resolved. **Owner decision, 2026-12-22:** the Stockholm = Berlin result is a defect to be resolved at task 2.4 (investigate IANA `backzone` integration first, Owner-reviewed Swedish correction as fallback), not an accepted limitation. |
+| Q3 | Offsets in authored exact times. | Approved. Exact authored timestamps must include an explicit offset or `Z`. Reject nonexistent local times and require disambiguation of ambiguous local times. | 7.4, 7.8. | Resolved. |
+| Q4 | Generated identity scheme. | Approved: `gen:<career-id>:<counter>`. Persist the counter and restore it with the career state. Reproducibility applies to equivalent generation sequences. References from discarded or divergent save branches must not be silently merged. | 3.4, 3.4.1 (branch rule), `SFC-SAVE-001`. | Resolved. Branch details provisional until M03-W01. |
+| Q5 | Package revision syntax. | Approved: monotonically increasing integer revisions. Compatibility must be explicitly declared and verified rather than inferred from revision numbers. Preserve exact revision locking for active cases and supported saves. | 4.1, 4.3, 4.6. | Resolved. |
+| Q6 | Sixth package type `campaign`. | Approved: `campaign` is a separate versioned package type. | 2, 8. | Resolved. |
+| Q7 | JSON Schema runtime validation. | Use an established .NET JSON Schema library that supports draft 2020-12, such as JsonSchema.Net. Pin its version and verify licence and required behaviour. Keep domain-specific semantic validation separate. Do not implement a general-purpose JSON Schema validator ourselves. **Owner decision, 2026-12-22:** option C is preferred. Evaluate `Corvus.Text.Json.Validator` first at task 2.8, fallback JsonSchema.Net 8.0.5 (option B). The maintenance-fee-licensed 9.x chain is not approved. | 6, [Dependency Register](dependency-register.md). Evaluation and behaviour verification: task 2.8. | Resolved. Library selection assigned to task 2.8 (evaluation is its prerequisite). |
+| Q8 | Supported date range. | 1900 to 2199 is the initial supported **playable** world-clock range (world clock, case windows, `WorldInstant` during play). It is not imposed on historical domain information, which must be able to represent earlier dates without inventing precise timestamps. **Owner decision, 2026-12-22:** no general lower bound of 1600. Date-only, month and year forms support the range of the selected Gregorian date representation (chosen at task 2.4). Exact instants before 1900 are not required at this stage. | 7.3.3, 7.4, 7.5. | Resolved. Representation type and exact bounds assigned to task 2.4. |
+
+**Owner clarifications of 2026-12-22.**
+
+- **A. Campaign revision locking.** An active case keeps its exact locked campaign revision. An existing career can adopt a compatible append-only campaign revision at a case transition or while waiting for the next published case. Section 8.7.
+- **B. Fractional JSON numbers.** Not prohibited globally. Each schema decides integer or decimal. Authoritative values stay integers. Section 5.1.
+- **C. Documentation alignment.** The conflicting "canonical order" mystery field, the semantic-version package revision examples and the `Ticks` name were corrected in `docs/content-format.md` and design.md (section 13).
+
+**Owner decisions of 2026-12-22 on the former attention items 1 to 5 (resolved or assigned, recorded with the Owner's wording).** No item remains on the Owner-attention list. Each item is assigned to the task named.
+
+1. **JSON Schema library (assigned to task 2.8).** Owner decision, 2026-12-22: option C is the preferred direction. Evaluate `Corvus.Text.Json.Validator` (appears to support Draft 2020-12 runtime validation under Apache-2.0) at task 2.8 for functionality against the portable subset of section 6, diagnostics (instance location, keyword), .NET 10 compatibility, offline schema resolution (embedded schemas, no network fetch of `$ref` or `$schema`), security (bounded evaluation, regular-expression timeouts and ReDoS, no remote references) and direct and transitive dependency licences. If it satisfies the requirements, use it behind the schema-validation abstraction. If not, evaluate option B, JsonSchema.Net 8.0.5 (with JsonPointer.Net 6.0.1, Json.More.Net 2.2.0 and Humanizer.Core), including transitive dependencies. The maintenance-fee-licensed releases (JsonSchema.Net 9.x, JsonPointer.Net 7.x, Json.More.Net 3.x) are not adopted without a separate Owner decision. Section 6, [Dependency Register](dependency-register.md).
+2. **Stockholm history before 1980 (assigned to task 2.4).** Owner decision, 2026-12-22: keep NodaTime, but investigate the historical Swedish zone data of the IANA `backzone` file. Using Berlin's historical offsets for Sweden between 1916 and 1980 is not the intended behaviour, so the Stockholm = Berlin result is a defect to be resolved at task 2.4, not an accepted limitation. Prefer a pinned, reproducible TZDB-based solution over independently maintained rules. If it cannot reasonably be integrated, present a small, source-verified historical correction behind the civil-time abstraction to the Owner. Until resolved, no content relies on pre-1980 Stockholm offsets. Section 7.3.2.
+3. **Historical date range and calendar (assigned to task 2.4).** Owner decision, 2026-12-22: no general lower bound of 1600. Date-only, month and year forms support the practical range of the selected Gregorian date representation (chosen at task 2.4). The playable range 1900 to 2199 is unchanged. Exact instants before 1900 are not required at this stage. The Julian-calendar note stays. Section 7.3.3.
+4. **Adoption fallback (decided).** Owner decision, 2026-12-22: approved. If a candidate campaign revision is incompatible, continue under the currently supported (locked) revision when it contains a valid next case. Never skip a case or modify previous case history. Section 8.7 rule 5, OD-21a.
+5. **Old time-zone databases (assigned to M03-W01 and before M12).** Owner decision, 2026-12-22: approved. The concrete retention and resolution mechanism is defined at M03-W01 and the release retention policy is finalised before M12. The time-policy identity and TZDB version are recorded in the Content_Lock. An unavailable historical version is never silently replaced with a different one, and the save or case is reported as not loadable. Section 7.3.1.
+
+Not an Owner question: the numeric limits of section 5.1 and the length limits of section 3.1 are provisional and are confirmed by the tests of tasks 2.8 and 2.15.
+
+---
+
+## 13. Relationship to other documents and conflicts found
+
+- [Content Format](content-format.md) remains the design reference. This document governs where they differ. The example manifest of CF §4.2 now uses integer revisions and the contract's member names (Owner clarification C), and is still illustrative.
+- **Conflict resolved (Owner clarification C, OD-21a, 2026-12-22):** CF §7.1 and design section 13 listed "canonical order" among the mystery definition fields, while OD-21a makes the campaign sequence the only owner of order. Both documents were corrected: order is the position in the campaign sequence and is not a mystery field.
+- **Compatible with the design:** "directory in development, package when needed" (CF §3.2, design) matches the OD-05 deferral of the distribution container.
+- The design sketch `EntityId(EntityKind Kind, string Value)` fits sections 3.1 and 3.4. The design sketch of `WorldInstant` now uses a millisecond-named member (`Milliseconds`), matching section 7.2.
+- [Technical Architecture](technical-architecture.md) §6.1 and [Domain Model](domain-model.md) §2.2 defer the time policy to technical design. Section 7 supplies it.
+- The direction record `docs/decisions/OD-04-OD-05-direction.md` is confirmed finally for OD-05 by [OD-05](decisions/OD-05-content-format.md).
+- Approved dependencies (existing and not yet added) are listed in [Dependency Register](dependency-register.md).
