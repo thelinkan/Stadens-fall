@@ -163,7 +163,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - No domain key may be a display name, address, file path, asset filename or node path.
     - _Requirements: R10.1, R10.2, R10.3, R10.4, R10.6, R10.7_
 
-  - [ ] 2.3 [M01-W01] Implement information-layer types
+  - [x] 2.3 [M01-W01] Implement information-layer types
     - Implement `Known<T>` (known, approximate, unknown, absent), `WorldFacts`, `KnowledgeState`, `BeliefState`, `Observation`, append-only `StatementLog` with supersede links, `Proposition` and `InformationRelation` (supports, contradicts, qualifies), and `PermittedNarrativeInformation` with assertion modes. No Player-visible projection exposes assertion modes.
     - _Requirements: R9.1, R9.2, R9.3, R9.4, R9.5, R9.6, R9.7, R9.8, R9.9, R9.10, R9.11_
 
@@ -191,6 +191,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
   - [ ] 2.9 [M01-W02] Implement the layered Content_Validator
     - Layers: file/package, schema, reference, dependency, historical, scenario (initial). Required versus optional reference classes, identifier reuse, generation controls (`Fixed`, `Constrained`, `Generated`, `Excluded`, `IntentionallyUnknown`), chronology (valid start and deadline, next start strictly after predecessor deadline across supported predecessor revisions, no global minimum margin), historical availability and package/version compatibility. Diagnostics name conflicting definitions.
+    - Validate identity versus provenance (contracts §3.7, Owner decision 2026-12-22): distinguish fixed authored entities, reviewed and fixed generated content, authored templates and career-specific generated instances; an authored character may have generated attributes, possessions or residence without changing its identity; tests cover each category, a `gen:` identity in authored content, authored identity with runtime provenance, a template used as an entity, and generated attributes on an authored entity.
     - _Requirements: R18.1, R18.2, R18.3, R18.4, R18.6, R19.1, R19.2, R19.3, R19.5, R20.1, R20.2, R20.3, R20.4, R20.5, R20.6, R21.3, R21.4, R21.5, R21.6, R23.1, R23.2, R23.3, R23.5, R23.6_
 
   - [ ] 2.10 [M01-W02] Write property test for reference, identity and generation-permission validation

@@ -266,6 +266,32 @@ The defining document binds the kind: `{ "kind": "person", "id": "..." }`. The k
 
 A display name, street address, file path, resource path, asset or model name, scene or node path, array index or alphabetical position is **never** a domain key or a reference. File paths may appear only where the schema explicitly types a field as a package resource (section 1, rule 7) or as an asset binding target. The validator tests this by renaming files and reordering definitions: the resolved content must not change (R17.7, Property 5).
 
+### 3.7 Identity versus provenance (Owner decision, 2026-12-22)
+
+Identity says which entity something is. Provenance says how something came to exist. The two are recorded separately and never inferred from each other. Four categories are distinguished:
+
+| # | Category | Identity | Rule |
+|---|---|---|---|
+| 1 | Fixed authored entity | Authored identifier (section 3.1) | Entity provenance `Authored`. |
+| 2 | Reviewed and fixed generated content (authoring-time generation, reviewed by the creator, then fixed as authored content) | A **new** authored identifier assigned when fixed (section 3.4, R23.4) | Entity provenance `ReviewedGenerated`. It is authored content from then on. |
+| 3 | Authored template | Authored `TemplateId` | A template is not an entity and is never used where an `EntityId` is required. An instance created from a template has its **own** identity (R10.2) and records the template as `EntityInstance.Template`. |
+| 4 | Career-specific generated instance (runtime generation) | `gen:` identity (section 3.4) | Entity provenance `RuntimeGenerated`. Valid only within its save branch (3.4.1). |
+
+**Entity-level versus attribute-level provenance.** `PersonProvenance` on `PersonProfile` describes how the entity itself came to exist. A fixed authored character must have a stable authored identity, but may have procedurally generated attributes, possessions or residence. Such provenance is recorded per attribute or relationship and never changes or implies the entity's identity category.
+
+**Consistency rules checked at task 2.9** (semantic validation; task 2.2 only provides the types):
+
+| Rule | Diagnostic |
+|---|---|
+| A `gen:` identity is valid only for runtime-generated instances and never appears in authored content. | `SFC-REF-006` |
+| An entity with an authored identity has entity provenance `Authored` or `ReviewedGenerated`, never `RuntimeGenerated`. | to be assigned at 2.9 |
+| An entity with a `gen:` identity has entity provenance `RuntimeGenerated`. | to be assigned at 2.9 |
+| A template identifier is never used where an entity identifier is required. | to be assigned at 2.9 |
+| Generated attributes, possessions or residence on an authored entity are allowed and do not change its identity or provenance. | none (must not be reported) |
+| A generated instance never takes over an authored identity (CF §5.1). | to be assigned at 2.9 |
+
+Exact diagnostic codes are assigned at task 2.9. `SFC-REF-006` is reused where it fits.
+
 ---
 
 ## 4. Versions, compatibility, integrity and the Content_Lock
@@ -411,6 +437,7 @@ For every valid definition d: `parse(print(d))` equals d under semantic equality
 - A negative value is valid (instants before 1970).
 - The type has no implicit relation to the machine clock. `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now` and `Stopwatch` are not game time sources. The World_Clock takes an injected source (design section 3, rule 1).
 - `WorldInstant` is an engine type. **No NodaTime type appears in the public domain model of Core or Application** (section 7.3.1).
+- **Minimal types exist since task 2.3.** `StadensFall.Core.Time.WorldInstant(long Milliseconds)` and `TimeKnown(WorldInstant Earliest, WorldInstant Latest)` are in Core exactly as in the design sketch, so the information layers can carry time. They have no civil, zone or arithmetic logic and no interval invariant. Task 2.4 extends them (TimeInterval, History<T>, civil-time port, authored forms, checked arithmetic, bound invariants) without changing their shape.
 
 ### 7.3 Civil calendar and zone rules
 
