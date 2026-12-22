@@ -158,7 +158,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - Record decisions before any dependent type is implemented.
     - _Requirements: R11.6, R18.5, R20.7; OD-05, OD-15, OD-21a, C-07_
 
-  - [ ] 2.2 [M01-W01] Implement stable identity and reference contracts
+  - [x] 2.2 [M01-W01] Implement stable identity and reference contracts
     - Implement `EntityId`/`EntityKind`, template versus instance versus representation separation, `PersonProfile` with provenance, historical presence, narrative recurrence and per-Case `CaseInvolvement` as independent dimensions, and typed `Reference<T>`.
     - No domain key may be a display name, address, file path, asset filename or node path.
     - _Requirements: R10.1, R10.2, R10.3, R10.4, R10.6, R10.7_

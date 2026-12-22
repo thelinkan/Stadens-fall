@@ -260,6 +260,8 @@ Why a rule is needed: restoring an earlier save or the Case_Start_Backup and pla
 
 The defining document binds the kind: `{ "kind": "person", "id": "..." }`. The kinds at M01 follow the design sketch (`person`, `location`, `building`, `premises`, `object`, `vehicle`, `garment`, `record`, `household`, `business`, `mystery`, `package`, `asset`) and are extended by later schema tasks (for example events, propositions, evidence sources, archive files). Two non-entity definition kinds exist at M01: `campaign_sequence` (section 8) and generation controls (task 2.9). A kind is a closed enumeration in the schema. An unknown kind is `SFC-SCHEMA-001`. The exact C# names (for example `Premise` versus `premises`) are decided at task 2.2.
 
+**C# names (decided at task 2.2).** `EntityKind` members are `Person`, `Location`, `Building`, `Premises`, `Object`, `Vehicle`, `Garment`, `Record`, `Household`, `Business`, `Mystery`, `Package`, `Asset`, mapped to the snake_case content names above by one explicit table in `EntityKindNames` (no reflection). `Premises` replaces the design sketch's `Premise` so that it cannot be confused with a logical premise or proposition.
+
 ### 3.6 Forbidden keys
 
 A display name, street address, file path, resource path, asset or model name, scene or node path, array index or alphabetical position is **never** a domain key or a reference. File paths may appear only where the schema explicitly types a field as a package resource (section 1, rule 7) or as an asset binding target. The validator tests this by renaming files and reordering definitions: the resolved content must not change (R17.7, Property 5).
