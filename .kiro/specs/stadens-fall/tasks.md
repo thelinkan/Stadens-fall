@@ -181,9 +181,10 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - Owner clarification (2026-12-22): Property 2 distinguishes unauthorised knowledge acquisition (prevented) from legitimate acquisition through permitted events, observations or conversations (must succeed). Characters acquire new knowledge during gameplay only through authorised mechanisms. Learning that another person made a statement does not establish the statement's meaning as an objective fact; at most it yields knowledge or belief that the statement was made, per the character's own belief rules. Tests must cover both directions. This task's test covers only the prevention direction; the authorised-acquisition direction is deferred to tasks 3.6, 3.7, 6.4 and 15.7 (see 3.7).
     - **Validates: Requirements R9.7, R37.7, R38.6**
 
-  - [ ] 2.7 [M01-W01] Write property test for dated values
+  - [x] 2.7 [M01-W01] Write property test for dated values
     - **Property 37: Dated values are retrieved as of the requested date and never overwritten**
     - Also cover (Owner clarification 2026-12-22, contracts §7.6): `AsOf` and `Current` for the present never return a scheduled (future) value, and a conditional future change is never stored as a scheduled entry or becomes an effective value before its event occurs (the conditional mechanism itself is task 6.4).
+    - Scope of the 2.7 test (`tests/StadensFall.Core.Tests/DatedValuesPropertyTests.cs`): history level only. Covered: as-of retrieval and unknown results, range retrieval without substitution, `Current` as `AsOf(now)`, present-time `AsOf` and `Current` never returning a scheduled value, scheduled entries becoming recorded at their start without copy or move, and appends and recordings never overwriting earlier entries or answers (rejected changes leave the history unchanged). Deferred explicitly: conditional changes to task 6.4; save and load of as-of answers to task 4.5; the D15 content-level overwrite rejection to task 2.16 (needs the loader and validator of 2.8 and 2.9); player projections to task 2.20.
     - **Validates: Requirements R11.2, R11.7, R11.8, R11.9, R11.10, R11.11, R19.7**
 
   - [ ] 2.8 [M01-W02] Implement package manifests, content loader and typed behaviour
@@ -226,6 +227,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
   - [ ] 2.16 [M01-W02] Write property test for scenario and world-semantic validation (initial fault classes)
     - **Property 34: Scenario and world-semantic validation**
     - Cover the fault classes available at M01: unmodelled-boundary evidence without alternative channel, history contradiction, dated-value overwrite, missing required evidence image/interior, lie consistency, later-Mystery solvability. Ordering and same-instant fault classes are added at 6.6.
+    - Deferred from 2.7 (design D15 authorship rule, Property 37): the dated-value-overwrite class must reject a content definition that replaces or edits an earlier dated entry instead of appending a new one (a change to an existing entry's value, start or source in the same definition lineage). It needs the content loader and typed definitions of 2.8 and the validator of 2.9, which do not exist at 2.7; no content type was invented there.
     - **Validates: Requirements R9.10, R11.7, R19.5, R21.5, R28.11, R35.3, R35.4, R38.10**
 
   - [ ] 2.17 [M01-W02] Write property test for package, capability and version validity
@@ -422,6 +424,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
   - [ ] 4.5 [M03-W02] Write property test for save and restore round trip
     - **Property 20: Save and restore round trip**
+    - Deferred from 2.7 (Property 37, "saving and loading preserves all as-of answers"): include `History<T>` entries (recorded and scheduled) in the round trip and check that every `AsOf`, `Current`, `Scheduled` and `Recorded` answer is identical after restore. No history persistence exists before 4.2.
     - **Validates: Requirements R46.3, R46.7, R47.2, R47.3, R47.4, R47.6**
 
   - [ ] 4.6 [M03-W02] Write property test for assignment restore and resume (contract level)
@@ -577,7 +580,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
   - [ ] 6.4 [M05-W02] Implement the Event_Scheduler
     - Persisted `ScheduledEvent` with `CreationSeq`, layered deterministic order (deadline closure first, topological order over declared dependencies with priority only among unordered events, persisted tie-break), triggered events at the same instant, exactly-once execution with idempotency, execution of off-screen and accelerated events, per-instant unit of work with atomic abort at a configurable event/chain-depth bound (events, never real time), authored weather transitions, evidence deterioration/availability that never alters acquired records, colleague completions, tip and interview availability events.
-    - Define the conditional-event mechanism (Owner clarification 2026-12-22, contracts §7.6): a change that depends on something occurring is declared as a conditional or triggered event, not as a scheduled `History<T>` entry, and is recorded with `TryRecord` only when its event occurs. Acceptance: a conditional change whose event has not occurred never appears in any history or projection; when the event occurs it is recorded exactly once at that time; unconditional scheduled changes are unaffected.
+    - Define the conditional-event mechanism (Owner clarification 2026-12-22, contracts §7.6): a change that depends on something occurring is declared as a conditional or triggered event, not as a scheduled `History<T>` entry, and is recorded with `TryRecord` only when its event occurs. Acceptance: a conditional change whose event has not occurred never appears in any history or projection; when the event occurs it is recorded exactly once at that time; unconditional scheduled changes are unaffected. Deferred from 2.7 (Property 37): add the property-level test that a conditional change whose event has not occurred is absent from `Entries`, `Scheduled(now)`, `Recorded(now)`, `AsOf` and `Current` at every date, and is recorded exactly once, at the event time, when it occurs. No conditional type exists before this task, so 2.7 could not test it.
     - Authorised acquisition through events and observations (Owner clarification 2026-12-22, Property 2): a scheduled or triggered event that declares a person as witness or recipient adds the declared `Observation` or knowledge to that person's state when it occurs, recorded with its source, and to no one else. Acceptance tests cover both a person not party to the event (nothing acquired) and a party to the event (acquired exactly once, at the event time).
     - _Requirements: R34.1, R34.2, R34.3, R34.5, R58.1, R58.2, R58.3, R58.4, R58.5, R58.6, R58.7, R58.8, R58.9, R58.10, R58.11, R58.14, R58.15, R58.16_
 
