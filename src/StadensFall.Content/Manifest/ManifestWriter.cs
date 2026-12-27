@@ -1,5 +1,6 @@
 using StadensFall.Content.Json;
 using StadensFall.Content.Packaging;
+using StadensFall.Content.Schema;
 
 namespace StadensFall.Content.Manifest;
 
@@ -9,14 +10,11 @@ namespace StadensFall.Content.Manifest;
 /// </summary>
 public static class ManifestWriter
 {
-    /// <summary>Order classes of the manifest arrays (contracts 5.2 rule 4). Entry-point arrays keep their order.</summary>
-    public static ArrayOrderResolver OrderOf { get; } = path => path switch
-    {
-        "/required_capabilities" => ArrayOrder.SetByMember("id"),
-        "/dependencies" => ArrayOrder.SetByMember("package"),
-        "/integrity/files" => ArrayOrder.SetByMember("path"),
-        _ => ArrayOrder.Ordered,
-    };
+    /// <summary>
+    /// Order classes of the manifest arrays (contracts 5.2 rule 4), read from the <c>x-sf-array</c> annotations of the embedded manifest schema.
+    /// Capabilities, dependencies and integrity files are sets. Entry-point arrays keep their order.
+    /// </summary>
+    public static ArrayOrderLocator OrderOf { get; } = new SchemaOrder(SchemaCatalogue.FromEmbedded(1)).ForSchema(SchemaIds.Manifest);
 
     /// <summary>Builds the content JSON of a manifest. Optional members that are absent stay omitted (never null).</summary>
     public static ContentJsonObject ToNode(PackageManifest manifest)

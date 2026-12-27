@@ -34,6 +34,43 @@ public static class PortableSubsetLint
         return findings;
     }
 
+    // Contracts 5.2 rule 4: the schema marks each array ordered or set. A set of objects names the member that sorts it (x-sf-key).
+    private static void CheckArrayOrder(ContentJsonObject schema, string pointer, List<string> findings)
+    {
+        var order = schema.Get("x-sf-array");
+        var key = schema.Get("x-sf-key");
+        if (schema.GetString("type") == "array")
+        {
+            switch (order)
+            {
+                case null:
+                    findings.Add($"{pointer}: an array schema must declare x-sf-array, \"ordered\" or \"set\" (contracts 5.2).");
+                    break;
+                case ContentJsonString { Value: "ordered" }:
+                    break;
+                case ContentJsonString { Value: "set" }:
+                    if (schema.GetObject("items") is { } items && items.GetString("type") == "object" && key is not ContentJsonString)
+                    {
+                        findings.Add($"{pointer}: a set of objects must name its sort member with x-sf-key.");
+                    }
+
+                    break;
+                default:
+                    findings.Add($"{pointer}: x-sf-array must be \"ordered\" or \"set\".");
+                    break;
+            }
+        }
+        else if (order is not null)
+        {
+            findings.Add($"{pointer}: x-sf-array is only allowed on an array schema.");
+        }
+
+        if (key is not null && (key is not ContentJsonString || order is not ContentJsonString { Value: "set" }))
+        {
+            findings.Add($"{pointer}: x-sf-key must be a member name and is only allowed together with x-sf-array \"set\".");
+        }
+    }
+
     private static void Walk(ContentJsonValue node, string pointer, List<string> findings)
     {
         if (node is ContentJsonBoolean)
@@ -109,6 +146,8 @@ public static class PortableSubsetLint
         {
             findings.Add($"{pointer}: an object schema must set additionalProperties explicitly (false unless it is deliberately open).");
         }
+
+        CheckArrayOrder(schema, pointer, findings);
 
         if (schema.GetString("x-sf-type") == "decimal")
         {

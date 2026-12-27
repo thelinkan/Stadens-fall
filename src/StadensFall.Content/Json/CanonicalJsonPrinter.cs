@@ -24,9 +24,28 @@ public sealed record ArrayOrder
 
 /// <summary>
 /// Resolves the order class of an array from its position. <paramref name="path"/> is the member path with array indexes replaced by <c>*</c>
-/// (for example <c>/integrity/files</c>). Schema-driven resolution from <c>x-sf-array</c> belongs to the validator work of task 2.9.
+/// (for example <c>/integrity/files</c>). The schema-driven resolvers (<c>x-sf-array</c>) are built by <c>SchemaOrder</c>.
 /// </summary>
 public delegate ArrayOrder ArrayOrderResolver(string path);
+
+/// <summary>
+/// One step of the location of a value in a document: an object member name, or an array index together with the element itself.
+/// <see cref="Index"/> is the position in the source array, also when the printer sorts a set array.
+/// </summary>
+public readonly record struct PathSegment(string? Name, int Index, ContentJsonValue? Value)
+{
+    public static PathSegment Member(string name, ContentJsonValue value) => new(name, -1, value);
+
+    public static PathSegment At(int index, ContentJsonValue value) => new(null, index, value);
+
+    public bool IsIndex => Name is null;
+}
+
+/// <summary>
+/// Resolves the order class of an array from its exact location (member names, array indexes and the values met on the way). It is used where the
+/// order class depends on the instance, for example on the <c>kind</c> of the definition that holds the array.
+/// </summary>
+public delegate ArrayOrder ArrayOrderLocator(IReadOnlyList<PathSegment> path);
 
 /// <summary>
 /// The canonical printer (content contracts section 5.2): UTF-8 without BOM, LF, two-space indentation, one member or element per line,
@@ -40,10 +59,13 @@ public static class CanonicalJsonPrinter
     /// <summary>Resolver that treats every array as ordered.</summary>
     public static ArrayOrderResolver AllOrdered { get; } = _ => ArrayOrder.Ordered;
 
-    public static string PrintToString(ContentJsonValue value, ArrayOrderResolver? orderOf = null)
+    public static string PrintToString(ContentJsonValue value, ArrayOrderResolver? orderOf = null) =>
+        PrintToString(value, AsLocator(orderOf ?? AllOrdered));
+
+    public static string PrintToString(ContentJsonValue value, ArrayOrderLocator locator)
     {
         var builder = new StringBuilder();
-        Write(builder, value, 0, string.Empty, orderOf ?? AllOrdered);
+        Write(builder, value, 0, [], locator);
         builder.Append('\n');
         return builder.ToString();
     }
@@ -51,11 +73,20 @@ public static class CanonicalJsonPrinter
     public static byte[] Print(ContentJsonValue value, ArrayOrderResolver? orderOf = null) =>
         Utf8.GetBytes(PrintToString(value, orderOf));
 
+    public static byte[] Print(ContentJsonValue value, ArrayOrderLocator locator) =>
+        Utf8.GetBytes(PrintToString(value, locator));
+
+    /// <summary>The pattern form of a location: member names, with <c>*</c> for every array index (for example <c>/integrity/files/*/path</c>).</summary>
+    public static string PatternOf(IReadOnlyList<PathSegment> path) =>
+        string.Concat(path.Select(s => s.IsIndex ? "/*" : "/" + s.Name));
+
+    private static ArrayOrderLocator AsLocator(ArrayOrderResolver resolver) => path => resolver(PatternOf(path));
+
     /// <summary>Compares strings by their UTF-8 bytes (ordinal), which differs from UTF-16 ordinal order for supplementary characters.</summary>
     public static int CompareUtf8(string left, string right) =>
         Utf8.GetBytes(left).AsSpan().SequenceCompareTo(Utf8.GetBytes(right));
 
-    private static void Write(StringBuilder builder, ContentJsonValue value, int indent, string path, ArrayOrderResolver orderOf)
+    private static void Write(StringBuilder builder, ContentJsonValue value, int indent, List<PathSegment> path, ArrayOrderLocator orderOf)
     {
         switch (value)
         {
@@ -74,7 +105,9 @@ public static class CanonicalJsonPrinter
                     builder.Append(' ', (indent + 1) * 2);
                     WriteString(builder, members[i].Key);
                     builder.Append(": ");
-                    Write(builder, members[i].Value, indent + 1, path + "/" + members[i].Key, orderOf);
+                    path.Add(PathSegment.Member(members[i].Key, members[i].Value));
+                    Write(builder, members[i].Value, indent + 1, path, orderOf);
+                    path.RemoveAt(path.Count - 1);
                     builder.Append(i < members.Count - 1 ? ",\n" : "\n");
                 }
 
@@ -87,18 +120,25 @@ public static class CanonicalJsonPrinter
                     return;
                 }
 
-                var items = array.Items.ToList();
+                var items = array.Items.Select((item, index) => (Item: item, Index: index)).ToList();
                 var order = orderOf(path);
                 if (order.IsSet)
                 {
-                    items.Sort((a, b) => CompareUtf8(SetKey(a, order), SetKey(b, order)));
+                    // List.Sort is not stable, so ties (duplicate keys) fall back to the source index to keep the output deterministic.
+                    items.Sort((a, b) =>
+                    {
+                        var byKey = CompareUtf8(SetKey(a.Item, order), SetKey(b.Item, order));
+                        return byKey != 0 ? byKey : a.Index.CompareTo(b.Index);
+                    });
                 }
 
                 builder.Append("[\n");
                 for (var i = 0; i < items.Count; i++)
                 {
                     builder.Append(' ', (indent + 1) * 2);
-                    Write(builder, items[i], indent + 1, path + "/*", orderOf);
+                    path.Add(PathSegment.At(items[i].Index, items[i].Item));
+                    Write(builder, items[i].Item, indent + 1, path, orderOf);
+                    path.RemoveAt(path.Count - 1);
                     builder.Append(i < items.Count - 1 ? ",\n" : "\n");
                 }
 

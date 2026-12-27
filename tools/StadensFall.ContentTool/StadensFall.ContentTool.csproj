@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Content authoring tool (task 2.8): formats definition files to canonical form and computes package integrity ("pack"),
+       or checks that a package is already canonical ("check"). Console tool and library in one assembly, like the traceability validator.
+       The logic is PackageCanonicaliser in StadensFall.Content. This project only reads and writes files. No package reference of its own. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>StadensFall.ContentTool</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\StadensFall.Content\StadensFall.Content.csproj" />
+  </ItemGroup>
+</Project>

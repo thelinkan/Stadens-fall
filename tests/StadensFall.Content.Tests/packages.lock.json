@@ -158,8 +158,14 @@
       "stadensfall.content": {
         "type": "Project",
         "dependencies": {
-          "Corvus.Text.Json.Validator": "[5.8.18, )",
+          "Corvus.Text.Json.Validator": "[5.8.18, 5.8.18]",
           "StadensFall.Core": "[1.0.0, )"
+        }
+      },
+      "stadensfall.contenttool": {
+        "type": "Project",
+        "dependencies": {
+          "StadensFall.Content": "[1.0.0, )"
         }
       },
       "stadensfall.core": {
@@ -167,7 +173,7 @@
       },
       "Corvus.Text.Json.Validator": {
         "type": "CentralTransitive",
-        "requested": "[5.8.18, )",
+        "requested": "[5.8.18, 5.8.18]",
         "resolved": "5.8.18",
         "contentHash": "vRX+B67hGbxvkDdPC/Oa/J6yYC8POL74MkWDCVbdXWG7QcaCTzdAteZto8bxIjDtDoEHQY0pLcoaXvfWHw3JRQ==",
         "dependencies": {
@@ -177,8 +183,8 @@
       "NodaTime": {
         "type": "CentralTransitive",
         "requested": "[3.3.7, )",
-        "resolved": "3.3.1",
-        "contentHash": "7zkTEqmakybTTuDuifpnzl5s8MkmpAdyvoqIPIO2+M2ThF8ixavPcPt1afPfFyCI+A6t3ySujgpGq/5iWc4/RQ=="
+        "resolved": "3.3.7",
+        "contentHash": "4Rc3zup1sZqtlcgkWZOsjoVbhm+RkDvxrFDJfIxi7nr32ZgzVW+zCTBr827+KG/4r5owpchUjqx8tO4K2ZtpOw=="
       }
     }
   }

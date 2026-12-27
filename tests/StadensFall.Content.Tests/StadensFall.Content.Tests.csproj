@@ -11,5 +11,6 @@
     <ProjectReference Include="..\..\src\StadensFall.Content\StadensFall.Content.csproj" />
     <ProjectReference Include="..\..\src\StadensFall.Core\StadensFall.Core.csproj" />
     <ProjectReference Include="..\..\src\StadensFall.Application\StadensFall.Application.csproj" />
+    <ProjectReference Include="..\..\tools\StadensFall.ContentTool\StadensFall.ContentTool.csproj" />
   </ItemGroup>
 </Project>

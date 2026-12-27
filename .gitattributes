@@ -1,11 +1,38 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
-# Pinned time-zone data (task 2.4): never normalise line endings.
-*.nzd binary
+# Content packages, their fixtures and the schemas (task 2.8). Integrity hashes cover the exact bytes, so checkout must never convert
+# line endings (core.autocrlf=true would otherwise turn LF into CRLF on Windows). Contracts section 5.2 prescribes LF for textual content.
+# Only the textual file types are text. Every other file below these roots is left alone (-text), so a binary asset can never be converted.
+content/** -text
+content/**/*.json text eol=lf
+content/**/*.txt text eol=lf
+content/**/*.md text eol=lf
+tests/fixtures/content/** -text
+tests/fixtures/content/**/*.json text eol=lf
+tests/fixtures/content/**/*.txt text eol=lf
+schemas/** -text
+schemas/**/*.json text eol=lf
 
-# Content packages and their fixtures (task 2.8): integrity hashes cover the exact bytes, so checkout must never convert line endings
-# (core.autocrlf=true would otherwise turn LF into CRLF on Windows). Contracts section 5.2 prescribes LF.
-content/** text eol=lf
-tests/fixtures/content/** text eol=lf
-schemas/** text eol=lf
+# Binary assets and pinned data (tasks 2.4 and 2.8): never normalise line endings, never diff or merge as text.
+# These rules come last on purpose. A later rule wins, so no LF rule above can touch a file with one of these extensions,
+# also not below content/. No automated test checks these rules yet.
+*.nzd binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ktx2 binary
+*.exr binary
+*.hdr binary
+*.glb binary
+*.bin binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.flac binary
+*.ttf binary
+*.otf binary
+*.woff2 binary
+*.zip binary

@@ -2,14 +2,16 @@
   <!-- Central package pins. Initial pins; may be revised at M00-W04 (task 1.7). -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Task 2.8: transitive dependencies take the version pinned below, so one package resolves to one version in every project. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="CsCheck" Version="5.0.2" />
-    <!-- Task 2.4 (OD-15 Q1, Owner-approved). Used only by StadensFall.Time. See docs/dependency-register.md 2.1 and 2.3. -->
+    <!-- Task 2.4 (OD-15 Q1, Owner-approved). Direct use only in StadensFall.Time. Also pinned for transitive use (Corvus.Text.Json depends on NodaTime 3.3.1): Owner-approved 3.3.7 everywhere, see docs/dependency-register.md 2.2. -->
     <PackageVersion Include="NodaTime" Version="3.3.7" />
-    <!-- Task 2.8 (OD-05 Q7, Owner-preferred option C). Used only by StadensFall.Content, behind ISchemaValidator. See docs/dependency-register.md 2.2. -->
-    <PackageVersion Include="Corvus.Text.Json.Validator" Version="5.8.18" />
+    <!-- Task 2.8 (OD-05 Q7, Owner-preferred option C). Used only by StadensFall.Content, behind ISchemaValidator. Exact pin ([5.8.18]): an upgrade is a deliberate, manual, verified change (docs/dependency-register.md 2.2). -->
+    <PackageVersion Include="Corvus.Text.Json.Validator" Version="[5.8.18]" />
     <!-- Task 1.6 spike (OD-04). Used only by StadensFall.Persistence. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>

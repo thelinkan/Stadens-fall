@@ -22,17 +22,26 @@ public sealed class ContentLoader
     private readonly ISchemaValidator _schemas;
     private readonly ValidationProfile _profile;
     private readonly ContentJsonLimits _limits;
+    private readonly SchemaOrder _order;
+    private readonly SchemaNumbers _numbers;
 
+    /// <param name="catalogue">
+    /// The schemas whose <c>x-sf-array</c> and <c>x-sf-type</c> annotations drive the canonical order and the integer and decimal token checks.
+    /// Default: the embedded schemas of content schema version 1, the same documents that <paramref name="schemas"/> validates against.
+    /// </param>
     public ContentLoader(
         EngineProfile engine,
         ISchemaValidator schemas,
         ContentJsonLimits? limits = null,
-        ValidationProfile profile = ValidationProfile.Development)
+        ValidationProfile profile = ValidationProfile.Development,
+        SchemaCatalogue? catalogue = null)
     {
         _engine = engine;
         _schemas = schemas;
         _profile = profile;
         _limits = limits ?? ContentJsonLimits.Default;
+        _order = new SchemaOrder(catalogue ?? SchemaCatalogue.FromEmbedded(1));
+        _numbers = new SchemaNumbers(_order);
     }
 
     public PackageLoadResult Load(IPackageSource source)
@@ -88,7 +97,7 @@ public sealed class ContentLoader
             _packageId = manifest.PackageId.Value;
             _revision = manifest.Revision;
 
-            CheckFormat(PackageDiscovery.ManifestFileName, manifestBytes!, ManifestWriter.OrderOf, manifestRoot);
+            CheckFormat(PackageDiscovery.ManifestFileName, manifestBytes!, loader._order.ForSchema(SchemaIds.Manifest), manifestRoot);
             CheckCompatibility(manifest);
             var entryPoints = CheckEntryPoints(manifest, files);
             var hashes = CheckIntegrity(manifest, manifestRoot, files);
@@ -103,8 +112,11 @@ public sealed class ContentLoader
         private Dictionary<string, PackageFileEntry> CheckFileList(IReadOnlyList<PackageFileEntry> entries)
         {
             var accepted = new Dictionary<string, PackageFileEntry>(StringComparer.Ordinal);
-            var folded = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var entry in entries)
+            var foldedFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+            var foldedDirectories = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            // Sorted, so that which of two colliding paths is reported first never depends on the listing order of the source.
+            foreach (var entry in entries.OrderBy(e => e.Path, StringComparer.Ordinal))
             {
                 if (entry.IsLink)
                 {
@@ -120,23 +132,63 @@ public sealed class ContentLoader
                     continue;
                 }
 
-                if (folded.TryGetValue(PackagePath.CaseFold(entry.Path), out var other))
+                var collision = FindCollision(entry.Path, foldedFiles, foldedDirectories);
+                if (collision is not null)
                 {
                     Report(
                         DiagnosticCodes.FileUnsafePath,
-                        $"Paths '{other}' and '{entry.Path}' differ only by case. A package must behave identically on Windows and Linux.",
+                        $"Paths '{collision.Other}' and '{entry.Path}' collide: {collision.Reason}. A package must behave identically on Windows and Linux.",
                         entry.Path,
-                        related: [new RelatedLocation("conflicts_with", Where(other))]);
+                        related: [new RelatedLocation("conflicts_with", Where(collision.Other))]);
                     continue;
                 }
 
-                folded[PackagePath.CaseFold(entry.Path)] = entry.Path;
+                foldedFiles[PackagePath.CaseFold(entry.Path)] = entry.Path;
+                foreach (var directory in PackagePath.DirectoriesOf(entry.Path))
+                {
+                    foldedDirectories.TryAdd(PackagePath.CaseFold(directory), directory);
+                }
+
                 accepted[entry.Path] = entry;
             }
 
             return accepted;
         }
 
+        private sealed record PathCollision(string Other, string Reason);
+
+        // Two paths collide when a case-insensitive file system could not hold both (contracts rule 7): two files, a file and a directory
+        // (at any depth), or two directories whose names differ only by case. NFC and NFD spellings of one name cannot both reach this point,
+        // because a path that is not NFC is rejected by PackagePath.Validate.
+        private static PathCollision? FindCollision(string path, Dictionary<string, string> foldedFiles, Dictionary<string, string> foldedDirectories)
+        {
+            var fold = PackagePath.CaseFold(path);
+            if (foldedFiles.TryGetValue(fold, out var sameFile))
+            {
+                return new PathCollision(sameFile, "they differ only by case");
+            }
+
+            if (foldedDirectories.TryGetValue(fold, out var directory))
+            {
+                return new PathCollision(directory, "a file and a directory have the same name, ignoring case");
+            }
+
+            foreach (var parent in PackagePath.DirectoriesOf(path))
+            {
+                var parentFold = PackagePath.CaseFold(parent);
+                if (foldedFiles.TryGetValue(parentFold, out var file))
+                {
+                    return new PathCollision(file, $"'{parent}' is a directory here and a file there, ignoring case");
+                }
+
+                if (foldedDirectories.TryGetValue(parentFold, out var other) && !string.Equals(other, parent, StringComparison.Ordinal))
+                {
+                    return new PathCollision(other, $"the directories '{other}' and '{parent}' differ only by case");
+                }
+            }
+
+            return null;
+        }
         // ---- manifest ------------------------------------------------------------------------------------------
 
         private ContentJsonObject? ReadManifest(PackageFileEntry entry, out byte[]? bytes)
@@ -176,18 +228,9 @@ public sealed class ContentLoader
         private bool SchemaChecked(byte[] bytes, string schemaId, string file)
         {
             var outcome = loader._schemas.Validate(schemaId, bytes);
-            foreach (var violation in outcome.Violations)
-            {
-                var code = violation.Keyword == "additionalProperties" ? DiagnosticCodes.SchemaNullOrUnknownMember : DiagnosticCodes.SchemaViolation;
-                var message = violation.Keyword == "additionalProperties"
-                    ? $"Unknown member at '{violation.Pointer}' (additionalProperties is false)."
-                    : $"{violation.Keyword}: {violation.Message}";
-                Report(code, message, file, violation.Pointer);
-            }
-
+            diagnostics.AddRange(SchemaDiagnostics.From(outcome, Where(file)));
             return outcome.IsValid;
         }
-
         // ---- engine and capability compatibility (contracts 2.4, 4.4) ------------------------------------------
 
         private void CheckCompatibility(PackageManifest manifest)
@@ -392,7 +435,14 @@ public sealed class ContentLoader
                     continue;
                 }
 
-                CheckFormat(path, bytes, CanonicalJsonPrinter.AllOrdered, root);
+                var numberFindings = loader._numbers.CheckDefinitionFile(root, SchemaIds.Definitions, Where(path));
+                if (numberFindings.Count > 0)
+                {
+                    diagnostics.AddRange(numberFindings);
+                    continue;
+                }
+
+                CheckFormat(path, bytes, loader._order.ForDefinitionFile(SchemaIds.Definitions), root);
                 documents.Add(new DefinitionDocument(path, entryPoint, ReadDefinitions(root, path)));
             }
 
@@ -544,9 +594,20 @@ public sealed class ContentLoader
 
         private DiagnosticSeverity FormatSeverity() => loader._profile == ValidationProfile.Release ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
 
-        private void CheckFormat(string file, byte[] bytes, ArrayOrderResolver order, ContentJsonValue root)
+        private void CheckFormat(string file, byte[] bytes, ArrayOrderLocator order, ContentJsonValue root)
         {
-            var canonical = CanonicalJsonPrinter.Print(root, order);
+            byte[] canonical;
+            try
+            {
+                canonical = CanonicalJsonPrinter.Print(root, order);
+            }
+            catch (InvalidOperationException exception)
+            {
+                // A set array whose elements lack the sort member: the schema of the kind does not hold for this file.
+                Report(DiagnosticCodes.SchemaViolation, $"The canonical order of an array cannot be determined: {exception.Message}", file);
+                return;
+            }
+
             if (!canonical.AsSpan().SequenceEqual(bytes))
             {
                 diagnostics.Add(new Diagnostic(

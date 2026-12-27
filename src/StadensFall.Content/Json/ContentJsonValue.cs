@@ -148,8 +148,17 @@ public sealed class ContentJsonNumber : ContentJsonValue
     /// <summary>The canonical text of this number: integers without a fraction, decimals without trailing zeros (section 5.2 rule 6).</summary>
     public string ToCanonicalText() => IsIntegerToken ? Token : CanonicalDecimalText(AsDecimal());
 
-    private static string CanonicalDecimalText(decimal value) =>
-        value == 0m ? "0" : value.ToString("0.#########", CultureInfo.InvariantCulture);
+    private static string CanonicalDecimalText(decimal value)
+    {
+        if (value == 0m)
+        {
+            return "0";
+        }
+
+        // The default format keeps every digit of the value (a custom format would round silently). Trailing zeros are then removed.
+        var text = value.ToString(CultureInfo.InvariantCulture);
+        return text.Contains('.', StringComparison.Ordinal) ? text.TrimEnd('0').TrimEnd('.') : text;
+    }
 
     private static string ValidateToken(string token)
     {

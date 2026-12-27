@@ -12,6 +12,13 @@ public static class SchemaIds
     public const string Manifest = "urn:stadensfall:content:v1:manifest";
     public const string Definitions = "urn:stadensfall:content:v1:definitions";
 
+    /// <summary>
+    /// The id under which the schema of one definition kind is registered (<c>urn:stadensfall:content:v1:kind:person</c>). The schema walkers
+    /// (<c>x-sf-array</c> order, integer and decimal tokens) use it when the catalogue has such a schema. The kind-specific closed schemas
+    /// themselves are task 2.9, which may refine this naming.
+    /// </summary>
+    public static string ForKind(string kind, int schemaVersion = 1) => Prefix(schemaVersion) + "kind:" + kind;
+
     /// <summary>The prefix every content schema id carries for the given schema version.</summary>
     public static string Prefix(int schemaVersion) => $"urn:stadensfall:content:v{schemaVersion}:";
 }

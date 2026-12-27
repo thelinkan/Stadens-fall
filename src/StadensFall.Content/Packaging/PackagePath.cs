@@ -89,6 +89,15 @@ public static class PackagePath
     /// <summary>True when the extension is allowed at M01 (<see cref="AllowedExtensions"/>).</summary>
     public static bool HasAllowedExtension(string path) => AllowedExtensions.Contains(ExtensionOf(path));
 
+    /// <summary>The directory prefixes of a file path, outermost first (<c>a/b/c.json</c> gives <c>a</c> and <c>a/b</c>).</summary>
+    public static IEnumerable<string> DirectoriesOf(string path)
+    {
+        for (var slash = path.IndexOf('/', StringComparison.Ordinal); slash >= 0; slash = path.IndexOf('/', slash + 1))
+        {
+            yield return path[..slash];
+        }
+    }
+
     /// <summary>The case-folded form that is used to detect two paths that differ only by case (contracts rule 7).</summary>
     public static string CaseFold(string path) => path.ToUpperInvariant();
 

@@ -64,11 +64,11 @@ public sealed class CorvusSchemaValidator : ISchemaValidator
         }
         catch (RegexMatchTimeoutException)
         {
-            return Single("", "pattern", "Evaluating a regular expression of the schema exceeded the time limit.", "");
+            return OneViolation("", "pattern", "Evaluating a regular expression of the schema exceeded the time limit.", "");
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return Single("", "$document", $"The document could not be evaluated: {exception.GetType().Name}.", "");
+            return OneViolation("", "$document", $"The document could not be evaluated: {exception.GetType().Name}.", "");
         }
 
         if (valid)
@@ -114,7 +114,7 @@ public sealed class CorvusSchemaValidator : ISchemaValidator
         // A failure that no portable keyword explains must still never read as valid.
         return violations.Count > 0
             ? new SchemaValidationOutcome(violations.Values.ToList())
-            : Single("", "$schema", "The document does not match the schema.", "");
+            : OneViolation("", "$schema", "The document does not match the schema.", "");
     }
 
     private JsonSchema Compile(string schemaId)
@@ -183,6 +183,6 @@ public sealed class CorvusSchemaValidator : ISchemaValidator
         return last is not null && LeafKeywords.Contains(last) ? last : null;
     }
 
-    private static SchemaValidationOutcome Single(string pointer, string keyword, string message, string schemaLocation) =>
+    private static SchemaValidationOutcome OneViolation(string pointer, string keyword, string message, string schemaLocation) =>
         new([new SchemaViolation(pointer, keyword, message, schemaLocation)]);
 }

@@ -64,10 +64,39 @@ public class ContentArchitectureTests
         Assert.Equal(["StadensFall.Content.csproj"], referencing);
 
         var props = File.ReadAllText(Path.Combine(root, "Directory.Packages.props"));
-        Assert.Matches(@"PackageVersion\s+Include=""Corvus\.Text\.Json\.Validator""\s+Version=""5\.8\.18""", props);
+        // Exact pin: the bracket notation [5.8.18] means "exactly 5.8.18" (no minimum range). An upgrade is a deliberate, manual, verified change.
+        Assert.Matches(@"PackageVersion\s+Include=""Corvus\.Text\.Json\.Validator""\s+Version=""\[5\.8\.18\]""", props);
         Assert.DoesNotMatch(@"Include=""JsonSchema\.Net""|Include=""JsonPointer\.Net""|Include=""Json\.More\.Net""", props);
     }
 
+    [Fact]
+    public void NodaTime_is_pinned_centrally_including_transitive_use_and_every_lock_file_resolves_3_3_7()
+    {
+        var root = TestSupport.RepositoryRoot();
+        var props = File.ReadAllText(Path.Combine(root, "Directory.Packages.props"));
+        Assert.Matches(@"<CentralPackageTransitivePinningEnabled>\s*true\s*</CentralPackageTransitivePinningEnabled>", props);
+        Assert.Matches(@"PackageVersion\s+Include=""NodaTime""\s+Version=""3\.3\.7""", props);
+
+        var resolved = new List<string>();
+        foreach (var lockFile in Directory.EnumerateFiles(root, "packages.lock.json", SearchOption.AllDirectories)
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                              && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                              && !f.Contains($"{Path.DirectorySeparatorChar}exports{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(lockFile));
+            foreach (var framework in document.RootElement.GetProperty("dependencies"u8).EnumerateObject())
+            {
+                if (framework.Value.TryGetProperty("NodaTime"u8, out var noda))
+                {
+                    resolved.Add($"{Path.GetRelativePath(root, lockFile)}: {noda.GetProperty("resolved"u8).GetString()}");
+                }
+            }
+        }
+
+        // The Content projects reach NodaTime only through Corvus.Text.Json, the Time projects directly. All must agree.
+        Assert.True(resolved.Count >= 4, "Expected NodaTime in the lock files of the Time, Content and their test projects.");
+        Assert.All(resolved, entry => Assert.EndsWith(": 3.3.7", entry, StringComparison.Ordinal));
+    }
     [Fact]
     public void No_library_type_appears_in_the_public_api_of_the_content_project()
     {

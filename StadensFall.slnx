@@ -9,6 +9,7 @@
     <Project Path="src/StadensFall.Time/StadensFall.Time.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/StadensFall.ContentTool/StadensFall.ContentTool.csproj" />
     <Project Path="tools/StadensFall.Traceability/StadensFall.Traceability.csproj" />
   </Folder>
   <Folder Name="/tests/">

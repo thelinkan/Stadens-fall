@@ -37,6 +37,7 @@
       "type": "array",
       "maxItems": 1024,
       "x-sf-array": "set",
+      "x-sf-key": "id",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -51,6 +52,7 @@
       "type": "array",
       "maxItems": 1024,
       "x-sf-array": "set",
+      "x-sf-key": "package",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -71,11 +73,13 @@
         "definitions": {
           "type": "array",
           "maxItems": 1024,
+          "x-sf-array": "ordered",
           "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/package_path" }
         },
         "resources": {
           "type": "array",
           "maxItems": 1024,
+          "x-sf-array": "ordered",
           "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/package_path" }
         }
       }
@@ -90,6 +94,7 @@
           "type": "array",
           "maxItems": 20000,
           "x-sf-array": "set",
+          "x-sf-key": "path",
           "items": {
             "type": "object",
             "additionalProperties": false,

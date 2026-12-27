@@ -9,6 +9,8 @@
     "definitions": {
       "type": "array",
       "maxItems": 10000,
+      "x-sf-array": "set",
+      "x-sf-key": "id",
       "items": {
         "type": "object",
         "additionalProperties": true,
