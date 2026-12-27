@@ -24,6 +24,8 @@ public class ArchitectureTests
         "Azure.AI",
         "Anthropic",
         "LLamaSharp",
+        // Task 2.4 (OD-15): only the infrastructure project StadensFall.Time references NodaTime.
+        "NodaTime",
     ];
 
     private static IEnumerable<string> Violations(Assembly assembly) =>

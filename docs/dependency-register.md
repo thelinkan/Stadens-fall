@@ -1,6 +1,6 @@
 # Stadens fall — Dependency Register
 
-**Status:** Created at task 2.1 (M01-W02), 2026-12-22. Lists the third-party packages that the repository uses today, NodaTime (approved on 2026-12-22, not yet referenced) and the schema-validation library, which is under evaluation (Owner decision, 2026-12-22).
+**Status:** Created at task 2.1 (M01-W02), 2026-12-22. Lists the third-party packages that the repository uses today, NodaTime (approved on 2026-12-22, referenced since task 2.4) and the schema-validation library, which is under evaluation (Owner decision, 2026-12-22).
 **Purpose:** one place for version, licence, source and the task that adds or changes a dependency, so that licence and pinning questions are visible before code depends on them.
 
 ## Rules
@@ -8,7 +8,7 @@
 - A package is added only with Owner approval, by the task named here, to `Directory.Packages.props` (central versions) and to the lock files (`packages.lock.json`). Floating version ranges are not used.
 - Licences are taken from the package metadata (`.nuspec` licence expression or licence file) on 2026-12-22. They are not legal advice. The Owner decides on any licence that is not a plain permissive expression.
 - Transitive packages are pinned by the lock files and are listed here only when they matter for licence or behaviour.
-- Nothing in this register was added to a project, `Directory.Packages.props` or a lock file by task 2.1.
+- Nothing in this register was added to a project, `Directory.Packages.props` or a lock file by task 2.1. Task 2.4 added NodaTime 3.3.7 (sections 2.1 and 2.3).
 
 ## 1. In use
 
@@ -19,9 +19,10 @@
 | Microsoft.Data.Sqlite | 10.0.16 (`Directory.Packages.props`), with Microsoft.Data.Sqlite.Core 10.0.16 | MIT | https://www.nuget.org/packages/Microsoft.Data.Sqlite/10.0.16 | `StadensFall.Persistence` only (OD-04 spike) | Task 1.6 (M00) |
 | SQLitePCLRaw.bundle_e_sqlite3, .core, .lib.e_sqlite3, .provider.e_sqlite3 | 2.1.14 (resolved transitively, see `src/StadensFall.Persistence/packages.lock.json`) | Apache-2.0 | https://www.nuget.org/packages/SQLitePCLRaw.bundle_e_sqlite3/2.1.14 | Native SQLite for `StadensFall.Persistence` | Task 1.6 (M00), transitive |
 | Godot.NET.Sdk (project SDK) and GodotSharp | 4.8.0 (`src/StadensFall.Godot/StadensFall.Godot.csproj`, `Godot.NET.Sdk/4.8.0`) | MIT (both packages) | https://www.nuget.org/packages/Godot.NET.Sdk/4.8.0 | `StadensFall.Godot` only | Task 1.4 (M00, OD-03) |
+| NodaTime | 3.3.7 (`Directory.Packages.props`) | Apache-2.0 | https://www.nuget.org/packages/NodaTime/3.3.7 | `StadensFall.Time` only (civil-time adapter). Reaches test projects transitively. Core and Application never reference it (architecture tests). | Task 2.4 (M01, OD-15 Q1) |
 | Godot editor, .NET (mono) edition | 4.8 stable (`4.8.stable.mono.official.6b1d9928d`) | MIT | https://godotengine.org | Development and export (not a NuGet reference, see `docs/development-setup.md`) | Task 1.4 (M00, OD-03) |
 
-## 2. Approved or under evaluation, not yet added
+## 2. Approved or under evaluation (2.1 and 2.3 were added by task 2.4, 2.2 is not yet added)
 
 ### 2.1 NodaTime (OD-15 Q1)
 
@@ -34,9 +35,9 @@
 | Target frameworks | net8.0, netstandard2.0 (runs on net10.0, verified by probe) |
 | Dependencies | none on net8.0, `System.Runtime.CompilerServices.Unsafe` 6.1.2 on netstandard2.0 |
 | Embedded TZDB | **2026f** (`TzdbDateTimeZoneSource.Default.TzdbVersion` = `2026f`, `VersionId` = `TZDB: 2026f (mapping: 49)`). The package version fixes the TZDB version. |
-| Added by | **Task 2.4** (civil-time port in Core, adapter in the infrastructure project `StadensFall.Time`, proposed). Not referenced by Core, Application or Content. |
-| Verification | Windows probe done at task 2.1 (offsets, gap, overlap, range edges, recorded in `docs/decisions/OD-15-temporal-policy.md`). **Linux not verified.** Task 2.4 acceptance criterion: the same golden-table tests for Europe/Stockholm run locally on Windows and in CI on ubuntu-24.04 with identical results, plus a test that asserts the TZDB version string. |
-| Known defect (Owner decision, 2026-12-22) | Europe/Stockholm is a link to Europe/Berlin in the embedded TZDB, so 1900 to 1979 follows Germany's history. This is a defect to be resolved at task 2.4, not an accepted limitation (OD-15, contracts 7.3.2). No content may rely on pre-1980 Stockholm offsets until it is resolved. |
+| Added by | **Task 2.4**, done: pinned in `Directory.Packages.props`, referenced only by `src/StadensFall.Time` (civil-time port in Core, adapter in the infrastructure project). Lock files regenerated (`src/StadensFall.Time`, `tests/StadensFall.Time.Tests`). Not referenced by Core, Application or Content. |
+| Verification | Windows probe done at task 2.1 (offsets, gap, overlap, range edges, recorded in `docs/decisions/OD-15-temporal-policy.md`). Task 2.4: 77 tests in `tests/StadensFall.Time.Tests` pass on Windows. **Linux not verified until CI runs after an Owner-authorised push.** Task 2.4 acceptance criterion: the same golden-table tests for Europe/Stockholm run locally on Windows and in CI on ubuntu-24.04 with identical results, plus a test that asserts the TZDB version string. |
+| Known defect (Owner decision, 2026-12-22) | Europe/Stockholm is a link to Europe/Berlin in the **NodaTime-embedded** TZDB, so 1900 to 1979 follows Germany's history there. **Resolved at task 2.4 by section 2.3** (the game does not use the embedded zone data, only the pinned file of 2.3). The embedded data is still what `DateTimeZoneProviders.Tzdb` returns and is forbidden in the adapter. |
 | Historical Swedish data (Owner decision, 2026-12-22) | NodaTime stays. Task 2.4 investigates first a pinned, reproducible TZDB-based solution using the IANA `backzone` data (option to evaluate, not asserted to work: a NodaTime-compatible data file built from a pinned IANA release including `backzone`, loaded through the NodaTime TZDB source API). Fallback: an Owner-reviewed, source-verified Swedish correction behind the civil-time port. The IANA release (data version) used is pinned and recorded here alongside the NodaTime version, and the temporal-policy identity changes if the data source changes. A data file or tool added by task 2.4 is entered in this register before it is added. |
 
 ### 2.2 Schema validation library: under evaluation (task 2.8)
@@ -62,6 +63,21 @@
 | Notes | The probe showed `type: integer` accepting `1.0`, so the project's reader enforces number tokens (contracts 5.1). Version 9.x evaluates `JsonElement` (not `JsonNode`) instances. |
 
 **Added by:** task 2.8, after the evaluation above, behind a small interface in the content project. Not referenced by Core or Application. Acceptance criterion: automated tests verify the portable subset of contracts section 6 against the selected, pinned version, and semantic validation stays separate.
+
+### 2.3 Pinned time-zone data file (task 2.4, OD-15 Q1/Q2; added before wiring)
+
+Resolves the Europe/Stockholm = Europe/Berlin defect with IANA's own `backzone` data (not with hand-written rules). Rebuilt and verified by `tools/build-tzdb.ps1` (section "Time-zone data" of `docs/development-setup.md`). Nothing here is installed system-wide; the compiler is built from source in a temporary directory.
+
+| Item | Value |
+| --- | --- |
+| IANA release | **2026f** (`tzdata2026f.tar.gz`, 483,310 bytes, published 2026-10-28), https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz |
+| Tarball SHA-256 | `01B4A91CEC5167ED48C11E8AB78F2048CEAD78CE94B0CAFCAD0AE8C5A3044D3D` (computed on download, pinned in the script). IANA publishes only a GPG signature (`.asc`); it was **not** verified (no gpg on the development machine). |
+| Data used from `backzone` | The `Zone Europe/Stockholm` block, lines 1561 to 1566 of `backzone`, verbatim (SHA-256 of the 6 LF-terminated lines `7F1456923E37E42042C6FC65E192FBD39AB30B7FAFB1EA2348659E65092300A1`). The one line `Link Europe/Berlin Europe/Stockholm` in `backward` is removed. This equals what `make PACKRATDATA=backzone PACKRATLIST=zone.tab` selects for this zone. No other zone changes. |
+| Compiler | NodaTime.TzdbCompiler built from the NodaTime repository, tag **3.3.7**, commit `cee37f17fcb462d0d17c3374844e253c96e4a7cd` (Apache-2.0, https://github.com/nodatime/nodatime). Not published on NuGet. Its command-line library is vendored in the same repository. Build and run need only the .NET SDK. |
+| CLDR input | `data/cldr/windowsZones-49.xml` of that commit (SHA-256 `B329FB0C7D2E54892D5ED2E880544287D31E721A2C2CE7435436D17CFED4370D`). Needed by the compiler only; the Windows mapping is never used by the game. Its revision tag is unexpanded, so `VersionId` reads `TZDB: 2026f (mapping: $Revision$)`. |
+| Result | `src/StadensFall.Time/Data/tzdb-2026f-stockholm-backzone.nzd`, 133,014 bytes (not a large asset), embedded resource of `StadensFall.Time`. SHA-256 `77D192552598E5D03AEBF5CFDA17A81F2A19B455F83595BE83B2A47AC5667266`. Four independent rebuilds on Windows gave the same hash (a Linux rebuild has not been run). The adapter checks this hash at start-up. |
+| Licence | IANA tz database: public domain. NodaTime and its compiler: Apache-2.0. |
+| Verification | `tools/build-tzdb.ps1` (no switch) rebuilds from the pinned inputs and compares with the committed file. Behaviour tests in `tests/StadensFall.Time.Tests` (Swedish history 1900 to 1980, cited to the `backzone` lines). |
 
 ## 3. Changing this register
 

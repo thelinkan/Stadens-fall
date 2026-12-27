@@ -116,3 +116,22 @@ Recorded as "Owner decision, 2026-12-22". Documentation only. Nothing was added 
 ## Open items
 
 None blocking. Assigned: the Stockholm defect and the historical date representation (task 2.4), and retention of old TZDB data for supported saves (M03-W01 and before M12).
+
+## Task 2.4 outcome (backzone investigation, 2026-12-22; Owner review pending)
+
+The Stockholm = Berlin defect is resolved with IANA data, not with hand-written rules. Details: docs/content-contracts.md section 7.3.4 and docs/dependency-register.md section 2.3.
+
+| Question | Result |
+| --- | --- |
+| Does NodaTime 3.3.7 accept data built from ackzone? | Yes. NodaTime's TZDB compiler (not on NuGet) builds from the NodaTime source, tag 3.3.7, commit cee37f17fcb462d0d17c3374844e253c96e4a7cd. It reads only the fixed file list (frica to systemv, ackward) and never ackzone, so 	ools/build-tzdb.ps1 first derives a source directory: the Zone Europe/Stockholm block of ackzone (lines 1561 to 1566 of tzdata2026f) replaces the line Link Europe/Berlin Europe/Stockholm of ackward. TzdbDateTimeZoneSource.FromStream loads the result. |
+| Is it reproducible? | Yes. Pinned: tarball SHA-256  1B4A91C...3D, NodaTime commit, CLDR file SHA-256, ackzone block SHA-256, result SHA-256 77D19255...66. Four builds on Windows gave identical bytes. No Linux build was run. |
+| Size | 133,014 bytes. Not a large asset. Committed as an embedded resource. |
+| Unmodified baseline | The same compiler on the unmodified tarball gives Europe/Stockholm = Europe/Berlin (CanonicalIdMap), as the embedded data does, so the cause is the data selection and not the compiler. |
+| Result for Europe/Stockholm | LMT +01:12:12 to 1878-12-31T22:47:48Z; SET +01:00:14 to 1899-12-31T22:59:46Z; CET +01:00; CEST +02:00 only 1916-05-14T22:00Z to 1916-09-30T23:00Z; CET until 1980; EU rules from 1980-04-06T01:00Z. No summer time 1917 to 1979 and no +03:00 in 1945. |
+| IANA signature | IANA publishes a GPG signature (	zdata2026f.tar.gz.asc). It was not verified (no gpg on the development machine). The pin is the SHA-256 computed on download. |
+
+**Temporal policy.** The data source changed, so the identity changed: **Stockholm-2, version 2** (the provisional Stockholm-1 was never implemented or recorded). The Content_Lock and saves record { temporal_policy: 2, tzdb: "2026f" }, and ICivilTimeRules.DataIdentity names the data variant.
+
+**Date representation (decided at task 2.4).** CivilDate, an engine-owned wrapper around DateOnly: 0001-01-01 to 9999-12-31, authored forms up to 2199-12-31 (contracts 7.3.4). This supersedes "chosen at task 2.4" in the amendments above.
+
+**Open for the Owner.** (1) Review and approve the data approach (embedded .nzd built from ackzone, only the Stockholm zone changed, policy Stockholm-2). (2) Decide whether the whole ackzone selection for zone.tab zones is wanted instead (not needed by the game, larger blast radius; not done). (3) Linux identity is shown only by the first CI run after an authorised push.

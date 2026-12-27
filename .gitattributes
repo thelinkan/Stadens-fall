@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Pinned time-zone data (task 2.4): never normalise line endings.
+*.nzd binary

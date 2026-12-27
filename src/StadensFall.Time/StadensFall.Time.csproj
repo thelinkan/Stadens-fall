@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Infrastructure project (task 2.4, OD-15). The only project allowed to reference NodaTime.
+    It implements the civil-time port that Core defines (ICivilTimeRules). Composition roots inject it.
+  -->
+  <ItemGroup>
+    <PackageReference Include="NodaTime" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StadensFall.Core\StadensFall.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Pinned data file, rebuilt and verified by tools/build-tzdb.ps1 (docs/dependency-register.md 2.3). -->
+    <EmbeddedResource Include="Data\tzdb-2026f-stockholm-backzone.nzd" LogicalName="StadensFall.Time.Data.tzdb-2026f-stockholm-backzone.nzd" />
+  </ItemGroup>
+</Project>

@@ -149,6 +149,23 @@ When the validator reports a finding, fix the document that is wrong. Do not wea
 | `tests/StadensFall.Core.Tests` | Core tests, property test smoke and the architecture test (`ArchitectureTests.cs`, forbidden list in one place, R16.1). |
 | `tests/StadensFall.Application.Tests` | Application tests. |
 
+## Civil time and time-zone data (task 2.4)
+
+| Project | Role |
+| --- | --- |
+| `src/StadensFall.Time` | Infrastructure project, the only one that references NodaTime (3.3.7). Implements the civil-time port `ICivilTimeRules` that Core defines. Holds the pinned data file `Data/tzdb-2026f-stockholm-backzone.nzd` as an embedded resource. A composition root (the Godot host, a tool or a test) references it and injects `NodaTimeCivilTimeRules.Instance`. |
+| `tests/StadensFall.Time.Tests` | Modern golden table for Europe/Stockholm, Swedish history 1900 to 1980 (values cited to the `backzone` lines), range and policy tests, and architecture and source-scan tests. Runs in `verify.ps1` and CI. |
+
+The data file is **committed**. Nothing needs to be built for a normal build or test run. To verify or regenerate it (needs git, the .NET SDK, `tar` and internet access; nothing is installed system-wide, the work happens in a temporary directory):
+
+```powershell
+# Verify: rebuilds from the pinned inputs and compares with the committed file
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build-tzdb.ps1
+# Regenerate (only after deliberately changing a pin, then update docs/dependency-register.md section 2.3 and the temporal-policy identity)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build-tzdb.ps1 -Update
+```
+
+The script downloads the pinned IANA release, checks its SHA-256, derives a source directory with the Swedish `Europe/Stockholm` zone from `backzone`, builds the NodaTime 3.3.7 TZDB compiler from source, compiles, and checks the SHA-256 of the result. Any mismatch stops the script. Cross-platform identity of the tests is shown by the CI run on ubuntu-24.04.
 ## Persistence spike (task 1.6)
 | Project | Role |
 | --- | --- |
