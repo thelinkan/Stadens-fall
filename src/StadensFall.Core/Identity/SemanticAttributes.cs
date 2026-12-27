@@ -3,8 +3,9 @@ using StadensFall.Core.Time;
 namespace StadensFall.Core.Identity;
 // R55.8 to R55.11, design section 2 and D15. Semantic attributes are stored independently of any visual model.
 // Minimal form of task 2.4. Deliberately deferred: hooking this into PersonProfile (together with the generator, task 3.x and 4.x
-// tasks that create people), the vocabulary and value ranges of colours, hairstyle and sizes (catalogue and asset tasks),
-// and dated presence history.
+// tasks that create people: attaching these attributes to PersonProfile is scheduled at tasks 2.9 and 4.9), and dated presence history.
+// Allowed values of colours, hairstyle and sizes are deliberately NOT defined here: the attributes are free Known<string>, Known<int>
+// and Known<decimal>, and the vocabularies and ranges are content-defined (appearance catalogue, task 4.9) and validated at task 2.9.
 /// <summary>
 /// The semantic attributes of one person at one moment (R55.8): birth information and the other stored values. Every value is a
 /// <see cref="Known{T}"/>, so "not known" is never confused with "none" or with a default. Age is not stored: it is derived from

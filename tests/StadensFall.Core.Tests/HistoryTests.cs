@@ -193,4 +193,69 @@ public class HistoryTests
             return before.SequenceEqual(after);
         }, iter: 200);
     }
-}
+    [Fact]
+    public void A_scheduled_future_change_does_not_block_an_earlier_change_that_is_not_before_now()
+    {
+        var history = new History<string>();
+        history.Append(Open("clerk", 0));
+        history.Append(Open("manager", 1000)); // scheduled job change, now = 100
+        Assert.Equal(HistoryAppendResult.Appended, history.TryRecord(Open("consultant", 300), I(300)));
+        Assert.Equal(["clerk", "consultant", "manager"], history.Entries.Select(e => e.Value));
+        Assert.Equal(TimeInterval.Between(I(300), I(1000)), history.Entries[1].Validity);
+        Assert.Equal(Is("clerk"), history.AsOf(I(299)));
+        Assert.Equal(Is("consultant"), history.AsOf(I(999)));
+        Assert.Equal(Is("manager"), history.AsOf(I(1000)));
+        Assert.Equal(["manager"], history.Scheduled(I(300)).Select(e => e.Value));
+        Assert.Equal(["clerk", "consultant"], history.Recorded(I(300)).Select(e => e.Value));
+    }
+    [Fact]
+    public void Recording_rejects_the_past_a_start_not_after_the_last_recorded_entry_and_a_start_at_or_after_the_scheduled_entry()
+    {
+        var history = new History<string>();
+        history.Append(Open("clerk", 0));
+        history.Append(Open("manager", 1000));
+        Assert.Equal(HistoryAppendResult.Retroactive, history.TryRecord(Open("x", 50), I(100)));
+        Assert.Equal(HistoryAppendResult.OutOfOrder, history.TryRecord(Open("x", 0), I(0)));
+        Assert.Equal(HistoryAppendResult.OutOfOrder, history.TryRecord(Open("x", 1000), I(100)));
+        Assert.Equal(HistoryAppendResult.OutOfOrder, history.TryRecord(Open("x", 2000), I(100)));
+        Assert.Equal(HistoryAppendResult.Overlap, history.TryRecord(Closed("x", 200, 1500), I(100)));
+        Assert.Equal(2, history.Entries.Count);
+    }
+    [Fact]
+    public void Recording_keeps_a_stated_closed_end_of_the_last_recorded_entry_as_an_overlap()
+    {
+        var history = new History<string>();
+        history.Append(Closed("clerk", 0, 500));
+        history.Append(Open("manager", 1000));
+        Assert.Equal(HistoryAppendResult.Overlap, history.TryRecord(Open("x", 200), I(200)));
+        Assert.Equal(HistoryAppendResult.Appended, history.TryRecord(Open("x", 500), I(500)));
+    }
+    [Fact]
+    public void Property_recording_before_a_scheduled_change_keeps_the_recorded_past_and_the_scheduled_future_unchanged()
+    {
+        Gen.Select(Gen.Long[0, 50], Gen.Long[1, 50], Gen.Long[1, 50], Gen.Long[1, 50]).Sample(t =>
+        {
+            var (start, toNow, toChange, toScheduled) = t;
+            var now = start + toNow;
+            var change = now + toChange - 1;          // now <= change
+            var scheduled = change + toScheduled;     // change < scheduled
+            var history = new History<string>();
+            history.Append(Open("a", start));
+            history.Append(Open("s", scheduled));
+            var result = history.TryRecord(Open("c", change), I(now));
+            var ok = change > start && result == HistoryAppendResult.Appended;
+            if (!ok)
+            {
+                return result == HistoryAppendResult.OutOfOrder && change <= start;
+            }
+            for (var instant = start - 1; instant <= scheduled + 1; instant++)
+            {
+                var expected = instant < start ? Unknown : instant < change ? Is("a") : instant < scheduled ? Is("c") : Is("s");
+                if (!history.AsOf(I(instant)).Equals(expected))
+                {
+                    return false;
+                }
+            }
+            return history.Scheduled(I(now)).Select(e => e.Value).SequenceEqual(change > now ? ["c", "s"] : ["s"]);
+        }, iter: 300);
+    }}

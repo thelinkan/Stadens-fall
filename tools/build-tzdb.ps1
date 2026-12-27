@@ -15,6 +15,14 @@
     4. compiles the derived directory with the CLDR file windowsZones-49.xml (the mapping NodaTime 3.3.7 ships),
     5. verifies the SHA-256 of the result against the pinned value.
 
+  Pinned sources and full SHA-256 values (Owner decision 2026-12-22: pinned SHA-256 is sufficient for development;
+  independent verification of the IANA GPG signature is a release-readiness item, task 13.11):
+    Source:            https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz
+    Tarball SHA-256:   01B4A91CEC5167ED48C11E8AB78F2048CEAD78CE94B0CAFCAD0AE8C5A3044D3D
+    backzone block:    lines 1561-1566 (Zone Europe/Stockholm, 6 LF-terminated lines)
+    Block SHA-256:     7F1456923E37E42042C6FC65E192FBD39AB30B7FAFB1EA2348659E65092300A1
+    windowsZones-49:   B329FB0C7D2E54892D5ED2E880544287D31E721A2C2CE7435436D17CFED4370D
+    Result .nzd:       77D192552598E5D03AEBF5CFDA17A81F2A19B455F83595BE83B2A47AC5667266
   Nothing is installed system-wide. All work happens in a temporary directory.
   Without -Update the result is compared with the committed file (verification). With -Update the
   committed file is overwritten (use only after deliberately changing a pin, then update
