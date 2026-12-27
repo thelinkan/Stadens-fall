@@ -8,6 +8,8 @@
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <!-- Task 2.4 (OD-15 Q1, Owner-approved). Used only by StadensFall.Time. See docs/dependency-register.md 2.1 and 2.3. -->
     <PackageVersion Include="NodaTime" Version="3.3.7" />
+    <!-- Task 2.8 (OD-05 Q7, Owner-preferred option C). Used only by StadensFall.Content, behind ISchemaValidator. See docs/dependency-register.md 2.2. -->
+    <PackageVersion Include="Corvus.Text.Json.Validator" Version="5.8.18" />
     <!-- Task 1.6 spike (OD-04). Used only by StadensFall.Persistence. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>

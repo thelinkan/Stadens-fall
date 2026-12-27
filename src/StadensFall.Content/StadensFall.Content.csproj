@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Content packages, loader and schema layer (task 2.8, content contracts sections 1, 2, 4, 5, 6).
+    References Core only. Not referenced by Core or Application. The JSON Schema library is used only inside
+    this project, behind ISchemaValidator (docs/dependency-register.md 2.2). No Godot, SQLite, NodaTime or provider reference.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Corvus.Text.Json.Validator" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StadensFall.Core\StadensFall.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- schemas/content/v1 is the source of truth (contracts section 1 rule 5). The engine embeds the supported versions. -->
+    <EmbeddedResource Include="..\..\schemas\content\v1\*.schema.json" LogicalName="StadensFall.Content.Schemas.v1.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

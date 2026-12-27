@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:definitions",
+  "$comment": "Envelope of a definition file (contracts section 1 rule 6): { \"definitions\": [ { \"kind\", \"id\", ... } ] }. Only the envelope is closed. The kind-specific members of each definition are deliberately open here and are given closed schemas by the later schema tasks (2.9 and the content tasks that introduce each kind). A generated identity (gen:) is accepted by the envelope so that the reference layer can reject it as SFC-REF-006 (contracts 3.4) instead of a schema error. The kind list equals EntityKindNames plus campaign_sequence (contracts 3.5), checked by a test.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["definitions"],
+  "properties": {
+    "definitions": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["id", "kind"],
+        "properties": {
+          "id": {
+            "oneOf": [
+              { "$ref": "urn:stadensfall:content:v1:defs#/$defs/identifier" },
+              { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generated_identifier" }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "person", "location", "building", "premises", "object", "vehicle", "garment", "record",
+              "household", "business", "mystery", "package", "asset", "campaign_sequence"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -3,3 +3,9 @@
 
 # Pinned time-zone data (task 2.4): never normalise line endings.
 *.nzd binary
+
+# Content packages and their fixtures (task 2.8): integrity hashes cover the exact bytes, so checkout must never convert line endings
+# (core.autocrlf=true would otherwise turn LF into CRLF on Windows). Contracts section 5.2 prescribes LF.
+content/** text eol=lf
+tests/fixtures/content/** text eol=lf
+schemas/** text eol=lf

@@ -26,6 +26,8 @@ public class ArchitectureTests
         "LLamaSharp",
         // Task 2.4 (OD-15): only the infrastructure project StadensFall.Time references NodaTime.
         "NodaTime",
+        // Task 2.8 (OD-05 Q7): the JSON Schema library is used only inside StadensFall.Content, behind ISchemaValidator.
+        "Corvus",
     ];
 
     private static IEnumerable<string> Violations(Assembly assembly) =>

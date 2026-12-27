@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:manifest",
+  "$comment": "Package manifest, schema version 1 (contracts section 2.1). Cross-field rules (backward_compatible_since <= revision, no duplicate members of set arrays, campaign without dependencies) are semantic checks of the loader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "backward_compatible_since",
+    "dependencies",
+    "engine",
+    "entry_points",
+    "integrity",
+    "package_id",
+    "package_type",
+    "required_capabilities",
+    "revision",
+    "schema_version"
+  ],
+  "properties": {
+    "package_id": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/identifier" },
+    "package_type": {
+      "enum": ["town_base", "town_extension", "mystery", "catalogue", "asset_bundle", "campaign"]
+    },
+    "revision": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/revision" },
+    "backward_compatible_since": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/revision" },
+    "schema_version": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/revision" },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_version"],
+      "properties": {
+        "min_version": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/engine_version" },
+        "max_version_exclusive": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/engine_version" }
+      }
+    },
+    "required_capabilities": {
+      "type": "array",
+      "maxItems": 1024,
+      "x-sf-array": "set",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version"],
+        "properties": {
+          "id": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/capability_id" },
+          "version": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/revision" }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "maxItems": 1024,
+      "x-sf-array": "set",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["min_revision", "package"],
+        "properties": {
+          "package": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/identifier" },
+          "min_revision": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/revision" },
+          "max_revision": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/revision" },
+          "optional": { "type": "boolean" }
+        }
+      }
+    },
+    "entry_points": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["definitions", "resources"],
+      "properties": {
+        "definitions": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/package_path" }
+        },
+        "resources": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/package_path" }
+        }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "files", "package_digest"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "files": {
+          "type": "array",
+          "maxItems": 20000,
+          "x-sf-array": "set",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bytes", "path", "sha256"],
+            "properties": {
+              "bytes": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/non_negative_integer" },
+              "path": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/package_path" },
+              "sha256": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/sha256" }
+            }
+          }
+        },
+        "package_digest": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/sha256" }
+      }
+    },
+    "public_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/short_text" },
+        "description": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/short_text" }
+      }
+    }
+  }
+}

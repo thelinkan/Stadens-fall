@@ -13,4 +13,4 @@ Source code for the game. Planned layout (proposal, see `.kiro/specs/stadens-fal
 | `StadensFall.Speech` | Speech adapters (introduced at M10) |
 | `StadensFall.Godot` | Godot host project, scenes, bindings |
 
-No projects exist yet. They are created at M00-W01/W02 (tasks 1.3 and 1.4) after the toolchain is verified. The project count is a proposal and may be split or merged when dependency isolation justifies it.
+`StadensFall.Core`, `StadensFall.Application`, `StadensFall.Dialogue`, `StadensFall.Persistence`, `StadensFall.Time`, `StadensFall.Godot` and (task 2.8) `StadensFall.Content` exist. `StadensFall.Content` holds the package model, loader, schema layer (the JSON Schema library, only here and only behind `ISchemaValidator`), canonical printer, dependency resolver and typed behaviour registry, and references Core only. `Generation` and `Speech` are not created yet. The project count is a proposal and may be split or merged when dependency isolation justifies it.

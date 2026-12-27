@@ -1,0 +1,40 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/"
+    ],
+    "resources": [
+      "resources/"
+    ]
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 99,
+        "path": "definitions/mystery.json",
+        "sha256": "931134d2d3122fefb6250ab1739b3a3d0c0e1365e54032dd8902476b2075a10e"
+      },
+      {
+        "bytes": 30,
+        "path": "resources/intro.txt",
+        "sha256": "801a43beed826354662f159257ed9dd981c0c1fc1d0b1741b2995ab24391b900"
+      }
+    ],
+    "package_digest": "d4ddedf2c13d8e37923608b41199757babfbfedbd8e1a7e7d4e36a78e8a30c3b"
+  },
+  "package_id": "test:pkg/fixture-mystery",
+  "package_type": "mystery",
+  "public_metadata": {
+    "description": "Platshållartext på svenska.",
+    "title": "Provpaket"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

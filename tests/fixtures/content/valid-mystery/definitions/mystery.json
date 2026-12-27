@@ -1,0 +1,8 @@
+{
+  "definitions": [
+    {
+      "id": "test:mystery/fixture",
+      "kind": "mystery"
+    }
+  ]
+}

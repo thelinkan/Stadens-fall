@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:defs",
+  "$comment": "Shared definitions of content schema version 1 (contracts section 6). Shape only: identifier existence, kinds and path safety are checked by the semantic layers.",
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)*:[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$",
+      "x-sf-type": "identifier"
+    },
+    "generated_identifier": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^gen:[0-9a-f]{32}:[1-9][0-9]*$",
+      "x-sf-type": "generated_identifier"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "x-sf-type": "revision"
+    },
+    "non_negative_integer": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "engine_version": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "capability_id": {
+      "type": "string",
+      "maxLength": 96,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+    },
+    "package_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "x-sf-type": "resource_path"
+    },
+    "short_text": {
+      "type": "string",
+      "maxLength": 4096
+    }
+  }
+}
