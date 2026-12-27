@@ -938,7 +938,7 @@ For any initial world and any sequence of statement, correction, retraction, pre
 
 ### Property 2: Knowledge is never granted by case data alone
 
-For any case data, any fact and any person with no authored knowledge assignment or defined transfer event for that fact, the person's `KnowledgeState` does not include the fact and no allowed response meaning for that person includes it. A Player assertion or accusation does not add it either.
+For any case data, any fact and any person with no authored knowledge assignment or defined transfer event for that fact, the person's `KnowledgeState` does not include the fact and no allowed response meaning for that person includes it. A Player assertion or accusation does not add it either. Unauthorised acquisition is prevented, while legitimate acquisition through a permitted event, observation or conversation succeeds and is recorded with its source. Learning that another person made a statement does not establish the statement's meaning as an objective fact. It yields at most knowledge or belief that the statement was made, per the character's belief rules. Tests cover both directions: prevention (task 2.6, with the loaded-package, `ResponsePlan` and dialogue-command-path coverage in 3.7) and authorised acquisition (tasks 3.6, 3.7, 6.4 and 15.7).
 
 **Validates: Requirements 9.7, 37.7, 38.6**
 

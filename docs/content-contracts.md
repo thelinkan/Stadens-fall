@@ -304,6 +304,7 @@ Applies to `PniEntry` (task 2.3, commit e9ecfd4). The Owner approved these seman
 - **`KnowledgeExemption`** is scoped to the particular permitted assertion or authored cover story: the specific entry and the propositions it lists in `Asserts`. It never adds to `KnowledgeState` or `BeliefState`, never bypasses protected-information rules, and never allows unrestricted AI invention. Dialogue may assert only what the entry lists.
 - **Withholding is not lying.** An entry with mode `Omission` and permission `Withhold` is not a lie and needs no `ContraryTo`.
 - **Both fields are internal validation metadata.** They must not expose deception or hidden facts through any player-facing projection. `PniEntry` carries `NotForPlayerProjection`. The projection test lands at task 2.20.
+- **PNI and acquisition (Owner clarification, 2026-12-22, Property 2).** A `PniEntry` never grants knowledge. Characters acquire new knowledge during play only through authorised mechanisms (defined transfer events, recorded observations, permitted conversations; tasks 3.6, 6.4, 15.6). Learning that another person made a statement yields at most knowledge or belief that the statement was made, per the character's own belief rules, and never establishes its meaning as an objective fact.
 
 **Check against the code (task 2.3), discrepancies recorded, no code changed:**
 

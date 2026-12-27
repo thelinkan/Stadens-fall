@@ -176,8 +176,9 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - **Property 1: Statements do not alter objective facts**
     - **Validates: Requirements R9.2, R9.4, R9.9**
 
-  - [ ] 2.6 [M01-W01] Write property test for knowledge not granted by case data
+  - [x] 2.6 [M01-W01] Write property test for knowledge not granted by case data
     - **Property 2: Knowledge is never granted by case data alone**
+    - Owner clarification (2026-12-22): Property 2 distinguishes unauthorised knowledge acquisition (prevented) from legitimate acquisition through permitted events, observations or conversations (must succeed). Characters acquire new knowledge during gameplay only through authorised mechanisms. Learning that another person made a statement does not establish the statement's meaning as an objective fact; at most it yields knowledge or belief that the statement was made, per the character's own belief rules. Tests must cover both directions. This task's test covers only the prevention direction; the authorised-acquisition direction is deferred to tasks 3.6, 3.7, 6.4 and 15.7 (see 3.7).
     - **Validates: Requirements R9.7, R37.7, R38.6**
 
   - [ ] 2.7 [M01-W01] Write property test for dated values
@@ -338,10 +339,13 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
   - [ ] 3.6 [M02-W03] Implement knowledge, belief, disclosure and cooperation rules
     - `ResponsePlan` chosen by Game_Core from the interviewee's PNI; independent knowledge/belief/withholding/lying/willingness; bounded mood, trust and cooperation state; authored disclosure conditions; ordinary helpful versus reluctant residents; generated residents answer only from their stored profile; no new case-relevant lie or cover story; no progress meter.
+    - Authorised acquisition through conversation (Owner clarification 2026-12-22, Property 2): a resident who is told something in a permitted conversation may acquire knowledge or belief that the statement was made, per the resident's belief rules, recorded with its source; the statement's meaning never becomes an objective fact and the resident cannot repeat it as known unless the acquisition rules permit it. Acceptance tests cover both the prevention of unauthorised acquisition and the successful authorised acquisition.
     - _Requirements: R38.1, R38.2, R38.3, R38.4, R38.5, R38.6, R38.7, R38.8, R38.9, R38.10, R38.11, R39.1, R39.2, R39.7, R11.12_
 
   - [ ] 3.7 [M02-W03] Write property test for disclosure following knowledge, belief and PNI
     - **Property 19: Dialogue disclosure follows knowledge, belief and permitted narrative information**
+    - Deferred from 2.6 (Property 2, R9.7, R37.7, R38.6; no types existed at 2.6): also cover (a) knowledge absent for a person with no authored assignment or permitted transfer event when the case data comes from a loaded package (2.8), (b) that no `ResponsePlan` allowed response meaning (3.6) for such a person includes the fact, and (c) that a Player assertion or accusation made through the dialogue command path does not add the fact to the interviewee's `KnowledgeState` or `BeliefState`. Submission-level accusation (2.28) is not required here.
+    - Owner clarification (2026-12-22) for Property 2, both directions. Prevention: items (a) to (c) above. Authorised acquisition: a person who is a party to a defined transfer event, a recorded `Observation` or a permitted conversation does acquire the corresponding knowledge, and the acquisition is recorded with its source. Learning that another person made a statement yields at most knowledge or belief that the statement was made, per the character's own belief rules, and never establishes the statement's meaning as an objective fact or adds it to `WorldFacts`. Tests cover a person with no authorised path (fact absent) and the same person after each authorised path (fact present, source recorded, statement meaning not an objective fact).
     - **Validates: Requirements R37.3, R38.2, R38.4, R38.6, R38.9, R38.10, R38.11**
 
   - [ ] 3.8 [M02-W03] Write property test for authored lies
@@ -574,6 +578,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
   - [ ] 6.4 [M05-W02] Implement the Event_Scheduler
     - Persisted `ScheduledEvent` with `CreationSeq`, layered deterministic order (deadline closure first, topological order over declared dependencies with priority only among unordered events, persisted tie-break), triggered events at the same instant, exactly-once execution with idempotency, execution of off-screen and accelerated events, per-instant unit of work with atomic abort at a configurable event/chain-depth bound (events, never real time), authored weather transitions, evidence deterioration/availability that never alters acquired records, colleague completions, tip and interview availability events.
     - Define the conditional-event mechanism (Owner clarification 2026-12-22, contracts §7.6): a change that depends on something occurring is declared as a conditional or triggered event, not as a scheduled `History<T>` entry, and is recorded with `TryRecord` only when its event occurs. Acceptance: a conditional change whose event has not occurred never appears in any history or projection; when the event occurs it is recorded exactly once at that time; unconditional scheduled changes are unaffected.
+    - Authorised acquisition through events and observations (Owner clarification 2026-12-22, Property 2): a scheduled or triggered event that declares a person as witness or recipient adds the declared `Observation` or knowledge to that person's state when it occurs, recorded with its source, and to no one else. Acceptance tests cover both a person not party to the event (nothing acquired) and a party to the event (acquired exactly once, at the event time).
     - _Requirements: R34.1, R34.2, R34.3, R34.5, R58.1, R58.2, R58.3, R58.4, R58.5, R58.6, R58.7, R58.8, R58.9, R58.10, R58.11, R58.14, R58.15, R58.16_
 
   - [ ] 6.5 [M05-W02] (Owner) Decision: numeric same-instant runtime bound (OD-37)
@@ -1102,10 +1107,12 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 
   - [ ] 15.6 [M14-W03] Implement public communication, tips and information transfer
     - Player-decided communication, scenario-defined Tips (relevant, irrelevant or incorrect), spontaneous contacts, tip processing costs colleague resources, information moves between individuals only through defined transfer events, rumours never become fact, no relevance flag, truth indication or ranking in the tip projection, no uncontrolled case-critical fact.
+    - Authorised acquisition (Owner clarification 2026-12-22, Property 2): a defined transfer event gives the recipient knowledge or belief that the statement was made, recorded with its source, and never establishes the statement's meaning as an objective fact. Acceptance tests cover both an undefined transfer (nothing acquired) and a defined transfer (acquired as stated).
     - _Requirements: R76.3, R76.10, R76.11, R76.12, R76.13, R76.14, R76.15, R76.16, R76.17, R76.18, R76.19, R76.20_
 
   - [ ] 15.7 [M14-W03] Write property test for tips and information transfer
     - **Property 27: Tips and information transfer are scenario-defined**
+    - Also covers both directions of Property 2 (Owner clarification 2026-12-22): no acquisition without a defined transfer event, and successful acquisition with it, where a transmitted statement yields at most knowledge or belief that it was made.
     - **Validates: Requirements R76.10, R76.12, R76.15, R76.16, R76.17**
 
   - [ ] 15.8 [M14-W03] Write property test for tip presentation
