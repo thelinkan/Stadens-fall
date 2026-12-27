@@ -167,12 +167,12 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - Implement `Known<T>` (known, approximate, unknown, absent), `WorldFacts`, `KnowledgeState`, `BeliefState`, `Observation`, append-only `StatementLog` with supersede links, `Proposition` and `InformationRelation` (supports, contradicts, qualifies), and `PermittedNarrativeInformation` with assertion modes. No Player-visible projection exposes assertion modes.
     - _Requirements: R9.1, R9.2, R9.3, R9.4, R9.5, R9.6, R9.7, R9.8, R9.9, R9.10, R9.11_
 
-  - [-] 2.4 [M01-W01] Implement time types and dated-value histories
+  - [x] 2.4 [M01-W01] Implement time types and dated-value histories
     - Implement `WorldInstant`, `TimeInterval`, `TimeKnown`, append-only `History<T>` with `AsOf` and current-state-as-`AsOf(now)`, and minimal `SemanticAttributes` (birth as `Known<Date>`, stored attributes, derived age). Apply the OD-15 policy from 2.1.
     - Implement the civil-time port with the NodaTime-backed adapter (pinned version and IANA data version recorded in docs/dependency-register.md). Investigate IANA `backzone` integration first (pinned, reproducible TZDB-based data for historical Sweden; the Stockholm = Berlin result is a defect, content-contracts §7.3.2); the fallback is an Owner-reviewed, source-verified correction behind the civil-time port. Tests: Swedish historical reference tests (1900–1980, including 1916 summer time and the years without summer time, values sourced from and cited to the pinned IANA `backzone` data) plus the modern golden table for Europe/Stockholm, identical on Windows and Linux CI (OD-15 Q1). Choose and record the Gregorian date representation and its exact bounds (content-contracts §7.3.3). The temporal-policy identity changes if the data source changes.
     - _Requirements: R11.1, R11.2, R11.3, R11.5, R11.7, R11.8, R11.9, R11.10, R11.11, R55.8, R55.10_
 
-  - [ ] 2.5 [M01-W01] Write property test for statements and objective facts
+  - [x] 2.5 [M01-W01] Write property test for statements and objective facts
     - **Property 1: Statements do not alter objective facts**
     - **Validates: Requirements R9.2, R9.4, R9.9**
 
@@ -244,7 +244,8 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
   - [ ] 2.20 [M01-W03] Implement command/query boundary, acquisition flow, Journal projection and notes
     - `ICommand`/`ISessionMutator` single serialised mutation path, `CommandResult` with non-spoiling rejection, read-only projections per `ViewerContext`. Commands `InspectSource` (read only) and `Acquire` (photograph, copy, secure) producing immutable `AcquiredRecord` with source, context, time and responsible person. Journal projection over records and separate `PlayerNote`s. No relevance flag, ranking or score anywhere. Custody states for secured physical items.
     - Player-projection test (Owner clarification 2026-12-22, contracts §7.6): scheduled `History<T>` values (`Scheduled()`) are absent from every player projection and from present-time `AsOf`/`Current` until their start time is reached and they are recorded.
-    - _Requirements: R7.1, R16.2, R16.3, R16.4, R16.6, R24.1, R24.2, R24.3, R24.4, R24.5, R25.1, R25.2, R25.3, R25.4, R25.5, R25.6, R26.5, R27.1, R27.2, R27.3, R27.4, R27.5_
+    - Acceptance item, Property 1 extension (R9.2, R9.4, R9.9): extend the Property 1 test in `tests/StadensFall.Core.Tests/StatementsAndFactsPropertyTests.cs` (task 2.5) with the presentation commands defined by the presentation type introduced in this task (presenting evidence or a statement to a character). For all generated sequences that include presentation commands, verify that no presentation command alters `WorldFacts` (`Truth`, `Record`, `AppliedEvents`) or any earlier statement-log entry.
+    - _Requirements: R7.1, R9.2, R9.4, R9.9, R16.2, R16.3, R16.4, R16.6, R24.1, R24.2, R24.3, R24.4, R24.5, R25.1, R25.2, R25.3, R25.4, R25.5, R25.6, R26.5, R27.1, R27.2, R27.3, R27.4, R27.5_
 
   - [ ] 2.21 [M01-W03] Define the awaited-job and time-policy contract with a scripted implementation
     - Define `JobStamp` (session epoch, case, context version), `IAwaitedJob` with an `Awaited` flag that distinguishes a job the Player is waiting for from background work, `AwaitState`, and `IAwaitedResponseTimePolicy` (maps an awaited-job state and a technical elapsed duration to a game-time advance). No policy is chosen here; a null policy returns zero advance, and OD-14a is decided at 6.3. Technical elapsed time comes from an injected technical time source that is never game time.
