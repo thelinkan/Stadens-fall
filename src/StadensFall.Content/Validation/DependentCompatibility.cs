@@ -119,6 +119,8 @@ internal static class DependentCompatibility
         var content = DefinitionMerger.Merge(resolution, closure, mergeRules);
         var trial = new DiagnosticCollector(capPerCode);
         annotations.Check(dependent, new ReferenceContext(content, resolution), trial);
-        return [.. trial.ToSortedList().Where(d => d.Code is DiagnosticCodes.RefMissing or DiagnosticCodes.RefWrongKind)];
+        // A revision that defines an identifier that the dependent's closure already defines makes the dependent's references to it ambiguous
+        // (SFC-REF-003), which is as much a break of the promise as a missing or retyped target.
+        return [.. trial.ToSortedList().Where(d => d.Code is DiagnosticCodes.RefMissing or DiagnosticCodes.RefWrongKind or DiagnosticCodes.RefAmbiguous)];
     }
 }

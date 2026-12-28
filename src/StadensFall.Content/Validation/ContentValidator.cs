@@ -97,6 +97,7 @@ public sealed class ContentValidator
         sink.AddRange(earlier ?? []);
 
         var loaded = new List<LoadedPackage>();
+        var failed = new HashSet<string>(StringComparer.Ordinal); // packages that were rejected: the loader reported an error and kept none of them
         foreach (var source in sources)
         {
             var result = _loader.Load(source);
@@ -104,6 +105,10 @@ public sealed class ContentValidator
             if (result.Package is not null)
             {
                 loaded.Add(result.Package);
+            }
+            else
+            {
+                failed.UnionWith(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error && d.Subject.PackageId is not null).Select(d => d.Subject.PackageId!));
             }
         }
 
@@ -119,7 +124,7 @@ public sealed class ContentValidator
 
         // Reference layer (annotations) over every loaded revision. Only the chosen revisions have a dependency closure to resolve in.
         var annotations = new AnnotationChecker(_order, _time, _behaviours);
-        var references = new ReferenceContext(content, resolution);
+        var references = new ReferenceContext(content, resolution, failed);
         foreach (var package in loaded)
         {
             var isChosen = chosen.Contains(package);

@@ -11,12 +11,60 @@ using StadensFall.Core.Time;
 namespace StadensFall.Content.Validation;
 
 /// <summary>Everything that reference resolution needs: the resolved definitions and the dependency closure of the package that is checked.</summary>
-internal sealed class ReferenceContext(ResolvedContentSet content, DependencyResolution resolution)
+internal sealed class ReferenceContext(ResolvedContentSet content, DependencyResolution resolution, IReadOnlySet<string>? failedPackages = null)
 {
+    private const string ManifestFile = "manifest.json";
+
     private readonly Dictionary<string, ResolvedDefinition> _byId = content.Definitions.ToDictionary(d => d.Id.Value, StringComparer.Ordinal);
     private readonly Dictionary<string, AuthoredId> _packageIds = resolution.Packages.ToDictionary(p => p.PackageId.Value, p => p.PackageId, StringComparer.Ordinal);
 
+    private readonly Dictionary<string, ContestedIdentifier> _contested = content.Contested.ToDictionary(c => c.Id, StringComparer.Ordinal);
+
+    /// <summary>The definition of an identifier. Null when it is not defined and also when it is contested (<see cref="FindContested"/>): a rule that needs the target is skipped in both cases.</summary>
     public ResolvedDefinition? Find(string id) => _byId.GetValueOrDefault(id);
+
+    /// <summary>The definitions of an identifier that is defined more than once with no merge (<c>SFC-REF-004</c>), or null.</summary>
+    public ContestedIdentifier? FindContested(string id) => _contested.GetValueOrDefault(id);
+
+    /// <summary>
+    /// The required dependencies of <paramref name="from"/>, direct or through resolved packages, that are not part of the resolution (<c>SFC-DEP-001</c>): either
+    /// the package failed to load (rejected, its load errors are reported) or it is not installed. Sorted by package id. Optional dependencies are not included.
+    /// An unresolved reference in <paramref name="from"/> may be a consequence of one of them (contracts 3.2).
+    /// </summary>
+    public IReadOnlyList<UnresolvedDependency> UnresolvedDependencies(AuthoredId from)
+    {
+        var byId = resolution.Packages.ToDictionary(m => m.PackageId.Value, StringComparer.Ordinal);
+        var result = new Dictionary<string, UnresolvedDependency>(StringComparer.Ordinal);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<string>([from.Value]);
+        while (queue.Count > 0)
+        {
+            var id = queue.Dequeue();
+            if (!visited.Add(id) || !byId.TryGetValue(id, out var manifest))
+            {
+                continue;
+            }
+
+            for (var i = 0; i < manifest.Dependencies.Count; i++)
+            {
+                var dependency = manifest.Dependencies[i];
+                var target = dependency.Package.Value;
+                if (byId.ContainsKey(target))
+                {
+                    queue.Enqueue(target);
+                }
+                else if (!dependency.Optional && !result.ContainsKey(target))
+                {
+                    result[target] = new UnresolvedDependency(
+                        target,
+                        failedPackages?.Contains(target) == true,
+                        new DiagnosticLocation(manifest.PackageId.Value, manifest.Revision, ManifestFile, $"/dependencies/{i}"));
+                }
+            }
+        }
+
+        return [.. result.Values.OrderBy(d => d.PackageId, StringComparer.Ordinal)];
+    }
 
     /// <summary>True when <paramref name="package"/> is in the dependency closure of <paramref name="from"/>, which includes <paramref name="from"/> itself.</summary>
     public bool InClosure(AuthoredId from, string package) =>
@@ -24,12 +72,16 @@ internal sealed class ReferenceContext(ResolvedContentSet content, DependencyRes
         || (_packageIds.TryGetValue(package, out var id) && resolution.DependsOn(from, id));
 }
 
+/// <summary>A required dependency that is not in the resolution: rejected (it failed to load) or not installed, and where the requirer declares it (the subject of <c>SFC-DEP-001</c>).</summary>
+internal sealed record UnresolvedDependency(string PackageId, bool Rejected, DiagnosticLocation Declared);
+
 /// <summary>
 /// The semantics of the schema annotations over loaded definitions (contracts section 6, inherited from task 2.8). The schema library validates shape only.
 /// This checker walks each definition together with its schemas (the envelope and the schema of its kind) and applies:
 /// <list type="bullet">
 /// <item><c>x-sf-ref</c>: a string (or a typed object <c>{ "kind", "id" }</c>) must name a definition of an allowed kind inside the dependency closure of the package
-/// (<c>SFC-REF-001</c>, <c>SFC-REF-002</c>, contracts 3.2 and 3.3). The kind <c>package</c> names a package of the closure. An optional reference that is absent is
+/// (<c>SFC-REF-001</c>, <c>SFC-REF-002</c>, contracts 3.2 and 3.3). A reference to an identifier that is defined more than once is <c>SFC-REF-003</c> (once per
+/// reference, naming every definition), never <c>SFC-REF-001</c>. The kind <c>package</c> names a package of the closure. An optional reference that is absent is
 /// information (<c>SFC-REF-007</c>). A <c>gen:</c> identity is <c>SFC-REF-006</c>.</item>
 /// <item><c>x-sf-type: instant</c>: parsed by <see cref="InstantParser"/> (<c>SFC-SCHEMA-005</c> to <c>SFC-SCHEMA-008</c>).</item>
 /// <item><c>x-sf-type: resource_path</c>: the path must be a resource of the package (<c>SFC-FILE-009</c>).</item>
@@ -296,7 +348,37 @@ internal sealed class AnnotationChecker(SchemaOrder schemas, ICivilTimeRules tim
                     return;
                 }
 
-                Report(DiagnosticCodes.RefMissing, $"The reference '{text}' resolves to no definition of kind {string.Join(" or ", kinds)} in the dependency closure of '{from}'.", pointer);
+                // An identifier that is defined more than once matches several definitions: ambiguous, never missing (contracts 3.2). The definitions
+                // themselves are SFC-REF-004. A contested identifier with no definition in the closure is reported as missing, as before.
+                if (references.FindContested(text) is { } contested && contested.Sources.Any(s => references.InClosure(from, s.PackageId)))
+                {
+                    sink.Add(Diagnostic.Create(
+                        DiagnosticCodes.RefAmbiguous,
+                        $"The reference '{text}' is ambiguous: the identifier is defined {contested.Sources.Count} times ({string.Join(", ", contested.Sources.Select(s => $"{s.PackageId} revision {s.Revision}").Distinct(StringComparer.Ordinal))}) and matches more than one definition. Each definition is reported as {DiagnosticCodes.RefDuplicateDefinition}.",
+                        Where(pointer),
+                        [.. contested.Sources.Select(s => new RelatedLocation("conflicting_definition", new DiagnosticLocation(s.PackageId, s.Revision, s.File, s.Pointer, text)))]));
+                    return;
+                }
+
+                var ordinary = $"The reference '{text}' resolves to no definition of kind {string.Join(" or ", kinds)} in the dependency closure of '{from}'.";
+                var unresolved = references.UnresolvedDependencies(from);
+                if (unresolved.Count == 0)
+                {
+                    Report(DiagnosticCodes.RefMissing, ordinary, pointer);
+                    return;
+                }
+
+                // A dependency that is not part of the resolution (SFC-DEP-001) may be why the reference cannot be resolved; this is not proven.
+                // Attribution is by package: the definitions of a package that did not load are not available to the validator (accepted limitation).
+                var names = string.Join(", ", unresolved.Select(d => $"'{d.PackageId}'"));
+                var cause = unresolved.All(d => d.Rejected) ? (unresolved.Count == 1 ? "was rejected" : "were rejected")
+                    : unresolved.All(d => !d.Rejected) ? (unresolved.Count == 1 ? "is not installed" : "are not installed")
+                    : "were rejected or are not installed";
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.RefMissing,
+                    $"{ordinary} {(unresolved.Count == 1 ? "Dependency" : "Dependencies")} {names} {cause} (see {DiagnosticCodes.DepMissing}{(unresolved.Any(d => d.Rejected) ? (unresolved.Count(d => d.Rejected) == 1 ? " and the load errors of that package" : " and the load errors of those packages") : string.Empty)}), which may be why the reference cannot be resolved. {(unresolved.Any(d => !d.Rejected) ? (unresolved.Count == 1 ? "Install or fix the dependency" : "Install or fix the dependencies") : (unresolved.Count == 1 ? "Fix the dependency" : "Fix the dependencies"))} and run validation again.",
+                    Where(pointer),
+                    [.. unresolved.Select(d => new RelatedLocation(d.Rejected ? "rejected_dependency" : "missing_dependency", d.Declared))]));
                 return;
             }
 

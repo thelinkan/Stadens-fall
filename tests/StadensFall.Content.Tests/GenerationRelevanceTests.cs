@@ -202,6 +202,172 @@ public sealed class GenerationRelevanceTests
         Assert.Contains(DiagnosticCodes.ScenRelevanceOverlayScope, CodesOf(set));
     }
 
+    // ---- case-specific relevance is an explicit rule of scope (Owner decision of task 2.10, contracts 3.9a), through the validator -------------------------------
+
+    private static List<Diagnostic> Downgrades(FixtureSet set) => [.. Errors(Validate(set)).Where(e => e.Code == DiagnosticCodes.ScenRelevanceDowngrade)];
+
+    [Fact]
+    public void A_background_person_default_with_a_protected_case_default_is_valid_and_the_property_is_protected_in_that_case()
+    {
+        // Dagny's default is background. The overlay classifies her as protected in this mystery: that raises protection, it is not a downgrade.
+        var protectedInCase = Case(Fixture(), c => c["relevance"] = "protected");
+        Assert.Empty(Errors(Validate(protectedInCase)));
+
+        // Effective relevance is protected in the case of the overlay: a property without a control is SFC-SCEN-025, reported on the overlay.
+        var error = Only(Person(protectedInCase, Dagny, p => Generation(p).Remove("shoe_size")), DiagnosticCodes.ScenControlRequired);
+        Assert.Equal(Overlay, error.Subject.EntityId);
+        Assert.EndsWith("/relevance", error.Subject.Pointer, StringComparison.Ordinal);
+        Assert.Contains("shoe_size", error.Message, StringComparison.Ordinal);
+        Assert.Contains("protected", error.Message, StringComparison.Ordinal);
+
+        // In no other case: without the overlay the same missing control is accepted (the person is a background person).
+        Assert.Empty(Errors(Validate(Person(Fixture().Remove(Relevance), Dagny, p => Generation(p).Remove("shoe_size")))));
+    }
+
+    [Fact]
+    public void A_background_person_attribute_with_a_protected_case_default_is_valid_and_the_property_is_protected_in_that_case()
+    {
+        // The exact question: shoe size is background by the person's own attribute override, and the mystery says that the person is protected in this case.
+        var set = Case(Person(Fixture(), Dagny, p => p["attribute_relevance"] = J("""{"shoe_size":"background"}""")), c => c["relevance"] = "protected");
+        Assert.Empty(Errors(Validate(set)));
+        Assert.Empty(Downgrades(set));
+
+        var error = Only(Person(set, Dagny, p => Generation(p).Remove("shoe_size")), DiagnosticCodes.ScenControlRequired);
+        Assert.Equal(Overlay, error.Subject.EntityId);
+        Assert.Contains("shoe_size", error.Message, StringComparison.Ordinal);
+        Assert.Contains("protected", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_background_person_default_with_a_protected_case_attribute_is_valid_and_protected_in_that_case()
+    {
+        // This is the fixture itself (height_cm is protected by the overlay, the person default is background). The control is enforced for the case only.
+        Assert.Empty(Errors(Validate(Fixture())));
+        Assert.Empty(Errors(Validate(Person(Fixture().Remove(Relevance), Dagny, p => Generation(p).Remove("height_cm")))));
+        var error = Only(Person(Fixture(), Dagny, p => Generation(p).Remove("height_cm")), DiagnosticCodes.ScenControlRequired);
+        Assert.EndsWith("/attribute_relevance/height_cm", error.Subject.Pointer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_protected_person_default_with_a_background_case_default_is_rejected_once_on_the_overlay_and_stays_protected()
+    {
+        var set = Person(Fixture(), Dagny, p => p["relevance"] = "protected");
+        // One finding for the whole overlay default, not one per attribute, at the overlay, relating the person's classification.
+        var error = Assert.Single(Downgrades(set));
+        Assert.Equal(Overlay, error.Subject.EntityId);
+        Assert.EndsWith("/relevance", error.Subject.Pointer, StringComparison.Ordinal);
+        Assert.Contains(error.Related, r => r.Role == "protected_classification" && r.Location.EntityId == Dagny && r.Location.Pointer!.EndsWith("/relevance", StringComparison.Ordinal));
+
+        // Effective relevance stays protected: SFC-SCEN-025 is still enforced for a property without a control.
+        var withoutControl = Person(set, Dagny, p => Generation(p).Remove("shoe_size"));
+        Assert.Contains(Errors(Validate(withoutControl)), e => e.Code == DiagnosticCodes.ScenControlRequired && e.Subject.EntityId == Dagny && e.Message.Contains("shoe_size", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_protected_person_attribute_with_a_background_case_attribute_is_rejected_on_the_overlay_and_stays_protected()
+    {
+        // The overlay default is case_relevant here, so that the case attribute is the only background declaration.
+        var set = Case(
+            Person(Fixture(), Dagny, p => p["attribute_relevance"] = J("""{"hair_colour":"protected"}""")),
+            c => { c["relevance"] = "case_relevant"; c["attribute_relevance"] = J("""{"hair_colour":"background"}"""); });
+        var error = Assert.Single(Downgrades(set));
+        Assert.Equal(Overlay, error.Subject.EntityId);
+        Assert.EndsWith("/attribute_relevance/hair_colour", error.Subject.Pointer, StringComparison.Ordinal);
+        Assert.Contains(error.Related, r => r.Role == "protected_classification" && r.Location.EntityId == Dagny);
+        Assert.Contains("hair_colour", error.Message, StringComparison.Ordinal);
+
+        // Still protected: a missing control is SFC-SCEN-025 on the person.
+        Assert.Contains(Errors(Validate(Person(set, Dagny, p => Generation(p).Remove("hair_colour")))), e => e.Code == DiagnosticCodes.ScenControlRequired && e.Subject.EntityId == Dagny);
+    }
+
+    [Fact]
+    public void A_protected_person_attribute_beside_a_background_case_default_is_not_a_downgrade_and_stays_protected()
+    {
+        // The overlay has to state a default. A default of background does not lower a more specific protected attribute override of the person: that attribute
+        // stays protected in every case (the intended pattern of the previous tests). Only an attribute-level background of the overlay would be a downgrade.
+        var set = Person(Fixture(), Dagny, p => p["attribute_relevance"] = J("""{"hair_colour":"protected"}"""));
+        Assert.Empty(Errors(Validate(set)));
+        Assert.Empty(Downgrades(set));
+
+        // Owner decision (contracts 3.9a): the background case default is valid and the attribute keeps its protection in this case. The overlay is present in the
+        // fixture, and removing the control of the protected attribute is exactly one SFC-SCEN-025 for that attribute; the other attributes (background) need none.
+        var error = Only(Person(set, Dagny, p => Generation(p).Remove("hair_colour")), DiagnosticCodes.ScenControlRequired);
+        Assert.Equal(Dagny, error.Subject.EntityId);
+        Assert.Contains("hair_colour", error.Message, StringComparison.Ordinal);
+        Assert.Contains("protected", error.Message, StringComparison.Ordinal);
+
+        // The rule itself: the most restrictive of the person's protected attribute and the case's background default is protected.
+        Assert.Equal(
+            GenerationRelevance.Protected,
+            RelevanceRules.Effective([Declared(RelevanceLevel.Property, GenerationRelevance.Protected), Declared(RelevanceLevel.CaseDefault, GenerationRelevance.Background)]));
+    }
+
+    [Fact]
+    public void A_protected_case_default_with_a_background_case_attribute_is_rejected_on_the_overlay()
+    {
+        var set = Case(Fixture(), c => { c["relevance"] = "protected"; c["attribute_relevance"] = J("""{"height_cm":"background"}"""); });
+        var error = Assert.Single(Downgrades(set));
+        Assert.Equal(Overlay, error.Subject.EntityId);
+        Assert.EndsWith("/attribute_relevance/height_cm", error.Subject.Pointer, StringComparison.Ordinal);
+        Assert.Contains(error.Related, r => r.Role == "protected_classification" && r.Location.EntityId == Overlay && r.Location.Pointer!.EndsWith("/relevance", StringComparison.Ordinal));
+    }
+
+    // ---- the explicit scope rule for a downgrade (Owner decision of task 2.10, contracts 3.9a), pure ---------------------------------------------------------
+
+    private static RelevanceDeclaration Declared(RelevanceLevel level, GenerationRelevance relevance) =>
+        new(level, relevance, new DiagnosticLocation("p", 1, "f.json", "/" + level));
+
+    [Theory]
+    // background level, protected level, is a downgrade
+    [InlineData(RelevanceLevel.CaseDefault, RelevanceLevel.PersonDefault, true)]
+    [InlineData(RelevanceLevel.CaseDefault, RelevanceLevel.Property, false)] // a default never lowers a more specific protected attribute override
+    [InlineData(RelevanceLevel.CaseProperty, RelevanceLevel.PersonDefault, true)]
+    [InlineData(RelevanceLevel.CaseProperty, RelevanceLevel.Property, true)]
+    [InlineData(RelevanceLevel.CaseProperty, RelevanceLevel.CaseDefault, true)]
+    [InlineData(RelevanceLevel.Property, RelevanceLevel.PersonDefault, true)]
+    // person scope with a protected case scope: case scope raises protection within its case and is never a downgrade
+    [InlineData(RelevanceLevel.PersonDefault, RelevanceLevel.CaseDefault, false)]
+    [InlineData(RelevanceLevel.PersonDefault, RelevanceLevel.CaseProperty, false)]
+    [InlineData(RelevanceLevel.Property, RelevanceLevel.CaseDefault, false)]
+    [InlineData(RelevanceLevel.Property, RelevanceLevel.CaseProperty, false)]
+    // a more specific protected classification of a background default is the intended pattern, and a classification does not downgrade itself
+    [InlineData(RelevanceLevel.PersonDefault, RelevanceLevel.Property, false)]
+    [InlineData(RelevanceLevel.CaseDefault, RelevanceLevel.CaseProperty, false)]
+    [InlineData(RelevanceLevel.PersonDefault, RelevanceLevel.PersonDefault, false)]
+    [InlineData(RelevanceLevel.CaseProperty, RelevanceLevel.CaseProperty, false)]
+    public void The_scope_rule_for_a_downgrade_over_every_pair_of_levels(RelevanceLevel background, RelevanceLevel protectedLevel, bool downgrade)
+    {
+        var low = Declared(background, GenerationRelevance.Background);
+        var high = Declared(protectedLevel, GenerationRelevance.Protected);
+        Assert.Equal(downgrade, RelevanceRules.IsDowngrade(low, high));
+        Assert.Equal(downgrade ? 1 : 0, RelevanceRules.CheckNoDowngrade("test:person/p", "height_cm", [low, high]).Count);
+        Assert.Equal(GenerationRelevance.Protected, RelevanceRules.Effective([low, high])); // effective relevance is the most restrictive in every case
+    }
+
+    [Fact]
+    public void Only_a_background_under_a_protected_declaration_can_be_a_downgrade_and_a_case_relevant_one_never_is()
+    {
+        var protectedPerson = Declared(RelevanceLevel.PersonDefault, GenerationRelevance.Protected);
+        Assert.False(RelevanceRules.IsDowngrade(Declared(RelevanceLevel.CaseDefault, GenerationRelevance.CaseRelevant), protectedPerson));
+        Assert.False(RelevanceRules.IsDowngrade(Declared(RelevanceLevel.CaseDefault, GenerationRelevance.Protected), protectedPerson));
+        Assert.False(RelevanceRules.IsDowngrade(Declared(RelevanceLevel.CaseDefault, GenerationRelevance.Background), Declared(RelevanceLevel.PersonDefault, GenerationRelevance.CaseRelevant)));
+    }
+
+    [Fact]
+    public void The_protected_declaration_of_another_definition_is_context_and_only_the_background_declaration_is_reported()
+    {
+        var own = Declared(RelevanceLevel.PersonDefault, GenerationRelevance.Protected);
+        var overlay = Declared(RelevanceLevel.CaseDefault, GenerationRelevance.Background);
+        // The overlay is checked against the person's declaration: one finding, at the overlay, relating the person's declaration.
+        var finding = Assert.Single(RelevanceRules.CheckNoDowngrade("test:person/p", "height_cm", [overlay], applying: [own]));
+        Assert.Equal(overlay.Where, finding.Subject);
+        Assert.Equal(own.Where, Assert.Single(finding.Related).Location);
+        // Both default-level: the finding does not name the attribute.
+        Assert.DoesNotContain("height_cm", finding.Message, StringComparison.Ordinal);
+        // The person's declarations alone have nothing to report, and the context declarations are never findings of their own.
+        Assert.Empty(RelevanceRules.CheckNoDowngrade("test:person/p", "height_cm", [own]));
+    }
+
     // ---- relevance and disclosure are separate concepts (Owner decision 1) -----------------------------------------------------------------------------------------
 
     [Fact]

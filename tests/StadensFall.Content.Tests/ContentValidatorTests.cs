@@ -362,6 +362,50 @@ public sealed class ContentValidatorTests
     }
 
     [Fact]
+    public void A_reference_that_is_missing_because_a_dependency_was_rejected_says_so_and_relates_the_dependency_entry()
+    {
+        // base defines anna twice, so it does not load (SFC-REF-004); ext declares it as a dependency and refers to anna.
+        var rejected = Town("test:pkg/base", Raw(Person("test:person/anna") + "," + Person("test:person/anna")));
+        var ext = Town("test:pkg/ext", Raw(Household("test:household/h", "\"head\":\"test:person/anna\"")), 1, "test:pkg/base");
+        var errors = Errors(WithHousehold().Validate([rejected, ext]));
+
+        Assert.Single(errors, e => e.Code == DiagnosticCodes.RefDuplicateDefinition);
+        Assert.Single(errors, e => e.Code == DiagnosticCodes.DepMissing);
+        var missing = Assert.Single(errors, e => e.Code == DiagnosticCodes.RefMissing);
+        Assert.Equal("test:pkg/ext", missing.Subject.PackageId);
+        Assert.Equal("/definitions/0/head", missing.Subject.Pointer);
+        Assert.Equal(
+            "The reference 'test:person/anna' resolves to no definition of kind person in the dependency closure of 'test:pkg/ext'. Dependency 'test:pkg/base' was rejected (see SFC-DEP-001 and the load errors of that package), which may be why the reference cannot be resolved. Fix the dependency and run validation again.",
+            missing.Message);
+        var related = Assert.Single(missing.Related);
+        Assert.Equal("rejected_dependency", related.Role);
+        Assert.Equal("test:pkg/ext", related.Location.PackageId);
+        Assert.Equal("manifest.json", related.Location.File);
+        Assert.Equal("/dependencies/0", related.Location.Pointer);
+    }
+
+    [Fact]
+    public void A_reference_that_is_missing_because_a_dependency_is_not_installed_says_so_with_its_own_role()
+    {
+        var ext = Town("test:pkg/ext", Raw(Household("test:household/h", "\"head\":\"test:person/anna\"")), 1, "test:pkg/base");
+        var errors = Errors(WithHousehold().Validate([ext]));
+        var missing = Assert.Single(errors, e => e.Code == DiagnosticCodes.RefMissing);
+        Assert.Contains("Dependency 'test:pkg/base' is not installed (see SFC-DEP-001), which may be why the reference cannot be resolved. Install or fix the dependency and run validation again.", missing.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("rejected", missing.Message, StringComparison.Ordinal);
+        Assert.Equal("missing_dependency", Assert.Single(missing.Related).Role);
+    }
+
+    [Fact]
+    public void An_ordinary_unresolved_reference_keeps_the_ordinary_wording_without_a_dependency_relation()
+    {
+        var basePackage = Town("test:pkg/base", Raw(Person("test:person/anna")));
+        var ext = Town("test:pkg/ext", Raw(Household("test:household/h", "\"head\":\"test:person/nobody\"")), 1, "test:pkg/base");
+        var missing = Assert.Single(Errors(WithHousehold().Validate([basePackage, ext])), e => e.Code == DiagnosticCodes.RefMissing);
+        Assert.Equal("The reference 'test:person/nobody' resolves to no definition of kind person in the dependency closure of 'test:pkg/ext'.", missing.Message);
+        Assert.Empty(missing.Related);
+    }
+
+    [Fact]
     public void A_reference_inside_an_array_is_checked_and_an_absent_optional_reference_is_information()
     {
         var basePackage = Town("test:pkg/base", Raw(Person("test:person/anna")));
@@ -418,6 +462,71 @@ public sealed class ContentValidatorTests
         var error = Assert.Single(Errors(Validator().Validate([a, b])), d => d.Code == DiagnosticCodes.RefDuplicateDefinition);
         Assert.Single(error.Related);
         Assert.NotEqual(error.Subject.PackageId, error.Related[0].Location.PackageId);
+    }
+
+    // ---- SFC-REF-003: a reference to an identifier that is defined more than once (Owner decision of task 2.10, contracts 3.2) ----------------------------------
+
+    private static string AnnaReferences => Raw(Household("test:household/h", "\"head\":\"test:person/anna\",\"members\":[\"test:person/anna\"],\"owner\":{\"kind\":\"person\",\"id\":\"test:person/anna\"}"));
+
+    [Fact]
+    public void A_reference_to_an_identifier_defined_twice_is_ambiguous_once_per_reference_and_is_never_reported_as_missing()
+    {
+        var a = Town("test:pkg/a", Raw(Person("test:person/anna")));
+        var b = Town("test:pkg/b", Raw(Person("test:person/anna")));
+        var ext = Town("test:pkg/ext", AnnaReferences, 1, "test:pkg/a", "test:pkg/b");
+        var errors = Errors(WithHousehold().Validate([a, b, ext]));
+
+        // The duplicate definitions are reported once, as before.
+        Assert.Single(errors, d => d.Code == DiagnosticCodes.RefDuplicateDefinition);
+
+        // Every one of the three references (a string, an array item and a typed object) is ambiguous exactly once, names the reference and both definitions.
+        var ambiguous = errors.Where(d => d.Code == DiagnosticCodes.RefAmbiguous).ToList();
+        Assert.Equal(["/definitions/0/head", "/definitions/0/members/0", "/definitions/0/owner/id"], ambiguous.Select(d => d.Subject.Pointer).Order(StringComparer.Ordinal));
+        Assert.All(ambiguous, d =>
+        {
+            Assert.Equal("test:pkg/ext", d.Subject.PackageId);
+            Assert.Contains("test:person/anna", d.Message, StringComparison.Ordinal);
+            Assert.Equal(["test:pkg/a", "test:pkg/b"], d.Related.Select(r => r.Location.PackageId).Order(StringComparer.Ordinal));
+            Assert.All(d.Related, r => Assert.Equal("conflicting_definition", r.Role));
+        });
+
+        Assert.DoesNotContain(errors, d => d.Code == DiagnosticCodes.RefMissing);
+        Assert.Equal(4, errors.Count);
+    }
+
+    [Fact]
+    public void An_ambiguous_reference_is_independent_of_the_order_in_which_the_packages_are_installed()
+    {
+        var a = Town("test:pkg/a", Raw(Person("test:person/anna")));
+        var b = Town("test:pkg/b", Raw(Person("test:person/anna")));
+        var ext = Town("test:pkg/ext", AnnaReferences, 1, "test:pkg/a", "test:pkg/b");
+        string Fingerprint(IEnumerable<InMemoryPackageSource> sources) =>
+            string.Join(";", Errors(WithHousehold().Validate(sources)).Select(d => $"{d.Code}@{d.Subject.PackageId}{d.Subject.Pointer}:{string.Join(",", d.Related.Select(r => r.Location.PackageId).Order(StringComparer.Ordinal))}").Order(StringComparer.Ordinal));
+        Assert.Equal(Fingerprint([a, b, ext]), Fingerprint([ext, b, a]));
+        // Swapping which package holds which definition (here the same text) changes nothing either.
+        Assert.Equal(Fingerprint([a, b, ext]), Fingerprint([b, a, ext]));
+    }
+
+    [Fact]
+    public void A_contested_identifier_that_no_definition_in_the_closure_defines_is_still_a_missing_reference()
+    {
+        // ext depends on neither package that defines anna, so the reference does not resolve inside its closure: SFC-REF-001 as for any target outside it.
+        var a = Town("test:pkg/a", Raw(Person("test:person/anna")));
+        var b = Town("test:pkg/b", Raw(Person("test:person/anna")));
+        var ext = Town("test:pkg/ext", Raw(Household("test:household/h", "\"head\":\"test:person/anna\"")));
+        var errors = Errors(WithHousehold().Validate([a, b, ext]));
+        Assert.Single(errors, d => d.Code == DiagnosticCodes.RefMissing);
+        Assert.DoesNotContain(errors, d => d.Code == DiagnosticCodes.RefAmbiguous);
+    }
+
+    [Fact]
+    public void A_resolvable_reference_is_not_ambiguous_and_the_other_identifier_still_resolves()
+    {
+        var a = Town("test:pkg/a", Raw(Person("test:person/anna") + "," + Person("test:person/bob")));
+        var b = Town("test:pkg/b", Raw(Person("test:person/anna")));
+        var ext = Town("test:pkg/ext", Raw(Household("test:household/h", "\"head\":\"test:person/bob\"")), 1, "test:pkg/a", "test:pkg/b");
+        var errors = Errors(WithHousehold().Validate([a, b, ext]));
+        Assert.Equal([DiagnosticCodes.RefDuplicateDefinition], errors.Select(d => d.Code));
     }
 
     [Fact]

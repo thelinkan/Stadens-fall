@@ -31,6 +31,13 @@ public static class DiagnosticCodes
 
     public const string RefMissing = "SFC-REF-001";
     public const string RefWrongKind = "SFC-REF-002";
+
+    /// <summary>
+    /// Contracts 3.2 and 9.2 (Owner decision of task 2.10): a reference names an identifier that is defined more than once, so it matches more than one definition.
+    /// One finding per reference, naming every conflicting definition. The duplicate definitions themselves stay <see cref="RefDuplicateDefinition"/>.
+    /// </summary>
+    public const string RefAmbiguous = "SFC-REF-003";
+
     public const string RefDuplicateDefinition = "SFC-REF-004";
     public const string RefReservedNamespace = "SFC-REF-005";
     public const string RefGeneratedIdentity = "SFC-REF-006";

@@ -344,6 +344,7 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                 new(person.Sources[0].PackageId, person.Sources[0].Revision, person.Sources[0].File, person.Sources[0].Pointer + pointer, person.Id.Value);
 
             var hasAttributes = person.Body.GetObject("attributes") is not null && person.Body.Get("attributes_unknown") is not ContentJsonBoolean { Value: true };
+            var reportedDowngrades = new HashSet<(string?, string?, string?, string)>();
             foreach (var name in AttributeNames)
             {
                 var own = Declarations(person.Body, PersonWhere, RelevanceLevel.PersonDefault, RelevanceLevel.Property, name).ToList();
@@ -353,8 +354,16 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                     continue;
                 }
 
-                // Findings about the person alone belong to the person. Only the ones that this overlay causes are reported here.
-                Add(RelevanceRules.CheckNoDowngrade(person.Id.Value, name, [.. own, .. overlay]).Where(d => d.Subject.EntityId == definition.Id.Value));
+                // The overlay reports its own background declarations against the person's declarations and its own (contracts 3.9a). The person's
+                // declarations among themselves are reported by the person. A finding between two default-level declarations does not depend on the
+                // attribute, so the loop reaches it once per attribute and it is reported once.
+                foreach (var finding in RelevanceRules.CheckNoDowngrade(person.Id.Value, name, overlay, applying: own))
+                {
+                    if (reportedDowngrades.Add((finding.Subject.Pointer, finding.Related[0].Location.File, finding.Related[0].Location.Pointer, finding.Message)))
+                    {
+                        sink.Add(finding);
+                    }
+                }
 
                 var wasRequired = RelevanceRules.RequiresControl(RelevanceRules.Effective(own));
                 var isRequired = RelevanceRules.RequiresControl(RelevanceRules.Effective([.. own, .. overlay]));

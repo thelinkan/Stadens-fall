@@ -49,13 +49,23 @@ public sealed record DefinitionSource(string PackageId, int Revision, string Fil
 /// <summary>A definition of the resolved content set, with the contributions in the order they were applied.</summary>
 public sealed record ResolvedDefinition(AuthoredId Id, string Kind, ContentJsonObject Body, IReadOnlyList<DefinitionSource> Sources);
 
+/// <summary>
+/// An identifier that is defined more than once without a merge that resolves it (<c>SFC-REF-004</c>). It has no <see cref="ResolvedDefinition"/>, because no
+/// definition is authoritative, but it is retained so that a reference to it is reported as ambiguous (<c>SFC-REF-003</c>), not as missing.
+/// </summary>
+public sealed record ContestedIdentifier(string Id, IReadOnlyList<DefinitionSource> Sources);
+
 public sealed class ResolvedContentSet
 {
-    internal ResolvedContentSet(IReadOnlyList<ResolvedDefinition> definitions, IReadOnlyList<Diagnostic> diagnostics)
+    internal ResolvedContentSet(IReadOnlyList<ResolvedDefinition> definitions, IReadOnlyList<ContestedIdentifier> contested, IReadOnlyList<Diagnostic> diagnostics)
     {
         Definitions = definitions;
+        Contested = contested;
         Diagnostics = diagnostics;
     }
+
+    /// <summary>Identifiers with more than one definition and no merge, sorted by identifier (ordinal), each with its definitions sorted by package, revision, file and pointer.</summary>
+    public IReadOnlyList<ContestedIdentifier> Contested { get; }
 
     /// <summary>Sorted by identifier (ordinal). Never depends on file order, discovery order or package install order.</summary>
     public IReadOnlyList<ResolvedDefinition> Definitions { get; }
@@ -100,16 +110,17 @@ public static class DefinitionMerger
         }
 
         var result = new List<ResolvedDefinition>();
+        var contested = new List<ContestedIdentifier>();
         foreach (var (id, list) in contributions.OrderBy(c => c.Key, StringComparer.Ordinal))
         {
-            var merged = MergeGroup(id, list, resolution, rules, diagnostics);
+            var merged = MergeGroup(id, list, resolution, rules, diagnostics, contested);
             if (merged is not null)
             {
                 result.Add(merged);
             }
         }
 
-        return new ResolvedContentSet(result, diagnostics.ToSortedList());
+        return new ResolvedContentSet(result, contested, diagnostics.ToSortedList());
     }
 
     private static ResolvedDefinition? MergeGroup(
@@ -117,7 +128,8 @@ public static class DefinitionMerger
         List<(LoadedPackage Package, LoadedDefinition Definition)> list,
         DependencyResolution resolution,
         MergeRuleRegistry rules,
-        DiagnosticCollector diagnostics)
+        DiagnosticCollector diagnostics,
+        List<ContestedIdentifier> contested)
     {
         var first = list[0];
         var sources = list.Select(c => new DefinitionSource(c.Package.Manifest.PackageId.Value, c.Package.Manifest.Revision, c.Definition.File, c.Definition.Pointer)).ToList();
@@ -127,11 +139,19 @@ public static class DefinitionMerger
         }
 
         DiagnosticLocation At(DefinitionSource s) => new(s.PackageId, s.Revision, s.File, s.Pointer, id);
-        void Conflict(string message) => diagnostics.Add(Diagnostic.Create(
-            DiagnosticCodes.RefDuplicateDefinition,
-            message,
-            At(sources[0]),
-            sources.Skip(1).Select(s => new RelatedLocation("conflicts_with", At(s))).ToList()));
+        void Conflict(string message)
+        {
+            diagnostics.Add(Diagnostic.Create(
+                DiagnosticCodes.RefDuplicateDefinition,
+                message,
+                At(sources[0]),
+                sources.Skip(1).Select(s => new RelatedLocation("conflicts_with", At(s))).ToList()));
+
+            // Retained for SFC-REF-003. Sorted, so that the order of installation, discovery and files never shows in a finding.
+            contested.Add(new ContestedIdentifier(
+                id,
+                [.. sources.OrderBy(s => s.PackageId, StringComparer.Ordinal).ThenBy(s => s.Revision).ThenBy(s => s.File, StringComparer.Ordinal).ThenBy(s => s.Pointer, StringComparer.Ordinal)]));
+        }
 
         if (list.Select(c => c.Definition.Kind).Distinct(StringComparer.Ordinal).Count() > 1)
         {

@@ -150,6 +150,25 @@ public sealed class RevisionCompatibilityTests
     }
 
     [Fact]
+    public void A_revision_that_makes_a_reference_of_a_published_dependent_ambiguous_breaks_the_promise_like_a_missing_target()
+    {
+        // Dependent revision 1 defines zed and refers to it. Base revision 2 declares compatibility and now also defines zed, so the reference is ambiguous in the
+        // closure of dependent revision 1 (SFC-REF-003 is part of the trial, as SFC-REF-001 is). Dependent revision 2 is the chosen one and does not use zed.
+        var firstDependent = new TestPackage("test:pkg/d", PackageType.TownExtension, 1).DependsOn("test:pkg/base", 1)
+            .WithRawDefinitions(Raw(Person("test:person/zed"), Household("test:household/h", "test:person/zed"))).Build().Source;
+        var result = Validator().Validate(
+        [
+            Basis(1, 1, Person("test:person/anna")),
+            Basis(2, 1, Person("test:person/anna"), Person("test:person/zed")),
+            firstDependent,
+            Dependent(2, "test:person/anna"),
+        ]);
+        var failure = Assert.Single(DependentFindings(result, 1));
+        Assert.Contains("ambiguous", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("revision 2 of 'test:pkg/base'", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_dependent_whose_declared_range_excludes_the_new_revision_makes_no_claim()
     {
         // max_revision 1: the declared range does not admit revision 2, so no promise of revision 2 concerns this dependent.
