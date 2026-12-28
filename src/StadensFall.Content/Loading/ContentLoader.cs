@@ -435,6 +435,11 @@ public sealed class ContentLoader
                     continue;
                 }
 
+                if (!KindSchemasChecked(root, path))
+                {
+                    continue;
+                }
+
                 var numberFindings = loader._numbers.CheckDefinitionFile(root, SchemaIds.Definitions, Where(path));
                 if (numberFindings.Count > 0)
                 {
@@ -447,6 +452,42 @@ public sealed class ContentLoader
             }
 
             return documents;
+        }
+
+        // The kind-specific schema of each definition (contracts section 6), when the schema validator holds one. A kind without a schema is
+        // described by the envelope only. Violations point into the definition: /definitions/<index>/<member>.
+        private bool KindSchemasChecked(ContentJsonObject root, string file)
+        {
+            var valid = true;
+            var items = root.GetArray("definitions")!.Items;
+            for (var i = 0; i < items.Count; i++)
+            {
+                var body = (ContentJsonObject)items[i];
+                var schemaId = SchemaIds.ForKind(body.GetString("kind")!);
+                if (!loader._schemas.HasSchema(schemaId))
+                {
+                    continue;
+                }
+
+                var outcome = loader._schemas.Validate(schemaId, CanonicalJsonPrinter.Print(body));
+                // A missing required reference is SFC-REF-001 (contracts 3.2), reported once: the schema violation for the same member is not repeated.
+                var missingReferences = outcome.Violations.Where(v => v.Keyword == "required" && loader._order.IsReferenceMember(schemaId, v.Pointer)).ToList();
+                foreach (var missing in missingReferences)
+                {
+                    var member = missing.Pointer[(missing.Pointer.LastIndexOf('/') + 1)..].Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+                    diagnostics.Add(Diagnostic.Create(
+                        DiagnosticCodes.RefMissing,
+                        $"The required reference '{member}' of {body.GetString("kind")} '{body.GetString("id")}' is missing.",
+                        Where(file, $"/definitions/{i}{missing.Pointer}", body.GetString("id"))));
+                }
+
+                var remaining = outcome.Violations.Except(missingReferences).ToList();
+                var prefixed = new SchemaValidationOutcome(remaining.Select(v => v with { Pointer = $"/definitions/{i}{v.Pointer}" }).ToList());
+                diagnostics.AddRange(SchemaDiagnostics.From(prefixed, Where(file, entityId: body.GetString("id"))));
+                valid &= outcome.IsValid;
+            }
+
+            return valid;
         }
 
         private List<LoadedDefinition> ReadDefinitions(ContentJsonObject root, string file)

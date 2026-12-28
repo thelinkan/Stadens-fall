@@ -1,0 +1,38 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [
+    {
+      "min_revision": 1,
+      "package": "test:pkg/appearance"
+    }
+  ],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 4193,
+        "path": "definitions/people.json",
+        "sha256": "94fcf277a90ddd23458435537f5d2fa083674b6b97a0bbff3f117a43e515804d"
+      }
+    ],
+    "package_digest": "d82130f7c81647791858951f7462415cb7aea05aaf8ea076fa0b571002fe4ba8"
+  },
+  "package_id": "test:pkg/town",
+  "package_type": "town_base",
+  "public_metadata": {
+    "description": "Platshållartext på svenska.",
+    "title": "Stad (prov)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

@@ -1,0 +1,15 @@
+{
+  "definitions": [
+    {
+      "attribute_relevance": {
+        "height_cm": "protected",
+        "weight_kg": "case_relevant"
+      },
+      "id": "test:relevance/scenario-fixture/dagny",
+      "kind": "case_relevance",
+      "mystery": "test:mystery/scenario-fixture",
+      "person": "test:person/dagny",
+      "relevance": "background"
+    }
+  ]
+}

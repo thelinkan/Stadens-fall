@@ -60,7 +60,7 @@ Rules:
    - The resolved path must stay inside the package root after normalisation. A reference to a missing file is `SFC-FILE-009`.
    - Allowed extensions at M01: `.json` (definitions) and `.txt` (plain UTF-8 Swedish text, no markup meaning). Other extensions (images, audio, models) are added by explicit decision together with the asset pipeline (`docs/asset-pipeline.md`).
    - A text resource is UTF-8 without BOM, NFC, and LF line endings (CRLF is accepted on input and reported by the format check, section 5.3).
-8. **Placeholder interaction.** `tools/verify.ps1` currently fails if `content/` holds any file except `README.md` and `.gitkeep`, until task 2.9 replaces the placeholder with the real validator. Therefore no package may be added under `content/` before task 2.9. All fixtures for tasks 2.2 to 2.19 live under `tests/fixtures/content/`. Task 2.9 must also run the real validator over `content/campaign/` as soon as it exists.
+8. **Placeholder interaction (resolved at task 2.9).** `tools/verify.ps1` no longer has the placeholder: its content step runs `StadensFall.ContentTool validate content`, the layered validator. The sentence that follows is the history of the placeholder: it failed if `content/` held any file except `README.md` and `.gitkeep`, and therefore no package could be added under `content/` before task 2.9. All fixtures for tasks 2.2 to 2.19 live under `tests/fixtures/content/`. Task 2.9 must also run the real validator over `content/campaign/` as soon as it exists.
 
 ---
 
@@ -286,15 +286,15 @@ Identity says which entity something is. Provenance says how something came to e
 | Rule | Diagnostic |
 |---|---|
 | A `gen:` identity is valid only for runtime-generated instances and never appears in authored content. | `SFC-REF-006` |
-| An entity with an authored identity has entity provenance `Authored` or `ReviewedGenerated`, never `RuntimeGenerated`. | to be assigned at 2.9 |
-| An entity with a `gen:` identity has entity provenance `RuntimeGenerated`. **Confirmed (Owner decision, 2026-12-22).** | to be assigned at 2.9 |
-| A template identifier is never used where an entity identifier is required. | to be assigned at 2.9 |
+| An entity with an authored identity has entity provenance `Authored` or `ReviewedGenerated`, never `RuntimeGenerated`. | `SFC-REF-009` (assigned at 2.9) |
+| An entity with a `gen:` identity has entity provenance `RuntimeGenerated`. **Confirmed (Owner decision, 2026-12-22).** | `SFC-REF-010` (assigned at 2.9) |
+| A template identifier is never used where an entity identifier is required. | `SFC-REF-011` (assigned at 2.9) |
 | Generated attributes, possessions or residence on an authored entity are allowed and do not change its identity or provenance. | none (must not be reported) |
 | A generated instance never takes over an authored identity (CF §5.1). | to be assigned at 2.9 |
 
 **Physical attributes and unknown values (Owner clarification, 2026-12-22).** Requiring a person to carry physical attributes (tasks 2.9 and 4.9) does not require every attribute to have a known value. `Known.Unknown` remains valid wherever content contracts permit it. The validator checks that the attribute set and its slots are present and that **known** values conform to the content vocabulary. It does not report an `Unknown` value as missing or out of vocabulary.
 
-Exact diagnostic codes are assigned at task 2.9. `SFC-REF-006` is reused where it fits.
+Diagnostic codes were assigned at task 2.9 (table in section 9.2). `SFC-REF-006` is reused where it fits. **Status at task 2.9 (updated 2026-12-28):** the rules are pure functions over the domain types (`StadensFall.Content.Validation.Semantics`: `IdentityProvenanceRules`, `PersonAttributeRules`) and are wired to JSON definitions by the scenario layer (`ScenarioChecker`) through the content forms of section 3.10: the `person` kind (identity, entity provenance, `SemanticAttributes`, explicit unknown, attribute-level provenance) and the `attribute_vocabulary` kind (the content-defined vocabulary). A `gen:` identity never loads (it is `SFC-REF-006` at the loader), so `SFC-REF-010` is reachable only through the pure rule. The fixtures under `tests/fixtures/content/scenario-valid` exercise every rule through `ContentValidator`.
 
 ### 3.8 Permitted narrative information: lies, cover stories and withholding (Owner decision, 2026-12-22)
 
@@ -317,6 +317,87 @@ Applies to `PniEntry` (task 2.3, commit e9ecfd4). The Owner approved these seman
 | `KnowledgeExemption` never grants knowledge | Conforms: `Check` is pure and writes neither `KnowledgeState` nor `BeliefState`. `Permits` limits a statement to listed assertions. The exemption also waives could-not-know for mode `Observation`, which the validator must restrict. | 2.9 |
 | `KnowledgeExemption` never bypasses protected information | **Not covered.** `PniConsistency` has no notion of protected information, so an exempt assertion is not checked against protected-information rules. | 2.9 (validation), 3.6 (dialogue) |
 | Fields do not reach player projections | `PniEntry` is marked `NotForPlayerProjection`, so `ContraryTo` and `KnowledgeExemption` inherit the marker. No projection exists yet, so nothing is tested. | 2.20 |
+
+**Resolution at task 2.9 (Owner decision, 2026-12-28).** The three discrepancies above are closed at the content level by the forms of section 3.10 and the rules `NarrativeRules.Check` and `NarrativeRules.CheckExemption` (run by `ScenarioChecker`):
+
+| Rule | Diagnostic |
+|---|---|
+| `ContraryTo` on an entry that is not an authored lie | `SFC-SCEN-001` |
+| `KnowledgeExemption` on an entry of mode Observation | `SFC-SCEN-002` |
+| The exemption resolves to an authored `cover_story` (unresolved: `SFC-REF-001`, wrong kind: `SFC-REF-002`, reported once by the reference layer) | REF layer |
+| The cover story belongs to the one entry that uses it, and covers nothing that the entry does not list | `SFC-SCEN-007` |
+| The cover story covers every listed assertion of the entry (assertion = proposition and polarity) | `SFC-SCEN-004` |
+| An entry with an exemption does not assert a protected proposition | `SFC-SCEN-005` |
+| A protected proposition lives under a protected entry point of a mystery package, a public one does not (design D14) | `SFC-SCEN-006` |
+
+An exemption never grants knowledge and never changes an objective fact because the `narrative_entry` and `cover_story` schemas are closed and have no member that could: there is no knowledge-grant, belief or world-fact member, and the validator reads only the listed assertions. `PniConsistency` (`SFC-SCEN-003`) needs the knowledge and belief states of the character, whose content form is defined by the scenario tasks. It is not run on content yet (gap, see the task 2.9 report and task 2.16).
+
+**Why an exemption on an observation is an error (Owner decision, 2026-12-28).** An observation asserts what the character perceived. A lie about an observation is a different thing: an authored statement (mode `IntentionallyContraryToBelief`) that belongs to the statement and narrative layer, not to the observation. If an exemption could waive the could-not-know rule for an observation, "the character claims to have seen X" would become a way to give the character an observation it never made (R9.10). `SFC-SCEN-002` stays an error.
+
+### 3.9 Generation controls (R23, Property 3; Owner decision, 2026-12-28)
+
+Syntax (schema `defs`, `generation_control` and `generation_constraint`). A control is an object with `mode` and, only for `constrained`, a `constraint`. There are six distinct meanings (R23.1):
+
+| `mode` | Meaning (Owner) | Content-level validation (diagnostic) |
+|---|---|---|
+| `fixed` | An explicitly defined value that must be preserved. | The property needs a value: exact, approximate, or the explicit absence `{"absent": true}`. `Known.Unknown` is not a value (`SFC-SCEN-020`). |
+| `constrained` | Generation is permitted within the declared constraint. | The constraint has the shape of the property and lies inside the vocabulary (`SFC-SCEN-021`): text property `allowed` (non-empty, every word in the vocabulary), numeric property `min` and/or `max` (`min` not above `max`, inside the vocabulary range), date property `from` and/or `to` (ordered). An authored value outside the constraint is a conflict (`SFC-SCEN-024`). |
+| `generated` | Generation is permitted under the applicable generator and catalogue rules. | The value should be unknown. A known value or an explicit absence together with this permission is a conflict between a fixed fact and a permission (`SFC-SCEN-024`, R23.5). |
+| `excluded` | Generation is prohibited for the property. It does not by itself establish a known absence or unknown information. | The property carries no generated value: it is not listed in `generated_attributes` (`SFC-SCEN-022`). An authored value, an explicit absence and an unknown value are all allowed: authored content is not generation, and `excluded` says nothing about which of them the property holds. |
+| `intentionally_absent` | The property is known to be absent. The absence is preserved and generation must not fill the value. | The value is the explicit absence `{"absent": true}` (`SFC-SCEN-027`), also not unknown and not a value, and the property is not listed in `generated_attributes` (`SFC-SCEN-022`). |
+| `intentionally_unknown` | The value must remain unknown and is neither generated nor inferred. Uncertainty is preserved and no value may be invented. | The value is `Known.Unknown` (`SFC-SCEN-023`), also not an explicit absence, and is not listed in `generated_attributes` (`SFC-SCEN-022`). |
+
+The three prohibitions differ in what they establish: `excluded` only prohibits generation, `intentionally_absent` additionally states that the thing is known not to exist (a person without a hairstyle, a person without a vehicle), and `intentionally_unknown` additionally states that nobody knows (so no value may be invented or inferred). `fixed` with an explicit absence also preserves a known absence, but unlike `intentionally_absent` it does not state the intent that the absence must stay that way when other rules or a later revision would generate.
+
+The four cases of R23.2 stay distinct in the form: a **missing** property is a missing member (the attribute set must still name every slot, so a missing slot is `SFC-SCHEMA-001`); an **explicit absence** is `{"absent": true}` (`Known.Absent`); an **unknown** value is `{"unknown": true}` (`Known.Unknown`); a **permission to generate** is a generation control. A missing property or a missing control is never a permission: where the **effective relevance** of a property (section 3.9a) is `case_relevant` or `protected`, the property needs an explicit control (`SFC-SCEN-025`, R23.3). `attributes_unknown: true` is the statement that the whole attribute set is intentionally unknown. It excludes both an attribute set (`SFC-SCEN-012`) and controls (`SFC-SCEN-024`).
+
+**Absence of a control, and inheritance of a permission (Owner decision, 2026-12-28).** The absence of an explicit generation control never grants unrestricted generation permission. At content level (this task) an uncontrolled slot, including the slot of a `background` person, carries **no permission**: the validator reports no error for it, and the generator must not read the absence as permission to generate. The detailed generation policy is task 4.9. Its one fixed rule: a permission to generate may be **inherited** only from an explicitly authorised source (an authored template, a catalogue, or a category rule, each of which declares the permission as content), and an inherited permission never overrides a `fixed`, `intentionally_absent`, `intentionally_unknown` or `excluded` control, a protected property, or any other restricted value. No inheritance hook exists in the content forms of task 2.9, because no consistency problem needs one: every slot of a person is either controlled explicitly or carries no permission. Task 4.9 defines the inheritance sources, their syntax and the validation that an inherited permission never reaches a restricted slot.
+
+Attribute-level provenance (contracts 3.7). `generated_attributes` lists the attributes of a person whose values were generated and then reviewed. It never changes the identity or the entity provenance of the person. A reviewed generated value is kept as authored content (R23.4) and normally carries a `fixed` control.
+
+Scope. Controls exist now for the attributes of a person (`SemanticAttributes`). They apply to an entity, attribute, location, interval, event or set of relationships in the design (R23, PG 3.1). The further targets are added by the content tasks that define those kinds, using the same `generation_control` form and `GenerationControlRules`, with their own fixtures (see the task list: validation of generation controls for entities, events and categories is scheduled with the tasks that introduce those kinds, and retested under Property 3 at tasks 2.10 and 4.14). Runtime generation is M03 (task 4.9).
+
+**Resolved and remaining conflicts with the other documents.** (1) R23.1 and PG 3.1 named one control "intentionally absent or unknown". **Resolved (Owner decision, 2026-12-28):** `intentionally_absent` and `intentionally_unknown` are two distinct controls (table above), R23.1 is amended in place and design section 13, PG 3.1 and CF 9.2 follow it. (2) PG 3.1 lets a control apply to entities, events and categories, the form covers person attributes only until those kinds exist. This is scheduled, not open: see the scope paragraph. (3) R23.3 says "case-relevant or protected": relevance is declared in the content, as a default of the person that a case-scoped overlay and a per-attribute override refine (section 3.9a). (4) PG 3.1 says that a partially authored person is not an unrestricted generated person. **Resolved:** an uncontrolled slot carries no permission (above).
+
+### 3.9a Generation relevance (Owner decision, 2026-12-28)
+
+The `relevance` member of a person (`case_relevant`, `protected`, `background`) is a **default** only. It never classifies a person across the whole campaign: a background person in one case may be relevant in a later one, and individual properties of the same person may differ in relevance and protection. This is **generation relevance**. It decides where R23.3 requires an explicit control. It is not a disclosure permission (below).
+
+| Level (`RelevanceLevel`) | Where it is declared | Scope |
+|---|---|---|
+| `PersonDefault` | `relevance` of the `person` definition | The person, in every case |
+| `CaseDefault` | `relevance` of a `case_relevance` definition | The person, in one mystery |
+| `Property` | `attribute_relevance` of the `person` definition (keys are the attribute slots) | One attribute, in every case |
+| `CaseProperty` | `attribute_relevance` of a `case_relevance` definition | One attribute, in one mystery |
+
+A `case_relevance` definition (schema `kind-case_relevance`, not an entity) names the `person` and the `mystery` it is scoped to and lives in the package of that mystery (`SFC-SCEN-028` otherwise). It is an overlay: the person definition is not changed.
+
+**Effective relevance** of a property is the **most restrictive** of every declaration that applies: `protected` over `case_relevant` over `background`; no declaration means `background`. Where the effective relevance is `case_relevant` or `protected`, the property needs an explicit generation control (`SFC-SCEN-025`). For a person, the validator evaluates the person-level declarations at the person and, for each `case_relevance` overlay, the combined declarations at the overlay, so that a requirement that only a mystery creates is reported at the overlay and names the person.
+
+**No downgrade.** A `protected` classification never loses protection through a `background` one. A `background` declaration at a more specific level than a `protected` one (order of the table: `PersonDefault`, `CaseDefault`, `Property`, `CaseProperty`) is `SFC-SCEN-026`, reported at the background declaration with the protected one as related location. The effective relevance stays `protected` regardless. A more specific `protected` declaration on a background default is the intended pattern and is not a finding.
+
+**Relevance is not disclosure.** Generation relevance and information-disclosure permissions are separate concepts. Relevance never grants or withholds disclosure, and the disclosure permission of a narrative entry (`DisclosurePermission`) never changes generation relevance. The code has no link between them: `RelevanceRules` takes neither a narrative entry nor a disclosure type, and `PniEntry` has no relevance member. Tests check both directions.
+
+**Not exposed to the player.** `GenerationRelevance`, `RelevanceLevel` and `RelevanceDeclaration` are marked `NotForPlayerProjection`, like `PniEntry`. The relevance members of content are internal authoring and generation metadata. The player-projection test of task 2.20 covers them.
+
+**Scope of M01.** The content contract, the schema members, the validation of effective relevance for the control requirement and the no-downgrade rule exist now. The runtime evaluation of case-scoped relevance across the campaign (which overlay applies to which case, how earlier cases' relevance affects later generation and expansion) is scheduled at task 4.9 (the generator evaluates effective relevance for the case it generates for), tasks 4.16 and 4.17 (two-case fixtures with an overlay, and evaluation at the Transition_Service: an earlier case's classification is never carried over as a permanent one) and task 14.3 (town enrichment installed between investigations), see the task list.
+### 3.10 Content forms added at task 2.9 (Owner decision, 2026-12-28)
+
+All kinds are closed schemas in `schemas/content/v1/` (`kind-<kind>.schema.json`). `x-sf-ref` marks references. A missing required reference is `SFC-REF-001` (once, with no schema violation for the same member, contracts 3.2). Every other schema violation keeps `SFC-SCHEMA-001`.
+
+| Kind | Entity? | Purpose and members |
+|---|---|---|
+| `person` | yes | Minimal authored person: `provenance` (`authored`, `reviewed_generated`, `runtime_generated`), `presence`, `recurrence` (the `PersonProfile` dimensions), `relevance` (`case_relevant`, `protected`, `background`: the DEFAULT generation relevance, section 3.9a), optional `attribute_relevance` (per-attribute override), optional `display_name` and `template`, `vocabulary` (reference, required when `attributes` is present: `SFC-REF-001`), `attributes` (every slot of `SemanticAttributes`: birth, height_cm, weight_kg, eye_colour, hair_colour, hairstyle, shoe_size, each a tagged `Known<T>`), `attributes_unknown: true`, `generated_attributes`, `generation`. `runtime_generated` in authored content is `SFC-REF-009`. |
+| `attribute_vocabulary` | no | Content-defined vocabulary: `eye_colours`, `hair_colours`, `hairstyles` (sets of words), `height_cm`, `weight_kg` (`min`, `max`), `shoe_size` (`min`, `max`, `step`). `SFC-SCEN-013` when a range is reversed or the step is not positive. No value is code (a test scans production code for it). |
+| `case_relevance` | no | Case-scoped generation relevance overlay (section 3.9a): `person`, `mystery` (references), `relevance` (the person default within that mystery), optional `attribute_relevance`. Lives in the package of its mystery (`SFC-SCEN-028`). Internal, `NotForPlayerProjection`. |
+| `template` | no | Authored template, `applies_to` an entity kind. Never an entity: where an entity is required it is `SFC-REF-011`. |
+| `proposition` | no | `visibility` (`public`, `protected`), optional `note` (`text_ref`). The propositional content is defined by the scenario tasks. |
+| `narrative_entry` | no | `PniEntry` of Core: `person`, `topic`, `mode`, `permission`, `authorship`, `asserts` and `contrary_to` (propositions), `knowledge_exemption` (a `cover_story`), `condition` (a typed condition `{type, parameters}`, parsed by the engine registry, capability checked: `SFC-DEP-010`). `PniEntry.AuthorisedChange` is not part of the minimal form. |
+| `cover_story` | no | `entry` (the one `narrative_entry` that uses it), `covers` (assertions), optional `note`. |
+
+`Known<T>` in content: an object with exactly one member: `known`, `around`, `between` (two values, numbers and dates), `described` (text), `unknown: true` or `absent: true`. The shared forms `time_value`, `time_bound`, `interval` and `text_ref` of sections 1 and 7.4 are `$defs` of `defs`. `x-sf-type` `date`, `month`, `year` (`SFC-SCHEMA-005`, `SFC-SCHEMA-006`), `time_bound`, `time_between` and `interval` (`SFC-SCHEMA-009`) are checked by the reference layer, and `x-sf-behaviour` by the behaviour registry. `tests/StadensFall.Content.Tests/TimeFormTests.cs` covers them with a test-only kind.
+
+**Engine version (Owner decision, 2026-12-28).** The provisional internal engine version 0.2.0 is `EngineProfile.DevelopmentVersion` in `StadensFall.Content.Loading`, the single authoritative place. The content tool takes it from there and the tests take it from there (a test fails if a second literal appears in `src` or `tools`). The game host takes it from the same place when it references the Content project. The profile registers no capability by default, so a package that requires one is rejected with `SFC-DEP-005`.
 
 ---
 
@@ -341,7 +422,7 @@ Compatibility is declared by the **publisher of the dependency** and requested b
 - So a newer revision is accepted only if its own manifest says that it remains compatible with the revision the dependent was built against.
 - **Resolution.** For one resolved content set, each package ID resolves to exactly one revision: the highest installed revision that satisfies every constraint placed on it by all packages in the closure. If none exists the result is `SFC-DEP-002` (single constraint) or `SFC-DEP-003` (constraints that conflict), naming the requiring packages. The choice does not depend on discovery order.
 - Case start then records the exact choice in the Content_Lock. Later resolution of that case never repeats the search (R22.2).
-- **Declared compatibility is verified, not trusted.** The `Release` validator checks a declaration `backward_compatible_since = k` (with `k < revision`) against the published revision `k` of the same package: every identifier defined in revision `k` must still exist in this revision with the same kind (`SFC-REF-008`), and every published package that depends on the package at a revision in `[k, revision)` must still validate against this revision. A declaration that fails is `SFC-DEP-009`. Without a declaration (`backward_compatible_since = revision`) nothing older is ever accepted. The declaration is a statement by the publisher and the validator is the evidence. A revision number is never the evidence.
+- **Declared compatibility is verified, not trusted.** The `Release` validator checks a declaration `backward_compatible_since = k` (with `k < revision`) against the published revision `k` of the same package: every identifier defined in revision `k` must still exist in this revision with the same kind (`SFC-REF-008`), and every published package that depends on the package at a revision in `[k, revision)` must still validate against this revision. A declaration that fails is `SFC-DEP-009`. **Implemented at task 2.9** (`RevisionCompatibility` and `ContentValidator`, no Content_Lock needed): one `SFC-REF-008` per identifier of revision `k` that is missing or has another kind in this revision (naming both revisions), and one `SFC-DEP-009` for the declaration. When revision `k` is not installed the declaration cannot be verified, which is `SFC-DEP-009` in the `Release` profile only. The second half (`DependentCompatibility`, Owner decision 2026-12-28) does not depend on the resolver's selection. For every installed revision D of a package and every dependency of D on a package P, every installed revision r of P with r above the `min_revision` that satisfies the declared range (within `max_revision`, and `r.backward_compatible_since` not above `min_revision`) is a claim, and D is validated against r: if a reference of D no longer resolves, `SFC-DEP-009` names both packages and revisions. D is checked whether or not the resolver selected it or r (an older dependent revision, a revision shadowed by a still newer one, or a dependent with an unrelated unsatisfiable dependency are all checked; that dependency is left out of the trial closure). Only the pair in which both were selected is skipped, because the reference layer has already checked it. A finding that the dependent already has against the oldest revision its range admits is not blamed on r. A revision that the declared range excludes, or that declares nothing, makes no claim. Lock-dependent checks (`SFC-HIST-007`, `SFC-HIST-009` adoption, resolution under a lock) are task 2.18. Without a declaration (`backward_compatible_since = revision`) nothing older is ever accepted. The declaration is a statement by the publisher and the validator is the evidence. A revision number is never the evidence.
 
 ### 4.4 Engine and capability compatibility
 
@@ -537,7 +618,7 @@ Derived in Core without zone logic (`CivilTimeRulesExtensions`): `ToLocal(instan
 
 **Cross-platform identity.** The adapter reads only its embedded resource and runs no operating-system zone code. The same tests run in CI on ubuntu-24.04 and locally on Windows. **At the end of task 2.4 only the Windows run exists.** The identity on Linux is verified when CI runs after an Owner-authorised push, not before.
 
-**Deferred.** ISO 8601 parsing and canonical printing of exact timestamps and the authored JSON forms (2.8, 2.11); diagnostics mapping (2.8, 2.9); `time_bound`/`interval` JSON (2.8); World_Clock, rates and rounding (6.1); retention of old data files for supported saves (M03-W01 and before M12).
+**Deferred.** ISO 8601 parsing and canonical printing of exact timestamps and the authored JSON forms (2.8, 2.11); diagnostics mapping (2.8, 2.9); `time_bound`/`interval` JSON (schemas and checks at 2.9, section 3.10); World_Clock, rates and rounding (6.1); retention of old data files for supported saves (M03-W01 and before M12).
 
 ### 7.4 Authored syntax in JSON (proposed)
 
@@ -790,7 +871,7 @@ Every diagnostic is a value with these members (English, developer facing. Playe
 | `SFC-REF-005` | error | Reserved namespace misuse |
 | `SFC-REF-006` | error | Generated identifier (`gen:`) in authored content |
 | `SFC-REF-007` | info | Optional reference absent |
-| `SFC-REF-008` | error | Identifier changed kind compared with the previous published revision |
+| `SFC-REF-008` | error | Identifier missing, or changed kind, compared with the declared-compatible earlier revision of the same package (section 4.3, task 2.9) |
 | `SFC-DEP-001` | error | Missing required dependency |
 | `SFC-DEP-002` | error | No installed revision satisfies a constraint (section 4.3) |
 | `SFC-DEP-003` | error | Conflicting constraints on one package (names every requirer) |
@@ -809,6 +890,30 @@ Every diagnostic is a value with these members (English, developer facing. Playe
 | `SFC-HIST-007` | error | A correction would change a locked deadline |
 | `SFC-HIST-008` | error | Supported revisions of an entry shrank |
 | `SFC-HIST-009` | error | Campaign revision cannot be adopted by the career at the transition (section 8.7, names the cause) |
+| `SFC-REF-009` | error | Authored identity on an entity with provenance `RuntimeGenerated` (section 3.7, assigned at 2.9) |
+| `SFC-REF-010` | error | `gen:` identity on an entity whose provenance is not `RuntimeGenerated` (section 3.7, assigned at 2.9) |
+| `SFC-REF-011` | error | Template identifier used where an entity identifier is required (section 3.7, assigned at 2.9) |
+| `SFC-DEP-010` | error | A typed behaviour needs a capability that the manifest does not list in `required_capabilities` (assigned at 2.9) |
+| `SFC-SCEN-001` | error | `ContraryTo` on an entry that is not an authored lie (section 3.8, assigned at 2.9) |
+| `SFC-SCEN-002` | error | `KnowledgeExemption` on an entry of mode Observation (section 3.8, assigned at 2.9) |
+| `SFC-SCEN-003` | error | Finding of the consistency check of R9.10 (`PniConsistency`, assigned at 2.9). Not run on content yet: the knowledge and belief states of a character have no content form (task 2.16) |
+| `SFC-SCEN-004` | error | `KnowledgeExemption`: the cover story does not cover every listed assertion of its entry (section 3.8, task 2.9) |
+| `SFC-SCEN-005` | error | An entry with a `KnowledgeExemption` asserts a protected proposition (section 3.8, design D14, task 2.9) |
+| `SFC-SCEN-006` | error | Protected proposition outside a protected entry point of a mystery package, or a public one inside it (design D14, task 2.9) |
+| `SFC-SCEN-007` | error | Cover story not scoped to the one entry that uses it, or covering assertions that the entry does not list (section 3.8, task 2.9) |
+| `SFC-SCEN-012` | error | Person with an attribute set and also `attributes_unknown` (section 3.7, task 2.9) |
+| `SFC-SCEN-013` | error | Attribute vocabulary invalid: range with `min` above `max`, step not positive (section 3.7, task 2.9) |
+| `SFC-SCEN-020` | error | `fixed` control on a property without a value (section 3.9) |
+| `SFC-SCEN-021` | error | `constrained` control with an invalid constraint (section 3.9) |
+| `SFC-SCEN-022` | error | `excluded`, `intentionally_absent` or `intentionally_unknown` property that carries a generated value (section 3.9) |
+| `SFC-SCEN-023` | error | `intentionally_unknown` property whose value is not `Known.Unknown` (section 3.9) |
+| `SFC-SCEN-024` | error | A fixed fact and a generation permission conflict (R23.5, section 3.9); also `attributes_unknown` together with controls |
+| `SFC-SCEN-025` | error | Property of effective relevance case-relevant or protected (section 3.9a) without an explicit generation control (R23.3, section 3.9) |
+| `SFC-SCEN-026` | error | A `background` classification at a more specific or case-scoped level would downgrade a `protected` one (section 3.9a) |
+| `SFC-SCEN-027` | error | `intentionally_absent` property whose value is not the explicit absence `Known.Absent` (R23.1, section 3.9) |
+| `SFC-SCEN-028` | error | `case_relevance` overlay not in the package of the mystery it is scoped to (section 3.9a) |
+| `SFC-SCEN-010` | error | Person without a semantic attribute set that is not explicitly marked Unknown (section 3.7, assigned at 2.9) |
+| `SFC-SCEN-011` | error | Known attribute value outside the content-defined vocabulary; names attribute, value and vocabulary (section 3.7, assigned at 2.9) |
 | `SFC-SAVE-001` | error | Generated identity not valid in this save branch, or conflicting branch counter ranges on load or merge (section 3.4.1, provisional until M03-W01) |
 
 SCEN and WORLD codes and the remaining SAVE codes are added by tasks 2.9 (initial scenario checks), 2.16 and later. Generation-control and historical-contradiction codes (R19.5, R23) are added by tasks 2.9 and 2.16 in the same `SFC-<LAYER>-<nnn>` form.
@@ -833,7 +938,7 @@ Diagnostics are sorted by `(package_id, revision, file, pointer, code)`, ordinal
 | 2.13 Property 6 | Sections 4.6, 7.6 |
 | 2.14 Property 7 | Sections 7.7, 8 |
 | 2.17 Property 36 | Sections 2.4, 4.2 to 4.4 |
-| 2.18 ContentLock, 2.19 Property 8 | Sections 4.5, 4.6, 8.6, 8.7 |
+| 2.18 ContentLock, 2.19 Property 8 | Sections 4.5, 4.6, 8.6, 8.7. Lock-dependent diagnostics: `SFC-HIST-007` (locked deadline), `SFC-HIST-009` (adoption at a transition), `SFC-DEP-008` (locked revision unavailable) |
 | 4.2 durable lock, 4.17 Transition_Service | Sections 4.6, 8.6 |
 | 6.1 World_Clock (M05) | Sections 7.2, 7.7, 7.9 |
 

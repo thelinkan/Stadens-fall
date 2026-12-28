@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:template",
+  "$comment": "An authored template (contracts 3.7, category 3). A template is not an entity: it is never valid where an entity reference is required (SFC-REF-011). An instance created from it has its own identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "applies_to"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "template" },
+    "applies_to": { "enum": ["person", "location", "building", "premises", "object", "vehicle", "garment", "record", "household", "business"] }
+  }
+}

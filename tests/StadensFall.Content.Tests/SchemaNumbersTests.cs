@@ -17,7 +17,7 @@ public class SchemaNumbersTests
 
     private static IReadOnlyList<Diagnostic> Check(string personMembers)
     {
-        var root = TestSupport.Parse($$"""{"definitions":[{"id":"t:p/a","kind":"person",{{personMembers}}}]}""");
+        var root = TestSupport.Parse($$"""{"definitions":[{"id":"t:p/a","kind":"object",{{personMembers}}}]}""");
         return Numbers.CheckDefinitionFile(root, SchemaIds.Definitions, DiagnosticLocation.None);
     }
 
@@ -80,7 +80,7 @@ public class SchemaNumbersTests
     [InlineData("Infinity")]
     public void Tokens_outside_the_grammar_are_rejected_by_the_reader_for_every_field(string token)
     {
-        var read = ContentJsonReader.Read(TestSupport.Bytes($$"""{"definitions":[{"id":"t:p/a","kind":"person","weight":{{token}}}]}"""));
+        var read = ContentJsonReader.Read(TestSupport.Bytes($$"""{"definitions":[{"id":"t:p/a","kind":"object","weight":{{token}}}]}"""));
         Assert.False(read.IsSuccess);
         Assert.NotNull(read.Error);
     }
@@ -88,7 +88,7 @@ public class SchemaNumbersTests
     [Fact]
     public void Excess_fractional_digits_at_the_reader_are_schema_010_too()
     {
-        var read = ContentJsonReader.Read(TestSupport.Bytes("""{"definitions":[{"id":"t:p/a","kind":"person","precise":0.1234567891}]}"""));
+        var read = ContentJsonReader.Read(TestSupport.Bytes("""{"definitions":[{"id":"t:p/a","kind":"object","precise":0.1234567891}]}"""));
         Assert.Equal(DiagnosticCodes.SchemaNumberForm, read.Error!.Code);
     }
 

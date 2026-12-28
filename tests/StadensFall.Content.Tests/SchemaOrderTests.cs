@@ -58,7 +58,7 @@ public class SchemaOrderTests
     [Fact]
     public void The_definitions_array_is_a_set_ordered_by_id_and_so_never_by_file_position()
     {
-        var printed = PrintDefinitions(Embedded, """{"definitions":[{"id":"t:p/c","kind":"person"},{"id":"t:p/a","kind":"person"},{"id":"t:p/b","kind":"person"}]}""");
+        var printed = PrintDefinitions(Embedded, """{"definitions":[{"id":"t:p/c","kind":"object"},{"id":"t:p/a","kind":"object"},{"id":"t:p/b","kind":"object"}]}""");
         Assert.Equal("t:p/a,t:p/b,t:p/c", Names(printed, "id"));
     }
 
@@ -66,7 +66,7 @@ public class SchemaOrderTests
     public void A_kind_schema_marks_set_arrays_for_sorting_and_leaves_ordered_arrays_alone()
     {
         var printed = PrintDefinitions(WithKinds, """
-            {"definitions":[{"id":"t:p/a","kind":"person",
+            {"definitions":[{"id":"t:p/a","kind":"object",
               "tags":["c","a","b"],
               "links":[{"id":"z"},{"id":"m"},{"id":"a"}],
               "steps":["third","first","second"]}]}
@@ -80,12 +80,12 @@ public class SchemaOrderTests
     [Fact]
     public void An_array_that_the_schema_does_not_mark_keeps_its_order_and_so_does_an_array_without_any_schema()
     {
-        var printed = PrintDefinitions(WithKinds, """{"definitions":[{"id":"t:p/a","kind":"person","unmarked":["c","a","b"],"free":["z","y","x"]}]}""");
+        var printed = PrintDefinitions(WithKinds, """{"definitions":[{"id":"t:p/a","kind":"object","unmarked":["c","a","b"],"free":["z","y","x"]}]}""");
         Assert.Contains("\"c\",\n", printed, StringComparison.Ordinal);
         Assert.True(printed.IndexOf("\"c\"", StringComparison.Ordinal) < printed.IndexOf("\"a\"", StringComparison.Ordinal));
         Assert.True(printed.IndexOf("\"z\"", StringComparison.Ordinal) < printed.IndexOf("\"y\"", StringComparison.Ordinal));
 
-        var noKind = PrintDefinitions(Embedded, """{"definitions":[{"id":"t:p/a","kind":"person","tags":["c","a","b"]}]}""");
+        var noKind = PrintDefinitions(Embedded, """{"definitions":[{"id":"t:p/a","kind":"object","tags":["c","a","b"]}]}""");
         Assert.True(noKind.IndexOf("\"c\"", StringComparison.Ordinal) < noKind.IndexOf("\"a\"", StringComparison.Ordinal), "no kind schema: order is preserved, never guessed");
     }
 
@@ -94,7 +94,7 @@ public class SchemaOrderTests
     {
         var printed = PrintDefinitions(WithKinds, """
             {"definitions":[
-              {"id":"t:p/a","kind":"person","tags":["b","a"]},
+              {"id":"t:p/a","kind":"object","tags":["b","a"]},
               {"id":"t:p/b","kind":"location","tags":["b","a"]}
             ]}
             """);
@@ -107,8 +107,8 @@ public class SchemaOrderTests
     [Fact]
     public void Sorting_is_by_UTF8_bytes_and_stable_for_equal_keys()
     {
-        var printed = PrintDefinitions(WithKinds, """{"definitions":[{"id":"t:p/a","kind":"person","tags":["ö","z","a","\ud83d\ude00","\uff5e"]}]}""");
-        Assert.Equal(["a", "z", "ö", "\uff5e", "\ud83d\ude00"], System.Text.RegularExpressions.Regex.Matches(printed, "^        \"(.*?)\",?$", System.Text.RegularExpressions.RegexOptions.Multiline).Select(m => m.Groups[1].Value));
+        var printed = PrintDefinitions(WithKinds, """{"definitions":[{"id":"t:p/a","kind":"object","tags":["Ã¶","z","a","\ud83d\ude00","\uff5e"]}]}""");
+        Assert.Equal(["a", "z", "Ã¶", "\uff5e", "\ud83d\ude00"], System.Text.RegularExpressions.Regex.Matches(printed, "^        \"(.*?)\",?$", System.Text.RegularExpressions.RegexOptions.Multiline).Select(m => m.Groups[1].Value));
     }
 
     // ---- campaign sequence: order is meaning -------------------------------------------------------------------------
@@ -148,7 +148,7 @@ public class SchemaOrderTests
     [Fact]
     public void A_set_array_that_is_not_sorted_is_a_format_finding_and_an_ordered_array_is_never_one()
     {
-        var unsortedSet = """{"definitions":[{"id":"t:p/a","kind":"person","tags":["b","a"]}]}""";
+        var unsortedSet = """{"definitions":[{"id":"t:p/a","kind":"object","tags":["b","a"]}]}""";
         var (source, _) = new TestPackage("test:pkg/set", PackageType.TownBase).WithRawDefinitions(unsortedSet + "\n").Build();
         // The raw text is not canonical (not pretty-printed), so a format finding exists in any case. Compare with the canonical text.
         var canonical = PrintDefinitionsFileFor(unsortedSet);
@@ -166,7 +166,7 @@ public class SchemaOrderTests
     [Fact]
     public void A_set_of_objects_with_an_element_that_lacks_the_key_is_reported_and_does_not_crash_the_loader()
     {
-        var json = """{"definitions":[{"id":"t:p/a","kind":"person","links":[{"amount":1},{"id":"b"}]}]}""";
+        var json = """{"definitions":[{"id":"t:p/a","kind":"object","links":[{"amount":1},{"id":"b"}]}]}""";
         var (source, _) = new TestPackage("test:pkg/nokey", PackageType.TownBase).WithRawDefinitions(json).Build();
         var result = TestSupport.LoaderWithTestKinds().Load(source);
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.SchemaViolation && d.Message.Contains("canonical order", StringComparison.Ordinal));
@@ -194,7 +194,7 @@ public class SchemaOrderTests
         var catalogue = SchemaCatalogue.FromEmbedded(1).Combine(SchemaCatalogue.FromDocuments(
         [
             """
-            {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:stadensfall:content:v1:kind:person","type":"object","additionalProperties":true,
+            {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:stadensfall:content:v1:kind:object","type":"object","additionalProperties":true,
              "$defs":{"names":{"type":"array","x-sf-array":"set","items":{"type":"string"}}},
              "properties":{
                "viaRef":{"$ref":"#/$defs/names"},
@@ -203,7 +203,7 @@ public class SchemaOrderTests
                   {"type":"array","x-sf-array":"ordered","items":{"type":"string"}}]}}}
             """,
         ]));
-        var printed = PrintDefinitions(new SchemaOrder(catalogue), """{"definitions":[{"id":"t:p/a","kind":"person","viaRef":["b","a"],"conflict":["b","a"]}]}""");
+        var printed = PrintDefinitions(new SchemaOrder(catalogue), """{"definitions":[{"id":"t:p/a","kind":"object","viaRef":["b","a"],"conflict":["b","a"]}]}""");
         var viaRef = printed.IndexOf("\"viaRef\"", StringComparison.Ordinal);
         var conflict = printed.IndexOf("\"conflict\"", StringComparison.Ordinal);
         Assert.True(printed.IndexOf("\"a\"", viaRef, StringComparison.Ordinal) < printed.IndexOf("\"b\"", viaRef, StringComparison.Ordinal), "a $ref to a set is sorted");

@@ -34,4 +34,7 @@ public interface ISchemaValidator
     /// (contracts 5.1). An unknown schema id is a programming error and throws <see cref="ArgumentException"/>.
     /// </summary>
     SchemaValidationOutcome Validate(string schemaId, ReadOnlyMemory<byte> utf8Json);
+
+    /// <summary>True when the validator holds a schema with this <c>$id</c> (for example the schema of a definition kind, <see cref="SchemaIds.ForKind"/>).</summary>
+    bool HasSchema(string schemaId);
 }

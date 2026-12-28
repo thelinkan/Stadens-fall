@@ -98,12 +98,15 @@ Runtime generation is not the same as runtime dialogue. The dialogue system expr
 | Fixed | An explicitly chosen value or relationship. | A known resident lived in a specific flat at a specified date. |
 | Constrained | A value may be generated only within an allowed range or set. | An ordinary item of furniture must fit a particular space and period. |
 | Generated | The generator selects a value under shared validity rules. | A background resident's name or harmless preference. |
-| Excluded | A value, entity, event or category must not be generated in the given context. | A relevant hotel room cannot be assigned to an unrelated guest during a fixed booking. |
-| Intentionally absent or unknown | The content explicitly represents absence or uncertainty; generation must not fill it as though it were merely missing. | A person was away, or a particular historical detail is not known to a witness. |
+| Excluded | A value, entity, event or category must not be generated in the given context. Excluded prohibits generation only; it does not by itself establish a known absence or unknown information. | A relevant hotel room cannot be assigned to an unrelated guest during a fixed booking. |
+| Intentionally absent | The content explicitly records a known absence; generation must not fill the value. | A person has no vehicle, or was away at the relevant time. |
+| Intentionally unknown | The content explicitly preserves uncertainty; generation must not invent a value. | A particular historical detail is not known to a witness. |
 
-These are conceptual controls rather than a required file schema. The distinction between an unspecified value and an explicitly absent or unknown value is important.
+These are conceptual controls rather than a required file schema. The distinction between an unspecified value and an explicitly absent or unknown value is important. Intentionally absent and intentionally unknown are two separate controls (Owner decision 2026-12-28; [Content Contracts](content-contracts.md) §3.9).
 
 Generation permissions may apply to an entity, attribute, location, interval, event or set of relationships. A partially authored person does not become an unrestricted generated person merely because some appearance details were left unspecified.
+
+The absence of an explicit generation control never grants unrestricted generation permission. A permission may be inherited only from an explicitly authorised template, catalogue or category rule, and never overrides a fixed, protected or otherwise restricted value (Owner decision 2026-12-28; sources and validation are defined with runtime generation). Relevance to a case is a default of the person that may be refined per case and per property. The effective relevance is the most restrictive of the levels, protected relevance is never downgraded, relevance is separate from disclosure permissions, and it is never shown to the player ([Content Contracts](content-contracts.md) §3.9a).
 
 ### 3.2 Dependency and impact
 

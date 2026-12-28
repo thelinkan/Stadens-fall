@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:campaign_sequence",
+  "$comment": "Closed schema of the official campaign sequence (contracts section 8.3). Position in 'entries' is the case order and is stored nowhere else. 'entries' is deliberately not 'required' here: a missing or empty list is reported by the campaign validator as SFC-HIST-005. The references 'mystery' and 'package' are checked by the campaign validator against the installed packages (a campaign package has no dependency edges, contracts 8.2), so they carry no x-sf-ref annotation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "campaign_sequence" },
+    "entries": {
+      "type": "array",
+      "maxItems": 1000,
+      "x-sf-array": "ordered",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mystery", "package", "supported_revisions"],
+        "properties": {
+          "mystery": { "type": "string", "maxLength": 128 },
+          "package": { "type": "string", "maxLength": 128 },
+          "supported_revisions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "x-sf-array": "ordered",
+            "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/revision" }
+          }
+        }
+      }
+    }
+  }
+}

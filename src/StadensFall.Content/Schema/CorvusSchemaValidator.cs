@@ -53,6 +53,8 @@ public sealed class CorvusSchemaValidator : ISchemaValidator
     /// <summary>True when file system and network resolution of referenced schemas is allowed. Always false.</summary>
     public bool AllowsExternalResolution => _options.AllowFileSystemAndHttpResolution;
 
+    public bool HasSchema(string schemaId) => _catalogue.TryGetDocument(schemaId, out _);
+
     public SchemaValidationOutcome Validate(string schemaId, ReadOnlyMemory<byte> utf8Json)
     {
         var schema = Compile(schemaId);

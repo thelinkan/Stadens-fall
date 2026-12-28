@@ -165,11 +165,19 @@
       "stadensfall.contenttool": {
         "type": "Project",
         "dependencies": {
-          "StadensFall.Content": "[1.0.0, )"
+          "StadensFall.Content": "[1.0.0, )",
+          "StadensFall.Time": "[1.0.0, )"
         }
       },
       "stadensfall.core": {
         "type": "Project"
+      },
+      "stadensfall.time": {
+        "type": "Project",
+        "dependencies": {
+          "NodaTime": "[3.3.7, )",
+          "StadensFall.Core": "[1.0.0, )"
+        }
       },
       "Corvus.Text.Json.Validator": {
         "type": "CentralTransitive",

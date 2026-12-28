@@ -1,0 +1,53 @@
+{
+  "definitions": [
+    {
+      "covers": [
+        {
+          "polarity": "affirms",
+          "proposition": "test:prop/anna-was-home"
+        }
+      ],
+      "entry": "test:pni/anna-alibi",
+      "id": "test:cover/anna-alibi",
+      "kind": "cover_story"
+    },
+    {
+      "asserts": [
+        {
+          "polarity": "affirms",
+          "proposition": "test:prop/anna-was-home"
+        }
+      ],
+      "authorship": "authored_by_mystery",
+      "condition": {
+        "parameters": {},
+        "type": "interview_held"
+      },
+      "contrary_to": [
+        "test:prop/real-culprit"
+      ],
+      "id": "test:pni/anna-alibi",
+      "kind": "narrative_entry",
+      "knowledge_exemption": "test:cover/anna-alibi",
+      "mode": "intentionally_contrary_to_belief",
+      "permission": "disclose",
+      "person": "test:person/anna",
+      "topic": "test:prop/anna-was-home"
+    },
+    {
+      "authorship": "authored_by_mystery",
+      "id": "test:pni/bertil-silent",
+      "kind": "narrative_entry",
+      "mode": "omission",
+      "permission": "withhold",
+      "person": "test:person/bertil",
+      "topic": "test:prop/anna-was-home"
+    },
+    {
+      "id": "test:prop/anna-was-home",
+      "kind": "proposition",
+      "note": "Anna says that she was at home.",
+      "visibility": "public"
+    }
+  ]
+}

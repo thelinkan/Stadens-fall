@@ -157,7 +157,9 @@ public class SchemaLayerTests
     public void The_schemas_of_version_1_are_embedded_in_the_assembly_and_match_the_files_in_the_repository()
     {
         var catalogue = SchemaCatalogue.FromEmbedded(1);
-        Assert.Equal(new[] { SchemaIds.Defs, SchemaIds.Definitions, SchemaIds.Manifest }.Order(StringComparer.Ordinal), catalogue.Ids.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            new[] { SchemaIds.Defs, SchemaIds.Definitions, SchemaIds.Manifest }.Concat(new[] { "campaign_sequence", "mystery", "person", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance", "template" }.Select(k => SchemaIds.ForKind(k))).Order(StringComparer.Ordinal),
+            catalogue.Ids.Order(StringComparer.Ordinal));
         foreach (var file in Directory.EnumerateFiles(Path.Combine(TestSupport.RepositoryRoot(), "schemas", "content", "v1"), "*.schema.json"))
         {
             var parsed = TestSupport.Parse(File.ReadAllText(file));
@@ -203,12 +205,13 @@ public class SchemaLayerTests
     }
 
     [Fact]
-    public void The_definition_kinds_of_the_envelope_schema_equal_EntityKindNames_plus_campaign_sequence()
+    public void The_definition_kinds_of_the_envelope_schema_equal_EntityKindNames_plus_the_non_entity_kinds()
     {
         var definitions = TestSupport.Parse(File.ReadAllText(Path.Combine(TestSupport.RepositoryRoot(), "schemas", "content", "v1", "definitions.schema.json")));
         var kinds = definitions.GetObject("properties")!.GetObject("definitions")!.GetObject("items")!.GetObject("properties")!.GetObject("kind")!
             .GetArray("enum")!.Items.Cast<ContentJsonString>().Select(s => s.Value).Order(StringComparer.Ordinal);
-        var expected = EntityKindNames.All.Select(EntityKindNames.ToContentName).Append("campaign_sequence").Order(StringComparer.Ordinal);
+        var expected = EntityKindNames.All.Select(EntityKindNames.ToContentName)
+            .Concat(["campaign_sequence", "template", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance"]).Order(StringComparer.Ordinal);
         Assert.Equal(expected, kinds);
     }
 }

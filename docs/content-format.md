@@ -471,7 +471,7 @@ An expansion adding ten clothing models makes them available to eligible future 
 
 ### 9.2 Authored generation controls
 
-The content format needs a representation of the controls in [Procedural Generation](procedural-generation.md): fixed, constrained, generatable, excluded and intentionally absent or unknown values.
+The content format needs a representation of the controls in [Procedural Generation](procedural-generation.md): fixed, constrained, generatable, excluded, intentionally absent and intentionally unknown values as distinct meanings (Owner decision 2026-12-28; [Content Contracts](content-contracts.md) §3.9).
 
 A missing property, an explicit null/absence, an unknown historical value and a permission to generate are distinct meanings. The adopted schema must express them unambiguously.
 

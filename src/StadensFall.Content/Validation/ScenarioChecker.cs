@@ -1,0 +1,531 @@
+using System.Globalization;
+using StadensFall.Content.Diagnostics;
+using StadensFall.Content.Json;
+using StadensFall.Content.Loading;
+using StadensFall.Content.Manifest;
+using StadensFall.Content.Validation.Semantics;
+using StadensFall.Core.Identity;
+using StadensFall.Core.Information;
+using StadensFall.Core.Time;
+
+namespace StadensFall.Content.Validation;
+
+/// <summary>
+/// The scenario layer (<c>SFC-SCEN</c>, contracts 3.7 to 3.9, task 2.9). It reads the definitions of the kinds <c>person</c>, <c>attribute_vocabulary</c>,
+/// <c>proposition</c>, <c>narrative_entry</c>, <c>cover_story</c> and <c>case_relevance</c>, converts them to the domain types of Core (<see cref="SemanticAttributes"/>,
+/// <see cref="PniEntry"/>), and applies the pure rules of <c>StadensFall.Content.Validation.Semantics</c>: identity versus provenance, physical attributes against the
+/// content-defined vocabulary, generation controls and generation relevance (contracts 3.9, 3.9a), permitted narrative information and cover stories, and the placement of protected propositions (design D14).
+/// It runs on the chosen revision of every package only, after the reference layer: an unresolved reference is already reported there, and the rule that
+/// needs the target is then skipped (a failure in a layer suppresses only the checks that need its output, contracts 6).
+/// </summary>
+internal sealed class ScenarioChecker(ReferenceContext references)
+{
+    private static readonly string[] AttributeNames = ["birth", "height_cm", "weight_kg", "eye_colour", "hair_colour", "hairstyle", "shoe_size"];
+
+    public void Check(LoadedPackage package, DiagnosticCollector sink)
+    {
+        foreach (var definition in package.Definitions)
+        {
+            var run = new Run(references, package, definition, sink);
+            switch (definition.Kind)
+            {
+                case "person":
+                    run.Person();
+                    break;
+                case "attribute_vocabulary":
+                    run.Vocabulary();
+                    break;
+                case "proposition":
+                    run.Proposition();
+                    break;
+                case "narrative_entry":
+                    run.NarrativeEntry();
+                    break;
+                case "case_relevance":
+                    run.CaseRelevance();
+                    break;
+            }
+        }
+    }
+
+    private sealed class Run(ReferenceContext references, LoadedPackage package, LoadedDefinition definition, DiagnosticCollector sink)
+    {
+        private ContentJsonObject Body => definition.Body;
+
+        private DiagnosticLocation Where(string pointer = "") =>
+            new(package.Manifest.PackageId.Value, package.Manifest.Revision, definition.File, definition.Pointer + pointer, definition.Id.Value);
+
+        private void Add(IEnumerable<Diagnostic> diagnostics) => sink.AddRange(diagnostics);
+
+        // ---- attribute vocabulary ---------------------------------------------------------------------------------------------------
+
+        public void Vocabulary()
+        {
+            foreach (var name in new[] { "height_cm", "weight_kg" })
+            {
+                if (Body.GetObject(name) is { } range && range.Get("min") is ContentJsonNumber min && range.Get("max") is ContentJsonNumber max && min.AsInt64() > max.AsInt64())
+                {
+                    sink.Add(Diagnostic.Create(DiagnosticCodes.ScenVocabularyInvalid, $"Vocabulary '{definition.Id}': {name} has min {min.Token} above max {max.Token}.", Where("/" + name)));
+                }
+            }
+
+            if (Body.GetObject("shoe_size") is { } shoe && shoe.Get("min") is ContentJsonNumber lo && shoe.Get("max") is ContentJsonNumber hi && shoe.Get("step") is ContentJsonNumber step)
+            {
+                if (lo.AsDecimal() > hi.AsDecimal())
+                {
+                    sink.Add(Diagnostic.Create(DiagnosticCodes.ScenVocabularyInvalid, $"Vocabulary '{definition.Id}': shoe_size has min {lo.Token} above max {hi.Token}.", Where("/shoe_size")));
+                }
+
+                if (step.AsDecimal() <= 0)
+                {
+                    sink.Add(Diagnostic.Create(DiagnosticCodes.ScenVocabularyInvalid, $"Vocabulary '{definition.Id}': the shoe_size step must be positive.", Where("/shoe_size/step")));
+                }
+            }
+        }
+
+        private PersonAttributeVocabulary? ReadVocabulary(string id)
+        {
+            if (references.Find(id) is not { Kind: "attribute_vocabulary" } found)
+            {
+                return null;
+            }
+
+            var b = found.Body;
+            IEnumerable<string> Strings(string name) => b.GetArray(name)?.Items.OfType<ContentJsonString>().Select(s => s.Value) ?? [];
+            if (b.GetObject("height_cm") is not { } h || b.GetObject("weight_kg") is not { } w || b.GetObject("shoe_size") is not { } s
+                || h.Get("min") is not ContentJsonNumber hMin || h.Get("max") is not ContentJsonNumber hMax
+                || w.Get("min") is not ContentJsonNumber wMin || w.Get("max") is not ContentJsonNumber wMax
+                || s.Get("min") is not ContentJsonNumber sMin || s.Get("max") is not ContentJsonNumber sMax || s.Get("step") is not ContentJsonNumber sStep
+                || sStep.AsDecimal() <= 0)
+            {
+                return null; // an invalid vocabulary is reported as SFC-SCEN-013 where it is defined
+            }
+
+            return new PersonAttributeVocabulary(
+                id,
+                Strings("eye_colours"),
+                Strings("hair_colours"),
+                Strings("hairstyles"),
+                new IntRange((int)hMin.AsInt64(), (int)hMax.AsInt64()),
+                new IntRange((int)wMin.AsInt64(), (int)wMax.AsInt64()),
+                new SteppedDecimalRange(sMin.AsDecimal(), sMax.AsDecimal(), sStep.AsDecimal()));
+        }
+
+        // ---- proposition (protected information placement, design D14) --------------------------------------------------------------------
+
+        public void Proposition()
+        {
+            var isProtected = Body.GetString("visibility") == "protected";
+            var inProtectedPath = definition.File.StartsWith("protected/", StringComparison.Ordinal);
+            if (isProtected && !(inProtectedPath && package.Manifest.PackageType == PackageType.Mystery))
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenProtectedPlacement,
+                    $"The protected proposition '{definition.Id}' is in '{definition.File}'. Protected mystery truth lives under a protected entry point of a mystery package, with its own access path (design D14).",
+                    Where("/visibility")));
+            }
+            else if (!isProtected && inProtectedPath)
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenProtectedPlacement,
+                    $"The public proposition '{definition.Id}' is in the protected entry point '{definition.File}'. Public and protected content use separate access paths (design D14).",
+                    Where("/visibility")));
+            }
+        }
+
+        // ---- narrative entry and cover story (contracts 3.8) ------------------------------------------------------------------------------
+
+        public void NarrativeEntry()
+        {
+            if (!TryBuildEntry(out var entry))
+            {
+                return;
+            }
+
+            Add(NarrativeRules.Check(entry, Where()));
+            if (entry.KnowledgeExemption is { } exemption && references.Find(exemption.Value) is { Kind: "cover_story" } found && ReadCoverStory(found) is { } story)
+            {
+                var storyWhere = new DiagnosticLocation(found.Sources[0].PackageId, found.Sources[0].Revision, found.Sources[0].File, found.Sources[0].Pointer, found.Id.Value);
+                Add(NarrativeRules.CheckExemption(entry, story, p => IsProtected(p.Id.Value), Where("/knowledge_exemption"), storyWhere));
+            }
+        }
+
+        private bool IsProtected(string proposition) => references.Find(proposition) is { Kind: "proposition" } p && p.Body.GetString("visibility") == "protected";
+
+        private static CoverStory? ReadCoverStory(Resolution.ResolvedDefinition found)
+        {
+            if (found.Body.GetString("entry") is not { } entryText || !AuthoredId.Parse(entryText).IsSuccess)
+            {
+                return null;
+            }
+
+            return new CoverStory(found.Id, AuthoredId.Parse(entryText).Value, ReadAssertions(found.Body.GetArray("covers")));
+        }
+
+        private static List<Assertion> ReadAssertions(ContentJsonArray? array)
+        {
+            var result = new List<Assertion>();
+            foreach (var item in array?.Items.OfType<ContentJsonObject>() ?? [])
+            {
+                if (item.GetString("proposition") is { } text && AuthoredId.Parse(text) is { IsSuccess: true } id)
+                {
+                    result.Add(new Assertion(new PropositionId(id.Value), item.GetString("polarity") == "denies" ? Polarity.Denies : Polarity.Affirms));
+                }
+            }
+
+            return result;
+        }
+
+        private bool TryBuildEntry(out PniEntry entry)
+        {
+            entry = null!;
+            if (AuthoredId.Parse(Body.GetString("person")) is not { IsSuccess: true } person
+                || AuthoredId.Parse(Body.GetString("topic")) is not { IsSuccess: true } topic)
+            {
+                return false;
+            }
+
+            var mode = Body.GetString("mode") switch
+            {
+                "observation" => AssertionMode.Observation,
+                "belief" => AssertionMode.Belief,
+                "report" => AssertionMode.Report,
+                "intentionally_contrary_to_belief" => AssertionMode.IntentionallyContraryToBelief,
+                "omission" => AssertionMode.Omission,
+                _ => (AssertionMode?)null,
+            };
+            if (mode is null)
+            {
+                return false;
+            }
+
+            var contraryTo = (Body.GetArray("contrary_to")?.Items.OfType<ContentJsonString>() ?? [])
+                .Select(s => AuthoredId.Parse(s.Value)).Where(p => p.IsSuccess).Select(p => new PropositionId(p.Value)).ToList();
+            AuthoredId? exemption = AuthoredId.Parse(Body.GetString("knowledge_exemption")) is { IsSuccess: true } e ? e.Value : null;
+            entry = new PniEntry(
+                new PniEntryId(definition.Id),
+                new Reference<PersonKind>(EntityId.Authored(EntityKind.Person, person.Value)),
+                new PropositionId(topic.Value),
+                mode.Value,
+                Body.GetString("permission") == "withhold" ? DisclosurePermission.Withhold : DisclosurePermission.Disclose,
+                Body.GetString("authorship") == "explicitly_allowed_by_mystery" ? PniAuthorship.ExplicitlyAllowedByMystery : PniAuthorship.AuthoredByMystery,
+                ReadAssertions(Body.GetArray("asserts")),
+                contraryTo: contraryTo,
+                knowledgeExemption: exemption);
+            return true;
+        }
+
+        // ---- person (contracts 3.7 and 3.9) ------------------------------------------------------------------------------------------------
+
+        public void Person()
+        {
+            var provenance = Body.GetString("provenance") switch
+            {
+                "reviewed_generated" => PersonProvenance.ReviewedGenerated,
+                "runtime_generated" => PersonProvenance.RuntimeGenerated,
+                _ => PersonProvenance.Authored,
+            };
+            var personId = EntityId.Authored(EntityKind.Person, definition.Id);
+            var generatedAttributes = (Body.GetArray("generated_attributes")?.Items.OfType<ContentJsonString>() ?? []).Select(s => s.Value).ToList();
+
+            // Identity versus provenance (3.7). A gen: identity never loads (SFC-REF-006 at the loader), so only the authored-identity rules can fire here.
+            Add(IdentityProvenanceRules.Check([new PersonIdentityDeclaration(personId, provenance, true, Where("/provenance"), generatedAttributes)]));
+            if (provenance == PersonProvenance.RuntimeGenerated)
+            {
+                return; // not authored content: the generator attaches its attributes (task 4.9)
+            }
+
+            var attributes = Body.GetObject("attributes");
+            var unknown = Body.Get("attributes_unknown") is ContentJsonBoolean { Value: true };
+            if (attributes is not null && unknown)
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenAttributesAndUnknown,
+                    $"Person '{definition.Id}' has an attribute set and also states that its attributes are unknown. Choose one (contracts 3.7).",
+                    Where("/attributes_unknown")));
+            }
+
+            if (unknown && Body.GetObject("generation") is not null)
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenFixedFactConflictsWithPermission,
+                    $"Person '{definition.Id}' states that its attributes are intentionally unknown and also declares generation controls for them. The statement already forbids generating or inferring them (R23.5).",
+                    Where("/generation"),
+                    [new RelatedLocation("attributes_unknown", Where("/attributes_unknown"))]));
+            }
+
+            PersonAttributeVocabulary? vocabulary = null;
+            if (attributes is not null)
+            {
+                if (Body.GetString("vocabulary") is not { } vocabularyId)
+                {
+                    sink.Add(Diagnostic.Create(
+                        DiagnosticCodes.RefMissing,
+                        $"The required reference 'vocabulary' of person '{definition.Id}' is missing. A person with attributes names the vocabulary that defines their allowed values.",
+                        Where("/vocabulary")));
+                }
+                else
+                {
+                    vocabulary = ReadVocabulary(vocabularyId);
+                }
+            }
+
+            var semantic = attributes is null ? null : BuildSemanticAttributes(attributes);
+            if (semantic is null || vocabulary is not null)
+            {
+                var record = new PersonAttributeRecord(personId, provenance, semantic, unknown, Where("/attributes"));
+                // Without attributes there is no value to compare, so any vocabulary will do for the presence check.
+                var effective = vocabulary ?? new PersonAttributeVocabulary(
+                    "(none)", [], [], [], new IntRange(0, 0), new IntRange(0, 0), new SteppedDecimalRange(0, 0, 1));
+                Add(PersonAttributeRules.Check([record], effective));
+            }
+
+            CheckRelevanceDowngrades();
+            if (attributes is not null && !unknown)
+            {
+                CheckControls(attributes, vocabulary, generatedAttributes);
+            }
+        }
+
+        // ---- generation relevance (contracts 3.9a) -----------------------------------------------------------------------------------------
+        // Relevance classifies generation only. Nothing here reads a disclosure permission, a narrative entry or a generation control mode.
+
+        private static GenerationRelevance? ReadRelevance(string? text) => text switch
+        {
+            "case_relevant" => GenerationRelevance.CaseRelevant,
+            "protected" => GenerationRelevance.Protected,
+            "background" => GenerationRelevance.Background,
+            _ => null,
+        };
+
+        private static IEnumerable<RelevanceDeclaration> Declarations(
+            ContentJsonObject body, Func<string, DiagnosticLocation> where, RelevanceLevel defaultLevel, RelevanceLevel propertyLevel, string attribute)
+        {
+            if (ReadRelevance(body.GetString("relevance")) is { } general)
+            {
+                yield return new RelevanceDeclaration(defaultLevel, general, where("/relevance"));
+            }
+
+            if (ReadRelevance(body.GetObject("attribute_relevance")?.GetString(attribute)) is { } specific)
+            {
+                yield return new RelevanceDeclaration(propertyLevel, specific, where("/attribute_relevance/" + attribute));
+            }
+        }
+
+        private IEnumerable<RelevanceDeclaration> PersonDeclarations(string attribute) =>
+            Declarations(Body, p => Where(p), RelevanceLevel.PersonDefault, RelevanceLevel.Property, attribute);
+
+        private void CheckRelevanceDowngrades()
+        {
+            foreach (var name in AttributeNames)
+            {
+                Add(RelevanceRules.CheckNoDowngrade(definition.Id.Value, name, [.. PersonDeclarations(name)]));
+            }
+        }
+
+        public void CaseRelevance()
+        {
+            if (references.Find(Body.GetString("person") ?? string.Empty) is not { Kind: "person" } person
+                || references.Find(Body.GetString("mystery") ?? string.Empty) is not { Kind: "mystery" } mystery)
+            {
+                return; // an unresolved or wrongly typed reference is already reported by the reference layer
+            }
+
+            var mysteryHere = mystery.Sources.Any(s => s.PackageId == package.Manifest.PackageId.Value && s.Revision == package.Manifest.Revision);
+            if (package.Manifest.PackageType != PackageType.Mystery || !mysteryHere)
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenRelevanceOverlayScope,
+                    $"The case-scoped relevance '{definition.Id}' is scoped to mystery '{mystery.Id}', which is not defined in this mystery package. A case-scoped classification lives in the package of the mystery it is scoped to (contracts 3.9a).",
+                    Where("/mystery")));
+            }
+
+            DiagnosticLocation PersonWhere(string pointer) =>
+                new(person.Sources[0].PackageId, person.Sources[0].Revision, person.Sources[0].File, person.Sources[0].Pointer + pointer, person.Id.Value);
+
+            var hasAttributes = person.Body.GetObject("attributes") is not null && person.Body.Get("attributes_unknown") is not ContentJsonBoolean { Value: true };
+            foreach (var name in AttributeNames)
+            {
+                var own = Declarations(person.Body, PersonWhere, RelevanceLevel.PersonDefault, RelevanceLevel.Property, name).ToList();
+                var overlay = Declarations(Body, p => Where(p), RelevanceLevel.CaseDefault, RelevanceLevel.CaseProperty, name).ToList();
+                if (overlay.Count == 0)
+                {
+                    continue;
+                }
+
+                // Findings about the person alone belong to the person. Only the ones that this overlay causes are reported here.
+                Add(RelevanceRules.CheckNoDowngrade(person.Id.Value, name, [.. own, .. overlay]).Where(d => d.Subject.EntityId == definition.Id.Value));
+
+                var wasRequired = RelevanceRules.RequiresControl(RelevanceRules.Effective(own));
+                var isRequired = RelevanceRules.RequiresControl(RelevanceRules.Effective([.. own, .. overlay]));
+                if (hasAttributes && isRequired && !wasRequired && person.Body.GetObject("generation")?.Get(name) is null)
+                {
+                    var raised = overlay.OrderByDescending(d => d.Relevance).First();
+                    sink.Add(Diagnostic.Create(
+                        DiagnosticCodes.ScenControlRequired,
+                        $"{person.Id} {name} is effectively {(RelevanceRules.Effective([.. own, .. overlay]) == GenerationRelevance.Protected ? "protected" : "case-relevant")} in mystery '{mystery.Id}' (case-scoped relevance) and has no explicit generation control. Permission to generate is never inferred from missing data (R23.3).",
+                        raised.Where,
+                        [new RelatedLocation("person", PersonWhere(string.Empty))]));
+                }
+            }
+        }
+        private void CheckControls(ContentJsonObject attributes, PersonAttributeVocabulary? vocabulary, List<string> generatedAttributes)
+        {
+            var controls = Body.GetObject("generation");
+            foreach (var name in AttributeNames)
+            {
+                var kind = name switch
+                {
+                    "birth" => ControlledValueKind.Date,
+                    "height_cm" or "weight_kg" or "shoe_size" => ControlledValueKind.Number,
+                    _ => ControlledValueKind.Text,
+                };
+                var (state, values) = ReadSlot(attributes.GetObject(name), kind);
+                var control = ReadControl(controls?.GetObject(name));
+                var (allowed, rangeMin, rangeMax) = Limits(name, vocabulary);
+                var required = RelevanceRules.RequiresControl(RelevanceRules.Effective(PersonDeclarations(name)));
+                Add(GenerationControlRules.Check(new ControlledProperty(
+                    definition.Id.Value,
+                    name,
+                    kind,
+                    state,
+                    values,
+                    generatedAttributes.Contains(name),
+                    control,
+                    required,
+                    Where("/attributes/" + name),
+                    controls?.Get(name) is null ? null : Where("/generation/" + name),
+                    allowed,
+                    rangeMin,
+                    rangeMax)));
+            }
+        }
+
+        private static (IReadOnlySet<string>? Allowed, decimal? Min, decimal? Max) Limits(string name, PersonAttributeVocabulary? v) => (name, v) switch
+        {
+            (_, null) => (null, null, null),
+            ("eye_colour", _) => (v.EyeColours, null, null),
+            ("hair_colour", _) => (v.HairColours, null, null),
+            ("hairstyle", _) => (v.Hairstyles, null, null),
+            ("height_cm", _) => (null, v.HeightCm.Min, v.HeightCm.Max),
+            ("weight_kg", _) => (null, v.WeightKg.Min, v.WeightKg.Max),
+            ("shoe_size", _) => (null, v.ShoeSize.Min, v.ShoeSize.Max),
+            _ => (null, null, null),
+        };
+
+        private static GenerationControl? ReadControl(ContentJsonObject? control)
+        {
+            if (control is null)
+            {
+                return null;
+            }
+
+            var mode = control.GetString("mode") switch
+            {
+                "fixed" => GenerationMode.Fixed,
+                "constrained" => GenerationMode.Constrained,
+                "generated" => GenerationMode.Generated,
+                "excluded" => GenerationMode.Excluded,
+                "intentionally_absent" => GenerationMode.IntentionallyAbsent,
+                _ => GenerationMode.IntentionallyUnknown,
+            };
+            GenerationConstraint? constraint = null;
+            if (control.GetObject("constraint") is { } c)
+            {
+                constraint = new GenerationConstraint(
+                    c.GetArray("allowed")?.Items.OfType<ContentJsonString>().Select(s => s.Value).ToList(),
+                    (c.Get("min") as ContentJsonNumber)?.AsDecimal(),
+                    (c.Get("max") as ContentJsonNumber)?.AsDecimal(),
+                    DateOf(c.GetString("from")),
+                    DateOf(c.GetString("to")));
+            }
+
+            return new GenerationControl(mode, constraint);
+        }
+
+        private static CivilDate? DateOf(string? text) => text is not null && CivilDateText.TryParse(text, out var date, out _, out _) ? date : null;
+
+        // ---- Known<T> slots ----------------------------------------------------------------------------------------------------------------
+
+        private static (KnownState State, IReadOnlyList<object> Values) ReadSlot(ContentJsonObject? slot, ControlledValueKind kind)
+        {
+            if (slot is null)
+            {
+                return (KnownState.Unknown, []);
+            }
+
+            object? One(ContentJsonValue? value) => kind switch
+            {
+                ControlledValueKind.Text => (value as ContentJsonString)?.Value,
+                ControlledValueKind.Number => (value as ContentJsonNumber)?.AsDecimal(),
+                _ => (value as ContentJsonString) is { } s && CivilDateText.TryParse(s.Value, out var d, out _, out _) ? d : null,
+            };
+
+            if (slot.Get("known") is { } known)
+            {
+                return One(known) is { } v ? (KnownState.Known, [v]) : (KnownState.Unknown, []);
+            }
+
+            if (slot.Get("around") is { } around)
+            {
+                return One(around) is { } v ? (KnownState.Approximate, [v]) : (KnownState.Unknown, []);
+            }
+
+            if (slot.GetArray("between") is { } between)
+            {
+                return (KnownState.Approximate, between.Items.Select(One).OfType<object>().ToList());
+            }
+
+            if (slot.Get("described") is not null)
+            {
+                return (KnownState.Approximate, []);
+            }
+
+            return slot.Get("absent") is not null ? (KnownState.Absent, []) : (KnownState.Unknown, []);
+        }
+
+        private static SemanticAttributes BuildSemanticAttributes(ContentJsonObject a) =>
+            new(
+                Slot(a.GetObject("birth"), value => value is ContentJsonString s && CivilDateText.TryParse(s.Value, out var d, out _, out _) ? (true, d) : (false, default)),
+                Slot(a.GetObject("height_cm"), Integer),
+                Slot(a.GetObject("weight_kg"), Integer),
+                Slot(a.GetObject("eye_colour"), Text),
+                Slot(a.GetObject("hair_colour"), Text),
+                Slot(a.GetObject("hairstyle"), Text),
+                Slot(a.GetObject("shoe_size"), value => value is ContentJsonNumber n ? (true, n.AsDecimal()) : (false, default)));
+
+        private static (bool, int) Integer(ContentJsonValue value) => value is ContentJsonNumber n && n.IsIntegerToken ? (true, (int)n.AsInt64()) : (false, default);
+
+        private static (bool, string) Text(ContentJsonValue value) => value is ContentJsonString s ? (true, s.Value) : (false, string.Empty);
+
+        private static Known<T> Slot<T>(ContentJsonObject? slot, Func<ContentJsonValue, (bool Ok, T Value)> read)
+        {
+            if (slot is null)
+            {
+                return Known.Unknown<T>();
+            }
+
+            if (slot.Get("known") is { } known)
+            {
+                return read(known) is { Ok: true } v ? Known.Of(v.Value) : Known.Unknown<T>();
+            }
+
+            if (slot.Get("around") is { } around)
+            {
+                return read(around) is { Ok: true } v ? Known.Approximately(Approximation<T>.Around(v.Value)) : Known.Unknown<T>();
+            }
+
+            if (slot.GetArray("between") is { Items.Count: 2 } between && read(between.Items[0]) is { Ok: true } lower && read(between.Items[1]) is { Ok: true } upper)
+            {
+                return Known.Approximately(Approximation<T>.Between(lower.Value, upper.Value));
+            }
+
+            if (slot.GetString("described") is { } text)
+            {
+                return Known.Approximately(Approximation<T>.Described(text));
+            }
+
+            return slot.Get("absent") is not null ? Known.Absent<T>() : Known.Unknown<T>();
+        }
+    }
+}

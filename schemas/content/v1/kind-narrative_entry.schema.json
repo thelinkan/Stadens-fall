@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:narrative_entry",
+  "$comment": "One entry of Permitted_Narrative_Information (Owner decision, task 2.9, contracts 3.8; Core PniEntry). Internal validation metadata: contrary_to and knowledge_exemption never reach a player-facing projection. 'condition' is a typed condition (x-sf-behaviour) and not code. The authorised change event (PniEntry.AuthorisedChange) is not part of this minimal form.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "person", "topic", "mode", "permission", "authorship"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "narrative_entry" },
+    "person": { "type": "string", "maxLength": 128, "x-sf-ref": ["person"] },
+    "topic": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] },
+    "mode": { "enum": ["observation", "belief", "report", "intentionally_contrary_to_belief", "omission"] },
+    "permission": { "enum": ["disclose", "withhold"] },
+    "authorship": { "enum": ["authored_by_mystery", "explicitly_allowed_by_mystery"] },
+    "asserts": {
+      "type": "array",
+      "x-sf-array": "set",
+      "x-sf-key": "proposition",
+      "maxItems": 100,
+      "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/assertion" }
+    },
+    "contrary_to": {
+      "type": "array",
+      "x-sf-array": "set",
+      "maxItems": 100,
+      "items": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] }
+    },
+    "knowledge_exemption": { "type": "string", "maxLength": 128, "x-sf-ref": ["cover_story"] },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "parameters"],
+      "x-sf-behaviour": "condition",
+      "properties": {
+        "type": { "type": "string", "maxLength": 64 },
+        "parameters": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}

@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\StadensFall.Content\StadensFall.Content.csproj" />
+    <ProjectReference Include="..\..\src\StadensFall.Time\StadensFall.Time.csproj" />
   </ItemGroup>
 </Project>

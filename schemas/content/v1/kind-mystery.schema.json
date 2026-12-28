@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:mystery",
+  "$comment": "Schema of the mystery definition as far as the contracts decide it (sections 7.4, 7.7, 8.1): the exact instants 'start' and 'deadline'. The other members of a mystery are not decided yet (OD-16 and the content tasks), so the schema is open. 'start' and 'deadline' are not 'required' here, because a missing window is SFC-HIST-001. The members 'order', 'position', 'predecessor' and 'successor' are forbidden by the semantic validator (SFC-SCHEMA-003, contracts 8.1), because the portable subset has no 'not'.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["id", "kind"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "mystery" },
+    "start": { "type": "string", "maxLength": 40, "x-sf-type": "instant" },
+    "deadline": { "type": "string", "maxLength": 40, "x-sf-type": "instant" }
+  }
+}

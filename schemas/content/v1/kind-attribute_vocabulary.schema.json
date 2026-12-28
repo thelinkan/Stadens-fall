@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:attribute_vocabulary",
+  "$comment": "Minimal content-defined vocabulary of the physical attributes of persons (Owner decision, task 2.9, contracts 3.7): the allowed colours and hairstyles and the ranges of height, weight and shoe size. The engine holds no value. The complete appearance catalogue is task 4.9. Semantic rules (min not above max, positive step) are SFC-SCEN-013.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "eye_colours", "hair_colours", "hairstyles", "height_cm", "weight_kg", "shoe_size"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "attribute_vocabulary" },
+    "eye_colours": { "type": "array", "x-sf-array": "set", "minItems": 1, "maxItems": 64, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+    "hair_colours": { "type": "array", "x-sf-array": "set", "minItems": 1, "maxItems": 64, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+    "hairstyles": { "type": "array", "x-sf-array": "set", "minItems": 1, "maxItems": 64, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+    "height_cm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": { "min": { "type": "integer", "minimum": 0, "maximum": 100000 }, "max": { "type": "integer", "minimum": 0, "maximum": 100000 } }
+    },
+    "weight_kg": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": { "min": { "type": "integer", "minimum": 0, "maximum": 100000 }, "max": { "type": "integer", "minimum": 0, "maximum": 100000 } }
+    },
+    "shoe_size": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max", "step"],
+      "properties": {
+        "min": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 },
+        "max": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 },
+        "step": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 }
+      }
+    }
+  }
+}

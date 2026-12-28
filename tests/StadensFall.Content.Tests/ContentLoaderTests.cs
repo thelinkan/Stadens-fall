@@ -298,7 +298,7 @@ public class ContentLoaderTests
     public void A_non_canonical_definition_file_is_file_007_warning_or_error_by_profile()
     {
         var (source, manifest) = new TestPackage("test:pkg/f").Defines("person", "test:person/a").Build();
-        var loose = TestSupport.Bytes("{\"definitions\":[{\"kind\":\"person\",\"id\":\"test:person/a\"}]}");
+        var loose = TestSupport.Bytes("{\"definitions\":[{\"kind\":\"person\",\"id\":\"test:person/a\"," + TestSupport.PersonMembersJson + "}]}");
         source.Add("definitions/definitions.json", loose);
         source.Add("manifest.json", ManifestWriter.ToCanonicalBytes(ManifestWriter.WithComputedDigest(manifest with
         {

@@ -1,0 +1,9 @@
+{
+  "definitions": [
+    {
+      "id": "test:prop/real-culprit",
+      "kind": "proposition",
+      "visibility": "protected"
+    }
+  ]
+}

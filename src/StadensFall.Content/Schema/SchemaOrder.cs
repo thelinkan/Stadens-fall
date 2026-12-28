@@ -50,6 +50,30 @@ public sealed class SchemaOrder
 
     internal SchemaGraph Graph => _graph;
 
+    /// <summary>
+    /// True when the schema of the member at <paramref name="pointer"/> (relative to the document that <paramref name="schemaId"/> describes) is a reference
+    /// (<c>x-sf-ref</c>). The loader uses it to report a missing required reference as <c>SFC-REF-001</c> instead of a schema violation (contracts 3.2).
+    /// </summary>
+    internal bool IsReferenceMember(string schemaId, string pointer)
+    {
+        if (!_graph.TryGetRoot(schemaId, out var root))
+        {
+            return false;
+        }
+
+        IEnumerable<SchemaNode> current = [root];
+        foreach (var raw in pointer.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var token = raw.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+            var snapshot = current.ToList();
+            current = int.TryParse(token, out var index)
+                ? snapshot.SelectMany(n => _graph.Item(n, index))
+                : snapshot.SelectMany(n => _graph.Property(n, token));
+        }
+
+        return current.Any(n => _graph.Annotation(n, "x-sf-ref") is ContentJsonArray);
+    }
+
     private ArrayOrder OrderAt(IReadOnlyList<SchemaNode> start, IReadOnlyList<PathSegment> path, int from)
     {
         IEnumerable<SchemaNode> current = start;

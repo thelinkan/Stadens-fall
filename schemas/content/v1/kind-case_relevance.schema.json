@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:case_relevance",
+  "$comment": "Case-scoped generation relevance of one person (Owner decision, task 2.9, contracts 3.9a). It lives in a mystery package, names the mystery it is scoped to and the person it classifies, and overrides nothing: the effective relevance of a property is the most restrictive of the person default, the per-attribute override and this overlay. A background classification here never lowers a protected one (SFC-SCEN-026). It is internal generation metadata (NotForPlayerProjection), is not an entity, and never grants or withholds disclosure. The runtime evaluation across the campaign is task 4.9 and later.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "person", "mystery", "relevance"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "case_relevance" },
+    "person": { "type": "string", "maxLength": 128, "x-sf-ref": ["person"] },
+    "mystery": { "type": "string", "maxLength": 128, "x-sf-ref": ["mystery"] },
+    "relevance": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/relevance" },
+    "attribute_relevance": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/attribute_relevance" }
+  }
+}

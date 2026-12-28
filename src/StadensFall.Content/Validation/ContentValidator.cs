@@ -1,0 +1,170 @@
+using StadensFall.Content.Behaviour;
+using StadensFall.Content.Diagnostics;
+using StadensFall.Content.Loading;
+using StadensFall.Content.Manifest;
+using StadensFall.Content.Packaging;
+using StadensFall.Content.Resolution;
+using StadensFall.Content.Schema;
+using StadensFall.Core.Identity;
+using StadensFall.Core.Time;
+
+namespace StadensFall.Content.Validation;
+
+/// <summary>The result of validating a set of installed packages: every diagnostic, sorted by contracts 9.3, and the packages that loaded.</summary>
+public sealed class ContentValidationResult
+{
+    internal ContentValidationResult(IReadOnlyList<Diagnostic> diagnostics, IReadOnlyList<LoadedPackage> packages, IReadOnlyDictionary<string, int> dropped)
+    {
+        Diagnostics = diagnostics;
+        Packages = packages;
+        DroppedPerCode = dropped;
+    }
+
+    public IReadOnlyList<Diagnostic> Diagnostics { get; }
+
+    /// <summary>Every installed package that loaded without errors (all installed revisions), sorted by package id and revision.</summary>
+    public IReadOnlyList<LoadedPackage> Packages { get; }
+
+    /// <summary>Diagnostics that were not kept because the per-code cap was reached (contracts 9.3).</summary>
+    public IReadOnlyDictionary<string, int> DroppedPerCode { get; }
+
+    public bool HasErrors => Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
+}
+
+/// <summary>
+/// The layered Content_Validator (task 2.9, contracts sections 6 and 9, requirements R18 to R21). It adds no second loading path: every package goes through
+/// <see cref="ContentLoader"/> (file and package, schema and manifest-level dependency layers, with the kind schemas), then:
+/// <list type="number">
+/// <item>dependency resolution of the installed set (<see cref="DependencyResolver"/>, contracts 4.3) and the dependency-ordered merge
+/// (<see cref="DefinitionMerger"/>, <c>SFC-REF-004</c> for identifier reuse), which are the dependency and identity layers;</item>
+/// <item>the reference layer over the chosen revisions: <c>x-sf-ref</c>, instants and resource paths (<see cref="AnnotationChecker"/>), and, in the
+/// <see cref="ValidationProfile.Release"/> profile, reserved namespaces (<c>SFC-REF-005</c>, contracts 3.1);</item>
+/// <item>the scenario layer, on the chosen revisions;</item>
+/// <item>the historical layer: mystery windows and the campaign sequence over all installed revisions (<see cref="CampaignChronology"/>).</item>
+/// </list>
+/// A failure in one layer suppresses only the checks that need its output (contracts 6): a package that does not load is reported and left out of the
+/// later layers, the other packages are still checked. The result never depends on discovery or file order.
+/// The scenario layer (<see cref="ScenarioChecker"/>, contracts 3.7 to 3.10) runs the pure rules of the namespace <c>StadensFall.Content.Validation.Semantics</c> over the
+/// definitions of the kinds person, attribute_vocabulary, proposition, narrative_entry, cover_story and case_relevance, and published-revision compatibility that needs no lock
+/// (<see cref="RevisionCompatibility"/>, contracts 4.3) runs after it.
+/// </summary>
+public sealed class ContentValidator
+{
+    private readonly ContentLoader _loader;
+    private readonly SchemaOrder _order;
+    private readonly ICivilTimeRules _time;
+    private readonly MergeRuleRegistry _mergeRules;
+    private readonly ValidationProfile _profile;
+    private readonly int _capPerCode;
+    private readonly BehaviourRegistry? _behaviours;
+
+    public ContentValidator(
+        EngineProfile engine,
+        ISchemaValidator schemas,
+        ICivilTimeRules time,
+        ValidationProfile profile = ValidationProfile.Development,
+        SchemaCatalogue? catalogue = null,
+        MergeRuleRegistry? mergeRules = null,
+        int capPerCode = 100,
+        BehaviourRegistry? behaviours = null)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(schemas);
+        ArgumentNullException.ThrowIfNull(time);
+        var effective = catalogue ?? SchemaCatalogue.FromEmbedded(1);
+        _loader = new ContentLoader(engine, schemas, profile: profile, catalogue: effective);
+        _order = new SchemaOrder(effective);
+        _time = time;
+        _mergeRules = mergeRules ?? new MergeRuleRegistry();
+        _profile = profile;
+        _capPerCode = capPerCode;
+        _behaviours = behaviours;
+    }
+
+    /// <summary>Discovers the package roots below a content directory (contracts section 1) and validates them.</summary>
+    public ContentValidationResult ValidateContentRoot(IPackageSource contentRoot)
+    {
+        ArgumentNullException.ThrowIfNull(contentRoot);
+        var (packages, discovery) = PackageDiscovery.Discover(contentRoot);
+        return Validate(packages.Select(p => p.Source), discovery);
+    }
+
+    /// <summary>Validates installed packages, one source per package root.</summary>
+    public ContentValidationResult Validate(IEnumerable<IPackageSource> sources, IEnumerable<Diagnostic>? earlier = null)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        var sink = new DiagnosticCollector(_capPerCode);
+        sink.AddRange(earlier ?? []);
+
+        var loaded = new List<LoadedPackage>();
+        foreach (var source in sources)
+        {
+            var result = _loader.Load(source);
+            sink.AddRange(result.Diagnostics);
+            if (result.Package is not null)
+            {
+                loaded.Add(result.Package);
+            }
+        }
+
+        loaded = [.. loaded.OrderBy(p => p.Manifest.PackageId.Value, StringComparer.Ordinal).ThenBy(p => p.Manifest.Revision)];
+
+        // Dependency and identity layers: the chosen revision of every installed package id.
+        var roots = loaded.Select(p => p.Manifest.PackageId).DistinctBy(id => id.Value).ToList();
+        var resolution = DependencyResolver.Resolve(loaded.Select(p => p.Manifest), roots);
+        sink.AddRange(resolution.Diagnostics);
+        var chosen = loaded.Where(p => resolution.Packages.Any(m => m.PackageId == p.Manifest.PackageId && m.Revision == p.Manifest.Revision)).ToList();
+        var content = DefinitionMerger.Merge(resolution, chosen, _mergeRules);
+        sink.AddRange(content.Diagnostics);
+
+        // Reference layer (annotations) over every loaded revision. Only the chosen revisions have a dependency closure to resolve in.
+        var annotations = new AnnotationChecker(_order, _time, _behaviours);
+        var references = new ReferenceContext(content, resolution);
+        foreach (var package in loaded)
+        {
+            var isChosen = chosen.Contains(package);
+            annotations.Check(package, isChosen ? references : null, sink);
+            if (_profile == ValidationProfile.Release)
+            {
+                CheckReservedNamespaces(package, sink);
+            }
+        }
+
+        // Scenario layer (contracts 3.7 to 3.9): chosen revisions only, because the rules read definitions of the dependency closure.
+        var scenario = new ScenarioChecker(references);
+        foreach (var package in chosen)
+        {
+            scenario.Check(package, sink);
+        }
+
+        // Published-revision compatibility that needs no Content_Lock (contracts 4.3). Lock-dependent checks are task 2.18.
+        RevisionCompatibility.Check(loaded, _profile, sink);
+        DependentCompatibility.Check(loaded, chosen, annotations, _mergeRules, _capPerCode, sink);
+
+        new CampaignChronology(_time).Check(loaded, sink);
+
+        return new ContentValidationResult(sink.ToSortedList(), loaded, sink.Dropped);
+    }
+
+    // Release profile (contracts 3.1): test, engine, core, system and gen are rejected. Whether a package is official is not decidable here (no signing, OD-29),
+    // so the official namespace stays a convention that is not checked.
+    private static void CheckReservedNamespaces(LoadedPackage package, DiagnosticCollector sink)
+    {
+        void Check(AuthoredId id, DiagnosticLocation where, string what)
+        {
+            if (ReservedNamespaces.IsRejectedInRelease(id.Namespace))
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.RefReservedNamespace,
+                    $"The namespace '{id.Namespace}' of {what} '{id}' is reserved and is not allowed in a release (contracts 3.1).",
+                    where));
+            }
+        }
+
+        Check(package.Manifest.PackageId, new DiagnosticLocation(package.Manifest.PackageId.Value, package.Manifest.Revision, PackageDiscovery.ManifestFileName, "/package_id"), "the package");
+        foreach (var definition in package.Definitions)
+        {
+            Check(definition.Id, new DiagnosticLocation(package.Manifest.PackageId.Value, package.Manifest.Revision, definition.File, definition.Pointer + "/id", definition.Id.Value), "the definition");
+        }
+    }
+}

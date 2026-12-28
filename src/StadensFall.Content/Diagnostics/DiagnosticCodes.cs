@@ -22,10 +22,31 @@ public static class DiagnosticCodes
     public const string SchemaUnsupportedVersion = "SFC-SCHEMA-002";
     public const string SchemaNullOrUnknownMember = "SFC-SCHEMA-003";
     public const string SchemaInvalidIdentifier = "SFC-SCHEMA-004";
+    public const string SchemaInvalidTime = "SFC-SCHEMA-005";
+    public const string SchemaTimeOutOfRange = "SFC-SCHEMA-006";
+    public const string SchemaOffsetMismatch = "SFC-SCHEMA-007";
+    public const string SchemaNonexistentLocalTime = "SFC-SCHEMA-008";
+    public const string SchemaInvalidInterval = "SFC-SCHEMA-009";
     public const string SchemaNumberForm = "SFC-SCHEMA-010";
 
+    public const string RefMissing = "SFC-REF-001";
+    public const string RefWrongKind = "SFC-REF-002";
     public const string RefDuplicateDefinition = "SFC-REF-004";
+    public const string RefReservedNamespace = "SFC-REF-005";
     public const string RefGeneratedIdentity = "SFC-REF-006";
+    public const string RefOptionalAbsent = "SFC-REF-007";
+
+    /// <summary>Contracts 4.3: an identifier of the declared-compatible earlier revision is missing, or has another kind, in this revision.</summary>
+    public const string RefIdentifierChangedKind = "SFC-REF-008";
+
+    /// <summary>Contracts 3.7, assigned at task 2.9: an authored identity on an entity whose provenance is <c>RuntimeGenerated</c>.</summary>
+    public const string RefAuthoredIdentityRuntimeProvenance = "SFC-REF-009";
+
+    /// <summary>Contracts 3.7, assigned at task 2.9: a <c>gen:</c> identity on an entity whose provenance is not <c>RuntimeGenerated</c>.</summary>
+    public const string RefGeneratedIdentityWrongProvenance = "SFC-REF-010";
+
+    /// <summary>Contracts 3.7, assigned at task 2.9: a template identifier used where an entity identifier is required.</summary>
+    public const string RefTemplateUsedAsEntity = "SFC-REF-011";
 
     public const string DepMissing = "SFC-DEP-001";
     public const string DepNoSatisfyingRevision = "SFC-DEP-002";
@@ -34,8 +55,78 @@ public static class DiagnosticCodes
     public const string DepUnsupportedCapability = "SFC-DEP-005";
     public const string DepEngineVersion = "SFC-DEP-006";
     public const string DepDigestMismatch = "SFC-DEP-007";
+    public const string DepRevisionUnavailable = "SFC-DEP-008";
 
+    /// <summary>Contracts 4.3: the declared <c>backward_compatible_since</c> is not verified by the published revisions.</summary>
+    public const string DepCompatibilityNotVerified = "SFC-DEP-009";
+
+    /// <summary>Assigned at task 2.9: a typed behaviour needs a capability that the manifest does not list in <c>required_capabilities</c>.</summary>
+    public const string DepBehaviourCapabilityNotDeclared = "SFC-DEP-010";
+
+    public const string HistMissingWindow = "SFC-HIST-001";
+    public const string HistDeadlineNotAfterStart = "SFC-HIST-002";
+    public const string HistSuccessorNotAfterPredecessor = "SFC-HIST-003";
+    public const string HistDuplicateOrUnlistedEntry = "SFC-HIST-004";
     public const string HistInvalidSequence = "SFC-HIST-005";
+    public const string HistSequenceNotAppendOnly = "SFC-HIST-006";
+    public const string HistSupportedRevisionsShrank = "SFC-HIST-008";
+
+    /// <summary>Assigned at task 2.9 (contracts 3.8): <c>ContraryTo</c> on an entry that is not an authored lie.</summary>
+    public const string ScenContraryToWithoutLie = "SFC-SCEN-001";
+
+    /// <summary>Assigned at task 2.9 (contracts 3.8): <c>KnowledgeExemption</c> on an entry of mode Observation.</summary>
+    public const string ScenExemptionOnObservation = "SFC-SCEN-002";
+
+    /// <summary>Assigned at task 2.9 (contracts 3.8): a finding of <c>PniConsistency</c> (R9.10).</summary>
+    public const string ScenPniInconsistent = "SFC-SCEN-003";
+
+    /// <summary>Assigned at task 2.9 (contracts 3.7): a person without a semantic attribute set that is not explicitly marked Unknown.</summary>
+    public const string ScenPersonWithoutAttributes = "SFC-SCEN-010";
+
+    /// <summary>Assigned at task 2.9 (contracts 3.7): a known attribute value outside the content-defined vocabulary.</summary>
+    public const string ScenAttributeOutsideVocabulary = "SFC-SCEN-011";
+
+    /// <summary>Contracts 3.8, task 2.9: a KnowledgeExemption (cover story) does not cover every assertion of its entry.</summary>
+    public const string ScenExemptionNotCoveringAssertions = "SFC-SCEN-004";
+
+    /// <summary>Contracts 3.8, task 2.9: an entry with a KnowledgeExemption asserts a protected proposition. An exemption never bypasses protected information.</summary>
+    public const string ScenExemptionBypassesProtected = "SFC-SCEN-005";
+
+    /// <summary>Contracts 3.8, design D14, task 2.9: a protected proposition outside a protected entry point of a mystery package, or a public one inside it.</summary>
+    public const string ScenProtectedPlacement = "SFC-SCEN-006";
+
+    /// <summary>Contracts 3.8, task 2.9: a cover story is not scoped to the one entry that uses it, or covers assertions that the entry does not list.</summary>
+    public const string ScenCoverStoryScope = "SFC-SCEN-007";
+
+    /// <summary>Contracts 3.7, task 2.9: a person carries both an attribute set and the statement that the attributes are unknown.</summary>
+    public const string ScenAttributesAndUnknown = "SFC-SCEN-012";
+
+    /// <summary>Contracts 3.7, task 2.9: a content-defined attribute vocabulary is itself invalid (range with min above max, step not positive).</summary>
+    public const string ScenVocabularyInvalid = "SFC-SCEN-013";
+
+    /// <summary>Contracts 3.9 (R23): a Fixed control on a property without a value.</summary>
+    public const string ScenFixedWithoutValue = "SFC-SCEN-020";
+
+    /// <summary>Contracts 3.9 (R23): a Constrained control whose constraint is invalid.</summary>
+    public const string ScenInvalidConstraint = "SFC-SCEN-021";
+
+    /// <summary>Contracts 3.9 (R23): an Excluded or IntentionallyUnknown property that carries a generated value.</summary>
+    public const string ScenGeneratedValueForbidden = "SFC-SCEN-022";
+
+    /// <summary>Contracts 3.9 (R23): an IntentionallyUnknown property whose value is not Known.Unknown.</summary>
+    public const string ScenIntentionallyUnknownHasValue = "SFC-SCEN-023";
+
+    /// <summary>Contracts 3.9 (R23.5): a fixed fact and a generation permission conflict.</summary>
+    public const string ScenFixedFactConflictsWithPermission = "SFC-SCEN-024";
+
+    /// <summary>Contracts 3.9 (R23.3): a case-relevant or protected property without an explicit generation control.</summary>
+    public const string ScenControlRequired = "SFC-SCEN-025";
+    /// <summary>Contracts 3.9, Owner decision 2026-12-28 (relevance): a more specific or case-scoped <c>background</c> classification would downgrade a <c>protected</c> one.</summary>
+    public const string ScenRelevanceDowngrade = "SFC-SCEN-026";
+    /// <summary>Contracts 3.9 (R23.1): an <c>intentionally_absent</c> property whose value is not the explicit absence <c>Known.Absent</c>.</summary>
+    public const string ScenIntentionallyAbsentHasNoAbsence = "SFC-SCEN-027";
+    /// <summary>Contracts 3.9a: a <c>case_relevance</c> overlay that is not scoped to a mystery defined in its own package, or names a person without attributes to classify.</summary>
+    public const string ScenRelevanceOverlayScope = "SFC-SCEN-028";
 
     /// <summary>The layer encoded in a code (<c>SFC-FILE-001</c> gives <see cref="DiagnosticLayer.File"/>).</summary>
     public static DiagnosticLayer LayerOf(string code)
@@ -64,7 +155,7 @@ public static class DiagnosticCodes
     public static DiagnosticSeverity DefaultSeverity(string code) => code switch
     {
         FileNotCanonical => DiagnosticSeverity.Warning,
-        "SFC-REF-007" => DiagnosticSeverity.Info,
+        RefOptionalAbsent => DiagnosticSeverity.Info,
         _ => DiagnosticSeverity.Error,
     };
 }

@@ -430,13 +430,13 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 
 ### Requirement 23: Generation controls in content
 
-**User Story:** As an author, I want to say which properties are fixed, constrained, generated, excluded or intentionally unknown, so that generation never invents case-critical facts.
+**User Story:** As an author, I want to say which properties are fixed, constrained, generated, excluded, intentionally absent or intentionally unknown, so that generation never invents case-critical facts.
 
 **Sources:** PG §3, CF §9.2. **Milestones:** M01-W02, M03-W03, M15-W05. **Profile:** PROTOTYPE onward.
 
 #### Acceptance Criteria
 
-1. THE Content_Loader SHALL represent fixed, constrained, generated, excluded and intentionally absent or unknown values as distinct meanings.
+1. THE Content_Loader SHALL represent fixed, constrained, generated, excluded, intentionally absent and intentionally unknown values as distinct meanings, where intentionally absent preserves a known absence and prohibits filling the value through generation, intentionally unknown preserves uncertainty and prohibits inventing a value, and excluded prohibits generation without by itself establishing a known absence or unknown information.
 2. THE Content_Loader SHALL treat a missing property, an explicit absence, an unknown historical value and a permission to generate as four distinct cases.
 3. WHERE a property is case-relevant or protected, THE Content_Validator SHALL require an explicit generation control and SHALL NOT infer permission to generate from missing data.
 4. WHEN an author approves generated material, THE Authoring_Tools SHALL store it as authored content with optional provenance, and THE Generator SHALL NOT regenerate it at play start.

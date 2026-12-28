@@ -19,7 +19,7 @@ public class PackageCanonicaliserTests
         var source = TestSupport.CopyDirectory(TestSupport.FixtureDirectory("valid-mystery"));
         var untidy = """{ "definitions": [ {"kind":"mystery","id":"test:mystery/fixture", "start": "2031-03-01T08:00:00+01:00", "deadline":"2031-03-02T08:00:00+01:00"} ] }""";
         source.Add("definitions/mystery.json", TestSupport.Bytes(untidy));
-        source.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad två\r\n"));
+        source.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad tvÃ¥\r\n"));
 
         var first = Canonicaliser().Canonicalise(source);
         Assert.True(first.Succeeded, string.Join("; ", first.Diagnostics.Select(d => d.Message)));
@@ -59,10 +59,10 @@ public class PackageCanonicaliserTests
 
     private const string UntidyDefinitions = """
         { "definitions": [
-          {"kind":"person","id":"test:person/b","weight":70.50,"precise":0.123456789,"count":3,
+          {"kind":"object","id":"test:person/b","weight":70.50,"precise":0.123456789,"count":3,
            "tags":["c","a","b"],"links":[{"id":"z","amount":1.0},{"id":"m","amount":2.5}],
            "steps":["third","first","second"],"unmarked":["c","a","b"]},
-          {"kind":"person","id":"test:person/a","weight":0.5,"links":[{"amount":1.5,"id":"q"}]},
+          {"kind":"object","id":"test:person/a","weight":0.5,"links":[{"amount":1.5,"id":"q"}]},
           {"kind":"mystery","id":"test:mystery/fixture"}
         ] }
         """;
@@ -72,7 +72,7 @@ public class PackageCanonicaliserTests
         var source = TestSupport.CopyDirectory(TestSupport.FixtureDirectory("valid-mystery"));
         // 70.50 and 1.0 are decimal fields within their scale, written with trailing zeros: valid, but not canonical.
         source.Add("definitions/mystery.json", TestSupport.Bytes(UntidyDefinitions));
-        source.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad två\r\n"));
+        source.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad tvÃ¥\r\n"));
         return source;
     }
 
@@ -134,7 +134,7 @@ public class PackageCanonicaliserTests
         }
 
         // Text resources: only CRLF becomes LF. Other files and bytes are untouched.
-        Assert.Equal("Rad ett\nRad två\n", System.Text.Encoding.UTF8.GetString(result.Files["resources/intro.txt"]));
+        Assert.Equal("Rad ett\nRad tvÃ¥\n", System.Text.Encoding.UTF8.GetString(result.Files["resources/intro.txt"]));
         Assert.Equal(input.ListFiles().Select(e => e.Path).Order(StringComparer.Ordinal), result.Files.Keys.Order(StringComparer.Ordinal));
     }
 
@@ -275,7 +275,7 @@ public class PackageCanonicaliserTests
     {
         // The tool uses the embedded schemas only, so the canonical package is produced with the same schemas.
         var canonicalSource = Pack(Canonicaliser().Canonicalise(TestSupport.CopyDirectory(TestSupport.FixtureDirectory("valid-mystery")).Also(s =>
-            s.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad två\r\n")))));
+            s.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad tvÃ¥\r\n")))));
         var canonical = WritePackageToTemp(canonicalSource);
         try
         {
@@ -292,7 +292,7 @@ public class PackageCanonicaliserTests
 
             // pack writes, and afterwards check passes.
             var plain = WritePackageToTemp(TestSupport.CopyDirectory(TestSupport.FixtureDirectory("valid-mystery")).Also(s =>
-                s.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad två\r\n"))));
+                s.Add("resources/intro.txt", TestSupport.Bytes("Rad ett\r\nRad tvÃ¥\r\n"))));
             try
             {
                 Assert.NotEqual(0, RunTool("check", plain).Code);

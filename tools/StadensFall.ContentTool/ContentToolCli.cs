@@ -1,6 +1,10 @@
 using StadensFall.Content.Diagnostics;
+using StadensFall.Content.Loading;
+using StadensFall.Content.Manifest;
 using StadensFall.Content.Packaging;
 using StadensFall.Content.Schema;
+using StadensFall.Content.Validation;
+using StadensFall.Time;
 
 namespace StadensFall.ContentTool;
 
@@ -8,14 +12,24 @@ namespace StadensFall.ContentTool;
 /// The command line of the content authoring tool. <c>pack &lt;package-directory&gt;</c> rewrites the package to canonical form and recomputes
 /// <c>integrity</c> (exit 0, or 1 when the package cannot be made canonical). <c>check &lt;package-directory&gt;</c> changes nothing and exits 1 when
 /// <c>pack</c> would change a file (the package is not canonical, or its integrity data is stale), or when it cannot be made canonical.
-/// Exit code 2 is a usage error. All logic is <see cref="PackageCanonicaliser"/>. This class only reads and writes files.
+/// <c>validate &lt;content-directory&gt;</c> runs the layered <see cref="ContentValidator"/> over every package below the directory (task 2.9) and exits 1 when
+/// any error is reported (warnings and information are printed and do not fail). Exit code 2 is a usage error. All logic is <see cref="PackageCanonicaliser"/> and
+/// <see cref="ContentValidator"/>. This class only reads and writes files.
 /// </summary>
 public static class ContentToolCli
 {
-    public const string Usage = "usage: StadensFall.ContentTool (pack|check) <package-directory>";
+    public const string Usage = "usage: StadensFall.ContentTool (pack|check) <package-directory> | validate <content-directory>";
+
+    /// <summary>The engine version that the tool validates against. It is <see cref="EngineProfile.DevelopmentVersion"/>, the single authoritative definition (Owner decision, task 2.9).</summary>
+    public static EngineVersion ToolEngineVersion => EngineProfile.DevelopmentVersion;
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
+        if (args.Length == 2 && args[0] == "validate")
+        {
+            return Validate(args[1], output, error);
+        }
+
         if (args.Length != 2 || args[0] is not ("pack" or "check"))
         {
             error.WriteLine(Usage);
@@ -64,5 +78,33 @@ public static class ContentToolCli
 
         output.WriteLine($"pack: {result.ChangedPaths.Count} file(s) written, {result.Files.Count} in the package.");
         return 0;
+    }
+
+    private static int Validate(string directory, TextWriter output, TextWriter error)
+    {
+        if (!Directory.Exists(directory))
+        {
+            error.WriteLine($"Content directory '{directory}' does not exist.");
+            return 2;
+        }
+
+        var schemas = SchemaCatalogue.FromEmbedded(1);
+        var engine = EngineProfile.CreateDevelopment();
+        var validator = new ContentValidator(engine, new CorvusSchemaValidator(schemas), NodaTimeCivilTimeRules.Instance, ValidationProfile.Development, schemas);
+        var result = validator.ValidateContentRoot(new DirectoryPackageSource(Path.GetFullPath(directory)));
+        foreach (var diagnostic in result.Diagnostics)
+        {
+            var writer = diagnostic.Severity == DiagnosticSeverity.Error ? error : output;
+            writer.WriteLine($"{diagnostic.Code} {diagnostic.Severity} {diagnostic.Subject.PackageId} {diagnostic.Subject.File}{diagnostic.Subject.Pointer}: {diagnostic.Message}");
+        }
+
+        foreach (var (code, count) in result.DroppedPerCode.OrderBy(d => d.Key, StringComparer.Ordinal))
+        {
+            output.WriteLine($"{count} further {code} diagnostic(s) not shown.");
+        }
+
+        var errors = result.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
+        output.WriteLine($"validate: {result.Packages.Count} package(s) loaded, {errors} error(s), {result.Diagnostics.Count - errors} other diagnostic(s).");
+        return errors == 0 ? 0 : 1;
     }
 }

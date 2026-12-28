@@ -1,0 +1,33 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 599,
+        "path": "definitions/vocabulary.json",
+        "sha256": "568f7e508966af3ddb5c9dfcca45cbb9493dc0ad1f14bfe0cf23d4daddcdb885"
+      }
+    ],
+    "package_digest": "bab06e3b43e06fc47a32b460ae4b7c175ac3fe71dc167bc6fda7566cc97542f3"
+  },
+  "package_id": "test:pkg/appearance",
+  "package_type": "catalogue",
+  "public_metadata": {
+    "description": "Platshållartext på svenska.",
+    "title": "Utseendekatalog (prov)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

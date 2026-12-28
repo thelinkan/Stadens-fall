@@ -24,6 +24,19 @@ internal static class TestSupport
         return directory?.FullName ?? throw new InvalidOperationException("StadensFall.slnx was not found above the test output directory.");
     }
 
+    /// <summary>The members that a <c>person</c> definition needs besides <c>id</c> and <c>kind</c> (the real kind schema): a background person whose attributes are explicitly unknown.</summary>
+    public static IReadOnlyList<KeyValuePair<string, ContentJsonValue>> PersonMembers { get; } =
+    [
+        new("attributes_unknown", new ContentJsonBoolean(true)),
+        new("presence", new ContentJsonString("permanent_resident")),
+        new("provenance", new ContentJsonString("authored")),
+        new("recurrence", new ContentJsonString("newly_introduced")),
+        new("relevance", new ContentJsonString("background")),
+    ];
+
+    /// <summary>The same members as JSON text, to append after <c>"kind":"person"</c>.</summary>
+    public const string PersonMembersJson = "\"attributes_unknown\":true,\"presence\":\"permanent_resident\",\"provenance\":\"authored\",\"recurrence\":\"newly_introduced\",\"relevance\":\"background\"";
+
     public static string FixtureDirectory(string name) => Path.Combine(RepositoryRoot(), "tests", "fixtures", "content", name);
 
     public static byte[] Bytes(string text) => Utf8.GetBytes(text);
@@ -36,14 +49,14 @@ internal static class TestSupport
     {
         var registry = new CapabilityRegistry();
         capabilities?.Invoke(registry);
-        return new EngineProfile(version ?? new EngineVersion(0, 2, 0), EngineProfile.M01SchemaVersions, registry);
+        return new EngineProfile(version ?? EngineProfile.DevelopmentVersion, EngineProfile.M01SchemaVersions, registry);
     }
 
     public static ContentLoader Loader(EngineProfile? engine = null, ValidationProfile profile = ValidationProfile.Development) =>
         new(engine ?? Engine(), EmbeddedValidator(), profile: profile);
 
-    /// <summary>The embedded schemas plus the test-only kind schemas below, as the schema walkers (order, number tokens) see them.</summary>
-    public static SchemaCatalogue CatalogueWithTestKinds() => SchemaCatalogue.FromEmbedded(1).Combine(SchemaCatalogue.FromDocuments([TestPersonKindSchema, TestSequenceKindSchema]));
+    /// <summary>The embedded schemas (which include the real campaign_sequence and mystery kind schemas) plus the test-only person kind schema below, as the schema walkers (order, number tokens) see them.</summary>
+    public static SchemaCatalogue CatalogueWithTestKinds() => SchemaCatalogue.FromEmbedded(1).Combine(SchemaCatalogue.FromDocuments([TestPersonKindSchema]));
 
     public static ContentLoader LoaderWithTestKinds(ValidationProfile profile = ValidationProfile.Development) =>
         new(Engine(), EmbeddedValidator(), profile: profile, catalogue: CatalogueWithTestKinds());
@@ -52,7 +65,7 @@ internal static class TestSupport
     public const string TestPersonKindSchema = """
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "urn:stadensfall:content:v1:kind:person",
+          "$id": "urn:stadensfall:content:v1:kind:object",
           "type": "object",
           "additionalProperties": true,
           "properties": {
@@ -68,31 +81,6 @@ internal static class TestSupport
             },
             "steps": { "type": "array", "x-sf-array": "ordered", "items": { "type": "string" } },
             "unmarked": { "type": "array", "items": { "type": "string" } }
-          }
-        }
-        """;
-
-    /// <summary>Test-only kind schema for <c>campaign_sequence</c> (the real one is task 2.9): <c>entries</c> is ordered, the position is the case order.</summary>
-    public const string TestSequenceKindSchema = """
-        {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "urn:stadensfall:content:v1:kind:campaign_sequence",
-          "type": "object",
-          "additionalProperties": true,
-          "properties": {
-            "entries": {
-              "type": "array",
-              "x-sf-array": "ordered",
-              "items": {
-                "type": "object",
-                "additionalProperties": true,
-                "properties": {
-                  "mystery": { "type": "string" },
-                  "package": { "type": "string" },
-                  "supported_revisions": { "type": "array", "x-sf-array": "ordered", "items": { "type": "integer" } }
-                }
-              }
-            }
           }
         }
         """;
@@ -189,6 +177,7 @@ internal sealed class TestPackage
             [
                 new("id", new ContentJsonString(d.Id)),
                 new("kind", new ContentJsonString(d.Kind)),
+                .. d.Kind == "person" ? TestSupport.PersonMembers : [],
             ]))))]));
         source.Add(definitionFile.Path, definitionFile.Bytes);
         files.Add(new IntegrityFile(definitionFile.Path, definitionFile.Bytes.Length, Sha256Hex.Of(definitionFile.Bytes)));

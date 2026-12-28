@@ -49,6 +49,200 @@
     "short_text": {
       "type": "string",
       "maxLength": 4096
+    },
+    "instant": {
+      "type": "string",
+      "maxLength": 40,
+      "x-sf-type": "instant"
+    },
+    "date": {
+      "type": "string",
+      "maxLength": 10,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "x-sf-type": "date"
+    },
+    "month": {
+      "type": "string",
+      "maxLength": 7,
+      "pattern": "^[0-9]{4}-[0-9]{2}$",
+      "x-sf-type": "month"
+    },
+    "year": {
+      "type": "string",
+      "maxLength": 4,
+      "pattern": "^[0-9]{4}$",
+      "x-sf-type": "year"
+    },
+    "time_bound": {
+      "$comment": "Contracts 7.4: an instant string, or a date string meaning the start of that local day.",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(T.+)?$",
+      "x-sf-type": "time_bound"
+    },
+    "time_value": {
+      "$comment": "Contracts 7.4: exactly one tagged member. The members that hold instants, dates and the order of 'between' are checked by the reference layer (x-sf-type).",
+      "x-sf-type": "time_value",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["exact"], "properties": { "exact": { "$ref": "#/$defs/instant" } } },
+        { "type": "object", "additionalProperties": false, "required": ["date"], "properties": { "date": { "$ref": "#/$defs/date" } } },
+        { "type": "object", "additionalProperties": false, "required": ["month"], "properties": { "month": { "$ref": "#/$defs/month" } } },
+        { "type": "object", "additionalProperties": false, "required": ["year"], "properties": { "year": { "$ref": "#/$defs/year" } } },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["approx"],
+          "properties": {
+            "approx": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["center", "tolerance_minutes"],
+              "properties": {
+                "center": { "$ref": "#/$defs/instant" },
+                "tolerance_minutes": { "type": "integer", "minimum": 1, "maximum": 1440 }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["between"],
+          "properties": {
+            "between": {
+              "type": "array",
+              "x-sf-array": "ordered",
+              "x-sf-type": "time_between",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "$ref": "#/$defs/instant" }
+            }
+          }
+        }
+      ]
+    },
+    "interval": {
+      "$comment": "Contracts 7.4 and 7.6: [from, to). An open end is an omitted member. An interval with neither bound, or with from not before to, is SFC-SCHEMA-009 (reference layer).",
+      "type": "object",
+      "additionalProperties": false,
+      "x-sf-type": "interval",
+      "properties": {
+        "from": { "$ref": "#/$defs/time_bound" },
+        "to": { "$ref": "#/$defs/time_bound" }
+      }
+    },
+    "text_ref": {
+      "$comment": "Contracts 1 rule 7: an inline string (at most 64 KiB) or { \"resource\": <package-relative path> }. The path is checked as a resource_path.",
+      "x-sf-type": "text_ref",
+      "oneOf": [
+        { "type": "string", "maxLength": 65536 },
+        { "type": "object", "additionalProperties": false, "required": ["resource"], "properties": { "resource": { "$ref": "#/$defs/package_path" } } }
+      ]
+    },
+    "known_string": {
+      "$comment": "Known<string> (contracts 3.2, 3.7): exactly one tagged member. 'unknown' and 'absent' are distinct from each other and from a missing member.",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["known"], "properties": { "known": { "type": "string", "minLength": 1, "maxLength": 64 } } },
+        { "type": "object", "additionalProperties": false, "required": ["around"], "properties": { "around": { "type": "string", "minLength": 1, "maxLength": 64 } } },
+        { "type": "object", "additionalProperties": false, "required": ["described"], "properties": { "described": { "type": "string", "minLength": 1, "maxLength": 200 } } },
+        { "type": "object", "additionalProperties": false, "required": ["unknown"], "properties": { "unknown": { "const": true } } },
+        { "type": "object", "additionalProperties": false, "required": ["absent"], "properties": { "absent": { "const": true } } }
+      ]
+    },
+    "known_integer": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["known"], "properties": { "known": { "type": "integer", "minimum": 0, "maximum": 100000 } } },
+        { "type": "object", "additionalProperties": false, "required": ["around"], "properties": { "around": { "type": "integer", "minimum": 0, "maximum": 100000 } } },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["between"],
+          "properties": { "between": { "type": "array", "x-sf-array": "ordered", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0, "maximum": 100000 } } }
+        },
+        { "type": "object", "additionalProperties": false, "required": ["described"], "properties": { "described": { "type": "string", "minLength": 1, "maxLength": 200 } } },
+        { "type": "object", "additionalProperties": false, "required": ["unknown"], "properties": { "unknown": { "const": true } } },
+        { "type": "object", "additionalProperties": false, "required": ["absent"], "properties": { "absent": { "const": true } } }
+      ]
+    },
+    "known_decimal": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["known"], "properties": { "known": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["around"], "properties": { "around": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 } } },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["between"],
+          "properties": { "between": { "type": "array", "x-sf-array": "ordered", "minItems": 2, "maxItems": 2, "items": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 } } }
+        },
+        { "type": "object", "additionalProperties": false, "required": ["described"], "properties": { "described": { "type": "string", "minLength": 1, "maxLength": 200 } } },
+        { "type": "object", "additionalProperties": false, "required": ["unknown"], "properties": { "unknown": { "const": true } } },
+        { "type": "object", "additionalProperties": false, "required": ["absent"], "properties": { "absent": { "const": true } } }
+      ]
+    },
+    "known_date": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["known"], "properties": { "known": { "$ref": "#/$defs/date" } } },
+        { "type": "object", "additionalProperties": false, "required": ["around"], "properties": { "around": { "$ref": "#/$defs/date" } } },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["between"],
+          "properties": { "between": { "type": "array", "x-sf-array": "ordered", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/date" } } }
+        },
+        { "type": "object", "additionalProperties": false, "required": ["described"], "properties": { "described": { "type": "string", "minLength": 1, "maxLength": 200 } } },
+        { "type": "object", "additionalProperties": false, "required": ["unknown"], "properties": { "unknown": { "const": true } } },
+        { "type": "object", "additionalProperties": false, "required": ["absent"], "properties": { "absent": { "const": true } } }
+      ]
+    },
+    "generation_constraint": {
+      "$comment": "Constraint of a 'constrained' generation control (contracts 3.9). Which members are meaningful depends on the attribute (checked by the scenario layer).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowed": { "type": "array", "x-sf-array": "set", "minItems": 1, "maxItems": 64, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "min": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 },
+        "max": { "type": "number", "x-sf-type": "decimal", "x-sf-scale": 1 },
+        "from": { "$ref": "#/$defs/date" },
+        "to": { "$ref": "#/$defs/date" }
+      }
+    },
+    "generation_control": {
+      "$comment": "Contracts 3.9, R23.1: exactly the six distinct meanings. Only 'constrained' carries a constraint. 'intentionally_absent' preserves a known absence, 'intentionally_unknown' preserves uncertainty, 'excluded' only prohibits generation.",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["mode"], "properties": { "mode": { "const": "fixed" } } },
+        { "type": "object", "additionalProperties": false, "required": ["mode", "constraint"], "properties": { "mode": { "const": "constrained" }, "constraint": { "$ref": "#/$defs/generation_constraint" } } },
+        { "type": "object", "additionalProperties": false, "required": ["mode"], "properties": { "mode": { "const": "generated" } } },
+        { "type": "object", "additionalProperties": false, "required": ["mode"], "properties": { "mode": { "const": "excluded" } } },
+        { "type": "object", "additionalProperties": false, "required": ["mode"], "properties": { "mode": { "const": "intentionally_absent" } } },
+        { "type": "object", "additionalProperties": false, "required": ["mode"], "properties": { "mode": { "const": "intentionally_unknown" } } }
+      ]
+    },
+    "relevance": {
+      "$comment": "Contracts 3.9a: a generation relevance classification. It is internal (NotForPlayerProjection) and never grants or withholds disclosure.",
+      "enum": ["case_relevant", "protected", "background"]
+    },
+    "attribute_relevance": {
+      "$comment": "Contracts 3.9a: a per-attribute relevance override of a person. Every member is optional. The names are the attribute slots of SemanticAttributes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "birth": { "$ref": "#/$defs/relevance" },
+        "height_cm": { "$ref": "#/$defs/relevance" },
+        "weight_kg": { "$ref": "#/$defs/relevance" },
+        "eye_colour": { "$ref": "#/$defs/relevance" },
+        "hair_colour": { "$ref": "#/$defs/relevance" },
+        "hairstyle": { "$ref": "#/$defs/relevance" },
+        "shoe_size": { "$ref": "#/$defs/relevance" }
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proposition", "polarity"],
+      "properties": {
+        "proposition": { "$ref": "#/$defs/identifier", "x-sf-ref": ["proposition"] },
+        "polarity": { "enum": ["affirms", "denies"] }
+      }
     }
   }
 }

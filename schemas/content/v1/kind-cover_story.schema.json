@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:cover_story",
+  "$comment": "An authored cover story (Owner decision, task 2.9, contracts 3.8): the KnowledgeExemption of exactly one narrative entry. It lists the assertions that the exemption covers. It never adds to what a character knows or believes, never changes an objective fact and never bypasses protected information. The schema is closed, so it has no member that could.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "entry", "covers"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "cover_story" },
+    "entry": { "type": "string", "maxLength": 128, "x-sf-ref": ["narrative_entry"] },
+    "covers": {
+      "type": "array",
+      "x-sf-array": "set",
+      "x-sf-key": "proposition",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/assertion" }
+    },
+    "note": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/text_ref" }
+  }
+}

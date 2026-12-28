@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:proposition",
+  "$comment": "Minimal proposition definition (Owner decision, task 2.9, contracts 3.8 and design D14): an authored statement that can be asserted, with its visibility. 'visibility' is explicit and never inferred. A protected proposition is protected mystery truth and must live under a protected entry point of a mystery package (SFC-SCEN-006). The propositional content itself is defined by the scenario tasks and is not decided here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "visibility"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "proposition" },
+    "visibility": { "enum": ["public", "protected"] },
+    "note": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/text_ref" }
+  }
+}

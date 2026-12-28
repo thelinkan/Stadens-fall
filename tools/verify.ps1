@@ -7,7 +7,7 @@
     1. restore in locked mode (NuGet lock files are committed, see docs/development-setup.md)
     2. build (Release by default, warnings are errors via Directory.Build.props)
     3. deterministic tests; tests with trait Category=LocalInference are always excluded
-    4. content validation (placeholder until task 2.9, see Invoke-ContentValidation)
+    4. content validation (the layered Content_Validator of task 2.9, run through tools/StadensFall.ContentTool)
 
   Not part of this command: Godot editor/export, the real-model evaluation suite and
   other integration suites. Run those separately (docs/development-setup.md).
@@ -55,24 +55,10 @@ function Invoke-Step {
     Write-Host ("--- {0} ok ({1:n1}s)" -f $Name, $watch.Elapsed.TotalSeconds) -ForegroundColor Green
 }
 
-# Placeholder. Task 2.9 replaces this function with the real content validator.
-# Until then it only checks that content/ holds no packages, so that adding content without
-# a validator is noticed instead of passing silently.
+# Runs the layered content validator (task 2.9) over every package below content/, through the content tool. A content directory without packages
+# is valid. The tool exits 1 when any error is reported, 2 on a usage error.
 function Invoke-ContentValidation {
-    $contentDir = Join-Path $repoRoot 'content'
-    $unexpected = @()
-    if (Test-Path $contentDir) {
-        $unexpected = @(Get-ChildItem -Path $contentDir -Force -Recurse -File |
-            Where-Object { $_.Name -ne 'README.md' -and $_.Name -ne '.gitkeep' })
-    }
-    if ($unexpected.Count -gt 0) {
-        Write-Host "Content files found but no content validator exists yet (task 2.9):"
-        $unexpected | ForEach-Object { Write-Host "  $($_.FullName)" }
-        $global:LASTEXITCODE = 1
-        return
-    }
-    Write-Host "Content validation: no content packages yet. The real validator arrives at task 2.9."
-    $global:LASTEXITCODE = 0
+    dotnet run --project (Join-Path $repoRoot 'tools/StadensFall.ContentTool') --configuration $Configuration --no-build -- validate (Join-Path $repoRoot 'content')
 }
 
 try {

@@ -1,0 +1,189 @@
+{
+  "definitions": [
+    {
+      "attributes": {
+        "birth": {
+          "known": "1975-03-14"
+        },
+        "eye_colour": {
+          "known": "blå"
+        },
+        "hair_colour": {
+          "unknown": true
+        },
+        "hairstyle": {
+          "absent": true
+        },
+        "height_cm": {
+          "unknown": true
+        },
+        "shoe_size": {
+          "around": 41.5
+        },
+        "weight_kg": {
+          "unknown": true
+        }
+      },
+      "display_name": "Anna Prov",
+      "generation": {
+        "birth": {
+          "mode": "fixed"
+        },
+        "eye_colour": {
+          "mode": "fixed"
+        },
+        "hair_colour": {
+          "mode": "intentionally_unknown"
+        },
+        "hairstyle": {
+          "mode": "excluded"
+        },
+        "height_cm": {
+          "constraint": {
+            "max": 185,
+            "min": 165
+          },
+          "mode": "constrained"
+        },
+        "shoe_size": {
+          "mode": "fixed"
+        },
+        "weight_kg": {
+          "mode": "generated"
+        }
+      },
+      "id": "test:person/anna",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "case_relevant",
+      "template": "test:template/shopkeeper",
+      "vocabulary": "test:catalogue/appearance"
+    },
+    {
+      "attributes": {
+        "birth": {
+          "between": [
+            "1960-01-01",
+            "1960-12-31"
+          ]
+        },
+        "eye_colour": {
+          "unknown": true
+        },
+        "hair_colour": {
+          "known": "grå"
+        },
+        "hairstyle": {
+          "known": "kort"
+        },
+        "height_cm": {
+          "known": 178
+        },
+        "shoe_size": {
+          "unknown": true
+        },
+        "weight_kg": {
+          "described": "kraftig"
+        }
+      },
+      "display_name": "Bertil Prov",
+      "generated_attributes": [
+        "hairstyle",
+        "height_cm"
+      ],
+      "generation": {
+        "hairstyle": {
+          "mode": "fixed"
+        }
+      },
+      "id": "test:person/bertil",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "reviewed_generated",
+      "recurrence": "newly_introduced",
+      "relevance": "background",
+      "vocabulary": "test:catalogue/appearance"
+    },
+    {
+      "attributes_unknown": true,
+      "id": "test:person/cecilia",
+      "kind": "person",
+      "presence": "temporary_visitor",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attribute_relevance": {
+        "hair_colour": "case_relevant"
+      },
+      "attributes": {
+        "birth": {
+          "known": "1982-06-01"
+        },
+        "eye_colour": {
+          "unknown": true
+        },
+        "hair_colour": {
+          "unknown": true
+        },
+        "hairstyle": {
+          "absent": true
+        },
+        "height_cm": {
+          "unknown": true
+        },
+        "shoe_size": {
+          "unknown": true
+        },
+        "weight_kg": {
+          "unknown": true
+        }
+      },
+      "display_name": "Dagny Prov",
+      "generation": {
+        "birth": {
+          "mode": "fixed"
+        },
+        "eye_colour": {
+          "mode": "intentionally_unknown"
+        },
+        "hair_colour": {
+          "constraint": {
+            "allowed": [
+              "blond",
+              "grå"
+            ]
+          },
+          "mode": "constrained"
+        },
+        "hairstyle": {
+          "mode": "intentionally_absent"
+        },
+        "height_cm": {
+          "mode": "generated"
+        },
+        "shoe_size": {
+          "mode": "generated"
+        },
+        "weight_kg": {
+          "mode": "excluded"
+        }
+      },
+      "id": "test:person/dagny",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background",
+      "vocabulary": "test:catalogue/appearance"
+    },
+    {
+      "applies_to": "person",
+      "id": "test:template/shopkeeper",
+      "kind": "template"
+    }
+  ]
+}

@@ -55,7 +55,7 @@ It works in Windows PowerShell 5.1 and PowerShell 7 (`pwsh`) on Windows and Linu
 1. `dotnet restore StadensFall.slnx --locked-mode`. Fails if a package or version differs from the committed `packages.lock.json` files.
 2. `dotnet build` in Release. Warnings are errors (`Directory.Build.props`). The solution includes the Godot host project (see "CI").
 3. `dotnet test --solution StadensFall.slnx --no-build --filter-not-trait "Category=LocalInference"`. The real-model test stays excluded even when `STADENSFALL_RUN_LOCAL_INFERENCE` is set (the script also clears that variable). Reference run: 158 passed, 0 failed, 0 skipped (includes the 83 traceability tests, task 1.10).
-4. Content validation. **Placeholder until task 2.9:** it prints "no content packages yet" and fails if `content/` contains anything other than `README.md` or `.gitkeep`, so content cannot be added without a validator being wired in. Task 2.9 replaces `Invoke-ContentValidation` in `tools/verify.ps1` with the real validator.
+4. Content validation (task 2.9). `Invoke-ContentValidation` in `tools/verify.ps1` runs `dotnet run --project tools/StadensFall.ContentTool -- validate content`, the layered Content_Validator over every package root below `content/` (file and package, schema, dependency, reference and historical layers). A `content/` directory without packages is valid. It exits 1 on any error. Warnings and information are printed. The tool uses a provisional engine version (0.2.0) and registers no capability until the engine defines them.
 
 Options: `-Configuration Debug`, `-Solution <path>`, `-UpdateLockFiles` (see "Lock files").
 

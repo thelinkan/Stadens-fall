@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:person",
+  "$comment": "Minimal person definition (Owner decision, task 2.9, contracts 3.7 and 3.9): identity, provenance (entity level), presence and recurrence (PersonProfile), the physical attribute set of SemanticAttributes with Known<T> slots, the explicit statement that the attribute set is unknown, attribute-level provenance (generated_attributes) and per-attribute generation controls. The full population generator and the appearance catalogue are task 4.9. 'vocabulary' is conditionally required (when attributes are present) and is checked by the scenario layer as SFC-REF-001. 'relevance' is the DEFAULT generation relevance of the person (Owner decision, contracts 3.9a): it never classifies the person for the whole campaign. 'attribute_relevance' overrides it per attribute. A case-scoped classification is a case_relevance definition in a mystery package. The effective relevance of a property is the most restrictive of the levels (protected over case_relevant over background), and where it is case_relevant or protected the property requires an explicit generation control (R23.3, SFC-SCEN-025). Relevance is generation relevance only: it never grants or withholds disclosure and is never shown to the player.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "provenance", "presence", "recurrence", "relevance"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "person" },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "provenance": { "enum": ["authored", "reviewed_generated", "runtime_generated"] },
+    "presence": { "enum": ["permanent_resident", "temporary_visitor", "temporarily_absent", "moved_away", "deceased"] },
+    "recurrence": { "enum": ["newly_introduced", "previously_established", "recurring_authored"] },
+    "relevance": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/relevance" },
+    "attribute_relevance": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/attribute_relevance" },
+    "template": { "type": "string", "maxLength": 128, "x-sf-ref": ["template"] },
+    "vocabulary": { "type": "string", "maxLength": 128, "x-sf-ref": ["attribute_vocabulary"] },
+    "attributes_unknown": { "const": true },
+    "attributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["birth", "height_cm", "weight_kg", "eye_colour", "hair_colour", "hairstyle", "shoe_size"],
+      "properties": {
+        "birth": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/known_date" },
+        "height_cm": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/known_integer" },
+        "weight_kg": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/known_integer" },
+        "eye_colour": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/known_string" },
+        "hair_colour": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/known_string" },
+        "hairstyle": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/known_string" },
+        "shoe_size": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/known_decimal" }
+      }
+    },
+    "generated_attributes": {
+      "type": "array",
+      "x-sf-array": "set",
+      "maxItems": 7,
+      "items": { "enum": ["birth", "height_cm", "weight_kg", "eye_colour", "hair_colour", "hairstyle", "shoe_size"] }
+    },
+    "generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "birth": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generation_control" },
+        "height_cm": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generation_control" },
+        "weight_kg": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generation_control" },
+        "eye_colour": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generation_control" },
+        "hair_colour": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generation_control" },
+        "hairstyle": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generation_control" },
+        "shoe_size": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/generation_control" }
+      }
+    }
+  }
+}
