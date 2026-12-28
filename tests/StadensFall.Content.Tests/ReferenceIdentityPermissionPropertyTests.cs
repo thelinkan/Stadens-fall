@@ -59,12 +59,12 @@ public sealed class ReferenceIdentityPermissionPropertyTests
     // ---- the model of a generated graph --------------------------------------------------------------------------------------------------------------------
 
     /// <summary>One attribute slot of a person: the tagged value (JSON text), its generation control mode (null = no control), the constraint (JSON text) and whether the value is attribute-level generated.</summary>
-    private sealed record Slot(string Value, string? Mode, string? Constraint, bool Generated);
+    internal sealed record Slot(string Value, string? Mode, string? Constraint, bool Generated);
 
     /// <summary>A case-scoped relevance overlay of one person in the mystery package. <c>Default</c> is the overlay's <c>relevance</c> (required by the schema).</summary>
-    private sealed record Overlay(string Default, ImmutableDictionary<string, string> PerAttribute);
+    internal sealed record Overlay(string Default, ImmutableDictionary<string, string> PerAttribute);
 
-    private sealed record Person(
+    internal sealed record Person(
         string Id,
         string Provenance,
         bool Unknown,
@@ -74,9 +74,9 @@ public sealed class ReferenceIdentityPermissionPropertyTests
         ImmutableDictionary<string, Slot> Slots,
         Overlay? Overlay);
 
-    private sealed record Entry(string Id, string Person);
+    internal sealed record Entry(string Id, string Person);
 
-    private sealed record Graph(ImmutableList<Person> People, ImmutableList<Entry> Entries);
+    internal sealed record Graph(ImmutableList<Person> People, ImmutableList<Entry> Entries);
 
     // ---- value domains (units: cm, kg, half shoe sizes, days since 1940-01-01, vocabulary index) -----------------------------------------------------------------
 
@@ -339,7 +339,7 @@ public sealed class ReferenceIdentityPermissionPropertyTests
         return all;
     }
 
-    private static readonly Gen<Graph> GraphGen =
+    internal static readonly Gen<Graph> GraphGen =
         Gen.Int[1, 4].SelectMany(count => Gen.Select(PeopleGen(count), Gen.Int[0, 3].List[1, 3], (people, owners) =>
             new Graph(people, [.. owners.Select((owner, i) => new Entry($"test:pni/gen-{i}", people[owner % people.Count].Id))])));
 
@@ -455,7 +455,7 @@ public sealed class ReferenceIdentityPermissionPropertyTests
         ["topic"] = Proposition,
     };
 
-    private static FixtureSet Render(Graph g, bool reverse = false)
+    internal static FixtureSet Render(Graph g, bool reverse = false)
     {
         var set = FixtureSet.Load("scenario-valid");
         foreach (var p in reverse ? g.People.Reverse() : g.People)
@@ -475,7 +475,7 @@ public sealed class ReferenceIdentityPermissionPropertyTests
         return set;
     }
 
-    private static string Describe(Graph g)
+    internal static string Describe(Graph g)
     {
         var text = new StringBuilder();
         foreach (var p in g.People)

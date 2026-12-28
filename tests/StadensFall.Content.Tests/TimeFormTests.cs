@@ -15,7 +15,7 @@ namespace StadensFall.Content.Tests;
 /// </summary>
 public sealed class TimeFormTests
 {
-    private const string LocationKindSchema = """
+    internal const string LocationKindSchema = """
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "$id": "urn:stadensfall:content:v1:kind:location",

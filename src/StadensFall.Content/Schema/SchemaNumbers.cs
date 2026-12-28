@@ -9,7 +9,8 @@ namespace StadensFall.Content.Schema;
 /// <list type="bullet">
 /// <item>a field is integer-only unless its schema declares <c>"x-sf-type": "decimal"</c>, so <c>1.0</c> and <c>2.50</c> are rejected for an integer field
 /// (JSON Schema <c>type: integer</c> alone would accept <c>1.0</c>), also where no schema describes the field;</item>
-/// <item>a decimal field has at most <c>x-sf-scale</c> fractional digits (the digits of the token are counted, a value is never rounded);</item>
+/// <item>a decimal field has an effective scale of at most <c>x-sf-scale</c>. The effective scale is the number of fractional digits after trailing zeros are removed, so
+/// <c>1.5</c>, <c>1.50</c> and <c>1.5000</c> are equal for scale 1 and print as <c>1.5</c>, while <c>1.51</c> is rejected and never rounded;</item>
 /// </list>
 /// Violations are <c>SFC-SCHEMA-010</c>. The check reads tokens as text and never converts to a floating-point type. Ranges (<c>minimum</c>,
 /// <c>maximum</c>) stay with the schema library.
@@ -77,6 +78,14 @@ public sealed class SchemaNumbers
         }
     }
 
+    /// <summary>The number of fractional digits after removing trailing zeros (contracts 5.1 rule 1). An integer token and a token such as <c>2.000</c> have scale 0.</summary>
+    public static int EffectiveScale(ContentJsonNumber number)
+    {
+        var point = number.Token.IndexOf('.', StringComparison.Ordinal);
+        // TrimEnd('0') never removes the decimal point, so the result is at least point + 1 and the scale is never negative.
+        return point < 0 ? 0 : number.Token.TrimEnd('0').Length - point - 1;
+    }
+
     private void CheckNumber(ContentJsonNumber number, IReadOnlyList<SchemaNode> schemas, string pointer, DiagnosticLocation location, List<Diagnostic> findings)
     {
         var graph = _schemas.Graph;
@@ -105,12 +114,12 @@ public sealed class SchemaNumbers
         }
 
         var allowed = scales.Max();
-        var digits = number.IsIntegerToken ? 0 : number.Token.Length - number.Token.IndexOf('.', StringComparison.Ordinal) - 1;
+        var digits = EffectiveScale(number);
         if (digits > allowed)
         {
             findings.Add(Diagnostic.Create(
                 DiagnosticCodes.SchemaNumberForm,
-                $"Number '{number.Token}' has {digits} fractional digits, more than x-sf-scale {allowed}. A value is rejected, never rounded.",
+                $"Number '{number.Token}' has {digits} significant fractional digits, more than x-sf-scale {allowed} (trailing zeros do not count). A value is rejected, never rounded.",
                 where));
         }
     }
