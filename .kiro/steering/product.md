@@ -72,3 +72,15 @@ These rules apply immediately to all Kiro work, including specifications, docume
 - Commit authorisation does not authorise a push, tag or publication. Treat these as separate actions.
 
 [Development Roadmap](../../docs/development-roadmap.md) §2.5 details the reporting and milestone workflow. Keep this steering rule in force throughout the project.
+
+## Working conventions for terminal commands and tools
+
+Goal: keep routine development and verification moving with as few interactive permission prompts as possible, without weakening any safety or approval rule.
+
+- Prefer simple, individual terminal commands over complex compound commands (long chains with `;`, `&&`, pipes or nested shells).
+- Reuse the established project commands and verification scripts consistently (for example `tools/verify.ps1` and `dotnet run --project tools/StadensFall.Traceability`), with the same arguments each time.
+- Avoid unnecessary PowerShell wrappers, dynamically constructed commands (string-built command lines, `Invoke-Expression`) and temporary scripts.
+- Use the existing file-reading, search and editing tools instead of shell commands for reading, searching, creating and editing files.
+- Where possible, divide a complex operation into independently safe, straightforward commands.
+- Never bypass security restrictions, and never hide an operation that needs approval inside an already approved script or command.
+- These conventions change no approval requirement. Commits, pushes, tags, architectural decisions, changes to requirements and the other Owner approvals above remain exactly as stated.

@@ -931,9 +931,22 @@ Every diagnostic is a value with these members (English, developer facing. Playe
 | `SFC-SCEN-028` | error | `case_relevance` overlay not in the package of the mystery it is scoped to (section 3.9a) |
 | `SFC-SCEN-010` | error | Person without a semantic attribute set that is not explicitly marked Unknown (section 3.7, assigned at 2.9) |
 | `SFC-SCEN-011` | error | Known attribute value outside the content-defined vocabulary; names attribute, value and vocabulary (section 3.7, assigned at 2.9) |
+| `SFC-WORLD-001` | error | Presence inconsistent with the life record: a person whose authored presence is Deceased has no life record that establishes a death or a deceased status (`DeathForm` At or DateUnknown, or a known-deceased assertion). An exact death date is not required (section 14.3, task 2.13) |
+| `SFC-WORLD-002` | error | Inconsistent life record: statements that no birth and death satisfy together, including a death range entirely before the birth range (section 14.3, task 2.13) |
+| `SFC-WORLD-003` | error | Two relationships of the same kind, party and place whose effective validity (terminations included) overlaps (section 14.4, task 2.13) |
+| `SFC-WORLD-005` | error | Interior binding whose validity is not within the validity of its building (section 14.7, C4, task 2.13) |
+| `SFC-WORLD-006` | error | Entity definition without a validity, reported at the content-loading boundary (section 14.2, task 2.13). The content validator emits the same code for the JSON kinds (tasks 9.1 and 9.3) |
+| `SFC-WORLD-007` | warning | A residency record extends past the definite death of its resident. The record is kept as authored, the world view is still built and the person is never a living resident from the death (section 14.4, task 2.13) |
+| `SFC-WORLD-008` | error | A termination whose effective end is not after the start of its relationship (section 14.4, task 2.13) |
+| `SFC-WORLD-009` | error | A termination that does not end its relationship before the stated end (section 14.4, task 2.13) |
+| `SFC-WORLD-010` | error | More than one termination of one relationship (section 14.4, task 2.13) |
+| `SFC-WORLD-011` | error | A relationship identifier used by more than one relationship (section 14.4, task 2.13) |
+| `SFC-WORLD-012` | error | Content_Lock not closed: a locked package depends on a package that is not in the lock (section 14.6, task 2.13) |
+| `SFC-WORLD-013` | error | Content_Lock lists one package more than once (section 14.6, task 2.13) |
+| `SFC-WORLD-014` | error | More than one life record for one person (section 14.3, task 2.13) |
 | `SFC-SAVE-001` | error | Generated identity not valid in this save branch, or conflicting branch counter ranges on load or merge (section 3.4.1, provisional until M03-W01) |
 
-SCEN and WORLD codes and the remaining SAVE codes are added by tasks 2.9 (initial scenario checks), 2.16 and later. Generation-control and historical-contradiction codes (R19.5, R23) are added by tasks 2.9 and 2.16 in the same `SFC-<LAYER>-<nnn>` form.
+`SFC-WORLD-004` is not assigned (Owner decision 2026-12-29). The WORLD codes of section 14 were added at task 2.13. `SFC-WORLD-001`, `-002`, `-003`, `-005`, `-006` and `-007` have the meanings approved with the draft contracts. `SFC-WORLD-008` to `-013` are the additional checks of the 2.13 realignment (Owner decision: new codes from 008, one code per distinct error). No existing DEP or REF code covers a termination or lock error exactly (`SFC-DEP-001` to `-009` concern dependencies, revisions and digests of the loaded packages), so none of these reuses one. Further SCEN and WORLD codes and the remaining SAVE codes are added by tasks 2.9 (initial scenario checks), 2.16 and later. Generation-control and historical-contradiction codes (R19.5, R23) are added by tasks 2.9 and 2.16 in the same `SFC-<LAYER>-<nnn>` form.
 
 ### 9.3 Determinism of reporting
 
@@ -952,7 +965,7 @@ Diagnostics are sorted by `(package_id, revision, file, pointer, code)`, ordinal
 | 2.10 Property 3 | Sections 3, 9 |
 | 2.11 Property 4 | Section 5.4, 7.4 |
 | 2.12 Property 5 | Sections 1, 3.3, 3.6, 4.3 |
-| 2.13 Property 6 | Sections 4.6, 7.6 |
+| 2.13 Property 6 | Sections 4.6, 7.6, 14 (world availability: validity and missing validity, life record and presence consistency, dated relationships and overlap, interior bindings, lock, errors and warnings of the view build) |
 | 2.14 Property 7 | Sections 7.7, 8 |
 | 2.17 Property 36 | Sections 2.4, 4.2 to 4.4 |
 | 2.18 ContentLock, 2.19 Property 8 | Sections 4.5, 4.6, 8.6, 8.7. Lock-dependent diagnostics: `SFC-HIST-007` (locked deadline), `SFC-HIST-009` (adoption at a transition), `SFC-DEP-008` (locked revision unavailable) |
@@ -1009,3 +1022,159 @@ Not an Owner question: the numeric limits of section 5.1 and the length limits o
 - [Technical Architecture](technical-architecture.md) §6.1 and [Domain Model](domain-model.md) §2.2 defer the time policy to technical design. Section 7 supplies it.
 - The direction record `docs/decisions/OD-04-OD-05-direction.md` is confirmed finally for OD-05 by [OD-05](decisions/OD-05-content-format.md).
 - Approved dependencies (existing and not yet added) are listed in [Dependency Register](dependency-register.md).
+
+---
+
+## 14. World availability contract
+
+**Status:** recorded at task 2.13 (M01-W02, Property 6), 2026-12-29. The draft contracts A to F were approved by the Owner on 2026-12-29 with the answers and clarifications of section 14.11, which are part of this section. The first implementation pass was written without the approved draft and assigned other meanings to the WORLD codes. It was realigned to the approved draft and the Owner decisions of the realignment round (14.11a). Code: `StadensFall.Core.World` (pure, no I/O, no clock, no NodaTime). Tests: `WorldAvailabilityPropertyTests`, `WorldAvailabilityTests`. Not in scope at 2.13: JSON schemas, the validator wiring of the dated kinds, and the real `ContentLock` (task 2.18). The `person`, `relationship` and `interior` content kinds are introduced by the content tasks named in 14.12.
+
+### 14.1 What the world view answers
+
+`WorldView.Build(lock, installed, mergeRule?)` builds the content that one Case sees. `AvailabilityAt(entity, date)` answers from two inputs only: the **world date** and the **Content_Lock** (R11.4, R19.2, R22.2). Installed content outside the lock, the content release date of any package (`InstalledPackage.ReleasedAt`, never read), the order of installation and the newest revision never change an answer. A package is not hidden or added because of when it was released: it is in the world when it is in the lock, and an entity is available when it is valid at the world date.
+
+### 14.2 Entity validity
+
+An entity has one validity, written explicitly by the author (Owner decision Q5): `Always` (valid at every world date), `Interval` (a half-open `[From, ToExclusive)` of section 7.6, one end may be open), or `Unknown` (explicitly not known). There is no implicit default. `Unknown` is not `Always`, and an `Unknown` entity is undetermined and never in the available set.
+
+**Missing validity (`SFC-WORLD-006`, error).** Inside the world view a validity is always present (`EntityValidity` has no "absent" form). The build input is the content-loading boundary: `EntityDefinition.Validity` may be absent there, and each locked definition without a validity is reported as `SFC-WORLD-006` with no view. Explicit `Always`, interval and `Unknown` are not errors. The content validator emits the same code for the JSON kinds when they get schemas (tasks 9.1 and 9.3).
+
+**Presence snapshot.** A person definition may carry the authored descriptive `HistoricalPresence` (world-model 6.1). The world view never uses it to evaluate a life status or an availability. It is read only for the consistency check `SFC-WORLD-001` (14.3).
+
+### 14.3 Life record of a person
+
+A person's availability depends on the entity validity (14.2) and on the life record. Three things are distinct and have separate representations:
+
+| Concept | Representation | Meaning |
+| --- | --- | --- |
+| Unknown birth date | `BirthRecord.Unknown` | There is no statement about the birth. It does not mean "not born" and does not by itself exclude a resident. |
+| Unknown death date | `DeathRecord.DateUnknown` | The person is known to have died (within the timeline), the date is not known. |
+| Unknown life status | `DeathRecord.StatusUnknown` | It is not known whether a death occurs. A person without any life record is also of unknown life status. |
+
+**A death known only by description.** A death that the content states only in words, with no date and no bounds (the `Described` form of the approved draft), is written as `DeathRecord.DateUnknown`: the person is known to have died and no date is invented. The status is Undetermined at every date (`DeathDateUnknown`, row 9, never Alive and never Deceased), and the person counts as having a death for `SFC-WORLD-001`. The description itself is player-facing text of the content kind that carries it (task 9.3), not a life-record field. It stays distinct from `StatusUnknown` (not known whether the person died, `LifeStatusUnknown`), so no separate form is needed. A person has at most one life record (`SFC-WORLD-014`).
+
+Further forms: `BirthRecord.Between(range)` (a closed possible-time range, exact when both bounds are equal), `DeathRecord.At(range)` (the same for the death), and `DeathRecord.NoDeathInTimeline`. **Absent death means that no death occurs within the applicable modelled timeline, which is the locked content. It does not say that the person is immortal.**
+
+Dated life-status assertions are evidence that does not need the death date (Owner clarification): `KnownAlive(range)` (alive at every instant of the closed range, an instant when the bounds are equal) and `KnownDeceasedBy(instant)` (dead at that instant and later, so the death is at or before it). A person may be known alive at a date although the death date is unknown, and known deceased although the death date is unknown.
+
+**Derived bounds.** `KnownAlive` gives: birth ≤ its earliest instant and death > its latest instant (so alive at every date from birth up to its latest instant). `KnownDeceasedBy(t)` gives: death ≤ t, and the death occurs. The effective birth range and death range are the stated ranges narrowed by these bounds.
+
+**Evaluation at world date d (first matching row wins, Owner decisions Q1 and Q3):**
+
+| # | Condition (using the effective ranges) | Status | Reason |
+| --- | --- | --- | --- |
+| 1 | A death occurs and its latest possible instant ≤ d. At the exact instant of death the person is no longer living (Q1, half-open, 7.6). | Dead | `Deceased` |
+| 2 | The earliest possible birth > d | NotYetBorn | `NotYetBorn` |
+| 3 | Death certainly after d (no death in the timeline, or the death is known to be later than d: a `KnownAlive` reaching d or later, or an earliest death > d) and the birth is certainly at or before d (latest possible birth ≤ d, including through a `KnownAlive`) | Alive | none |
+| 4 | As row 3 but the birth is unknown and no death occurs in the timeline (unknown birth does not exclude an otherwise established living resident) | Alive | none |
+| 5 | As row 3 but the birth is a known range that contains d (earliest ≤ d < latest), and no alive assertion covers d | Undetermined | `BirthRangeStraddlesDate` (never Alive) |
+| 6 | As row 3 but the birth is unknown and a death may still occur | Undetermined | `BirthDateUnknown` |
+| 7 | Death not certainly after d, birth range straddles d | Undetermined | `BirthRangeStraddlesDate` |
+| 8 | Death not certainly after d: the death range contains d | Undetermined | `DeathRangeStraddlesDate` |
+| 9 | Death not certainly after d: `DateUnknown`, or a known-deceased instant after d | Undetermined | `DeathDateUnknown` |
+| 10 | Death not certainly after d: `StatusUnknown` without any known-deceased instant | Undetermined | `LifeStatusUnknown` |
+| 11 | No life record exists for the person | Undetermined | `NoLifeRecord` (Q3, decided at the entity level) |
+
+When several undetermined reasons hold the order of the rows is the order of preference. The reason is a diagnostic aid. The status is what the property tests compare against an independent possible-worlds oracle.
+
+**Consistency (`SFC-WORLD-002`).** A record is inconsistent when no birth and death can satisfy all statements together with birth ≤ death: an alive assertion at or after the latest possible death, a known-deceased instant before the earliest possible death, a known-deceased instant for a person with no death in the timeline, an alive assertion before the earliest possible birth, a death range entirely before the birth range (the broader meaning, accepted by the Owner). A world view is never built from an inconsistent record.
+
+**Presence consistency (`SFC-WORLD-001`, error).** A person whose authored presence is `Deceased` must have a life record that establishes a death or a deceased status: `DeathRecord.At` (exact or a range), `DeathRecord.DateUnknown`, or a `KnownDeceasedBy` assertion. An exact death date is not required. A `Deceased` presence with `NoDeathInTimeline`, with `StatusUnknown` and no `KnownDeceasedBy`, or without any life record is `SFC-WORLD-001`. The presence is read only for this check: whether a presence is authored, and which, never changes a status or an availability answer.
+
+**Not included at 2.13.** Disappearance, emigration or relocation out of town are not life-status mechanisms here. See 14.12.
+
+### 14.4 Dated relationships and their end
+
+Ownership, tenancy and residency are three independent kinds of dated relationship (Owner clarification). None implies another: an owner is not a resident, a tenant is not an owner. A relationship (`DatedRelationship`: id, kind, party, place, validity, source) has a stable identifier (an authored identifier of 3.1, not an `EntityKind`, needed for explicit termination), a party, a place and a half-open validity. The party of a residency is a person. The party of an ownership or tenancy is a person, a household or a business (the entities must exist, their semantics come at 9.3). The place is a building or premises. Any other kind is `SFC-REF-002`. A relationship is active at d exactly when its effective validity contains d.
+
+- **Adding a party never ends another party's relationship.** Shared ownership and several tenants are allowed. Only an explicit termination ends a relationship.
+- **Ending a relationship is a separate dated record**, a `RelationshipTermination(relationship id, effective end instant)`. The original record is never edited, so every query before the effective end returns what it returned before the termination. The relationship is valid in `[start, effective end)`.
+- A termination must end the relationship strictly after its start (`SFC-WORLD-008`) and strictly before a stated end (`SFC-WORLD-009`, it must shorten). A relationship has at most one termination (`SFC-WORLD-010`). A termination of a relationship that does not exist, or that is not in the dependency closure of the package that contributes the termination, is `SFC-REF-001` (14.7). A relationship identifier used twice is `SFC-WORLD-011`.
+- **No overlap of one kind, party and place (`SFC-WORLD-003`, error).** Any number of parties may hold relationships to the same place at the same time. Two records with the same kind, party and place must not overlap. The check uses the **effective** validity, terminations included: a termination that ends the first record at or before the start of the second removes the overlap. Half-open neighbours (`[a, b)` and `[b, c)`) do not overlap.
+- **Residency after death (`SFC-WORLD-007`, warning).** A residency whose effective validity extends past the definite death of its resident (the latest possible death instant) is kept as authored and reported as a warning. The warning does not prevent the view. The person is never a living resident at or after the death. Death never rewrites a record: ownership and tenancy of a dead person stay as authored and give no warning.
+- A package that depends on the package of a relationship may contribute its termination (a later extension ends an earlier relationship) without replacing it.
+- `ResidentsOf(building, date)` lists persons with a residency valid at the date who are also `Available` (so a deceased person is never a living resident, R11.3).
+
+### 14.5 Unavailable versus undetermined
+
+Every entity of the lock has exactly one `AvailabilityState` per date: **Available** (definitely valid), **Unavailable** (definitely not valid: not yet valid, no longer valid, deceased, not yet born, or outside the lock) and **Undetermined** (the definition does not decide: unknown validity, unknown or straddling life status, no life record). Only Available entities are in `AvailableAt(date)`. Both other states are queryable with their reason (`UnavailableAt`, `UndeterminedAt`, `AvailabilityAt`). A definite unavailability wins over an undetermined one (validity before life), and an undetermined answer wins over available. An identity that is defined only in installed content outside the lock answers `Unavailable` with `OutsideLock`. A deceased person stays an identifiable entity (R11.3).
+
+### 14.6 The lock and the build (Owner decision Q7)
+
+**Errors and warnings (Owner decision of the realignment round).** Every validation error that affects the locked world model prevents a successful `WorldView`: `Build` returns the diagnostics and **no view** (never a partial one). Warnings (`SFC-WORLD-007`) do not prevent construction: a successful `WorldViewResult` carries them next to the view (`Warnings`, and `Errors` is empty). Explicitly unknown values that comply with the contracts are not errors.
+
+The errors are: a locked package or revision that is not installed (`SFC-DEP-008`, nothing else is substituted); an installed package of that revision with another digest than the lock (`SFC-DEP-007`); a locked package that depends on a package not in the lock (`SFC-WORLD-012`); a lock that lists a package twice (`SFC-WORLD-013`); an identifier defined more than once without a merge (`SFC-REF-004`); a definition without a validity (`SFC-WORLD-006`); and every invalid dated record of this section. The record kinds that are validated in the lock's context are life records, relationships and terminations, and interior bindings. The lock codes are new because no documented DEP code covers them exactly (`SFC-DEP-001` to `-009` concern the dependencies, revisions and digests of loaded packages, section 9.2).
+
+**Merged definitions.** A definition that was merged under a typed merge rule is one entity and is not a duplicate. In the build, definitions of one identity are merged only when a typed merge rule is supplied, every kind agrees, each comes from a different package, the packages form a dependency chain, and the rule accepts every step in dependency order. File order, install order and package id order never decide. Otherwise the duplicate is unresolved: `SFC-REF-004` at the definitions and `SFC-REF-003` at each reference to them (section 3.2). This is the typed counterpart of `DefinitionMerger` (task 2.8), not a second merge.
+
+### 14.7 Interior bindings (minimal form until task 9.2, Owner decision Q4)
+
+An `InteriorBinding(building, premises, validity, source)` attaches an interior to an **existing building identity** by its stable `EntityId`. No new `EntityKind` is introduced. **Until task 9.2 the interior is of kind `Premises` only (Owner decision of the realignment round). A `Location` is not an interior: a binding to a location is `SFC-REF-002`.** A building without an interior is valid. Interior availability is not player access (tasks 7.3 and 7.7, Property 28 at 7.4). A binding may start later than its building. The binding is contributed by a package. It never replaces or edits the building, so the building has the same identity, the same history and the same availability with or without the binding. A binding contributed by a later extension package to a building of an earlier package is legitimate when the extension declares the dependency, and no last-file-wins rule applies.
+
+- **C4:** the binding's validity must lie within the building's validity: a binding with `Always` or an open end cannot exceed a bounded building, and a start before the building's start is outside it (`SFC-WORLD-005`, error). An unknown validity on either side cannot be compared at build time and is decided at query time, because the interior is listed only while the building is available (`InteriorsOf`).
+- **Reference diagnostics stay distinct (contracts 3.2, 3.3):** an identifier that no installed package defines is `SFC-REF-001` (scope `Undefined`); one that is defined in a locked package outside the dependency closure of the referencing package is `SFC-REF-001` (scope `OutsideClosure`); one defined only in installed content outside the lock is `SFC-REF-001` (scope `OutsideLock`); a target of the wrong kind is `SFC-REF-002`; an identifier defined more than once is `SFC-REF-003` at the reference (with `SFC-REF-004` at the definitions). The same distinctions apply to the references of life records, relationships and terminations.
+- Generic availability of an interior entity is its own validity. The interior is offered to a Case through `InteriorsOf(building, date)`: binding valid, building available, interior available.
+
+### 14.8 Diagnostics
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `SFC-WORLD-001` | error | A person presented as Deceased whose life record does not establish a death or a deceased status (14.3). No exact date is required |
+| `SFC-WORLD-002` | error | Inconsistent life record (14.3) |
+| `SFC-WORLD-003` | error | Two relationships of one kind, party and place whose effective validity overlaps (14.4) |
+| `SFC-WORLD-005` | error | Interior binding whose validity is not within the validity of its building (C4, 14.7) |
+| `SFC-WORLD-006` | error | Entity definition without a validity, at the content-loading boundary (14.2) |
+| `SFC-WORLD-007` | warning | Residency extending past the definite death of its resident. The view is still built (14.4) |
+| `SFC-WORLD-008` | error | A termination whose effective end is not after the start of its relationship (14.4) |
+| `SFC-WORLD-009` | error | A termination that does not end its relationship before the stated end (14.4) |
+| `SFC-WORLD-010` | error | More than one termination of one relationship (14.4) |
+| `SFC-WORLD-011` | error | A relationship identifier used by more than one relationship (14.4) |
+| `SFC-WORLD-012` | error | Content_Lock not closed over the dependencies of its packages (14.6) |
+| `SFC-WORLD-013` | error | Content_Lock listing one package more than once (14.6) |
+| `SFC-WORLD-014` | error | More than one life record for one person (14.3) |
+
+`SFC-WORLD-004` is not assigned. Reused: `SFC-REF-001` (missing person, party, place, building, premises or relationship reference, with scope `Undefined`, `OutsideClosure` or `OutsideLock`), `SFC-REF-002` (wrong kind, including a location as interior and a non-person residency party), `SFC-REF-003` (ambiguous reference), `SFC-REF-004` (unresolved duplicate identifier, an identifier defined more than once without a merge, section 3.1; a second life record of one person is not that error and is `SFC-WORLD-014`), `SFC-DEP-007` (an installed package with the locked id and revision but another digest, section 3.1 item 2 and 9.2), `SFC-DEP-008` (a locked revision that is not installed, never substituted). `SFC-REF-003` is used for a reference to a defined-more-than-once identifier, which includes a termination of a relationship identifier that is used twice (the duplicate itself is `SFC-WORLD-011`). The WORLD codes are produced by `WorldView.Build` (`WorldDiagnosticCodes`, `WorldSeverity`). They are wired to the content validator when the dated kinds get schemas (14.12).
+
+### 14.9 Temporal meaning of records outside the entity set (D6)
+
+`AvailableAt` lists entities only. Packages, assets, mysteries and records are not excluded from the world because they are missing from it, and a dated relationship or life record does not lack temporal meaning: each is a dated record evaluated by its own validity (the interval of a relationship, its termination, the status of a life record at the date). A record is "valid at a date" by its own rule, independent of whether its holder or target is in the entity set. The Police_Archive availability (R22.2, task 2.23) and the asset and package rules are separate and use the same lock.
+
+### 14.10 Dated change preserves the preceding state
+
+A dated change to a building, premises, ownership or tenancy preserves the preceding dated state (R19.7). In this contract: a termination never edits its relationship, an interior binding never edits its building, and a history (`History<T>`, 7.6) never overwrites. The "earlier state stays retrievable" claim is tested for relationships (queries before the end are unchanged) and interiors (the building is unchanged). Renovation, demolition and change of use of a building are `History<T>` values of later content kinds (task 9.1).
+
+### 14.11 Owner decisions of 2026-12-29 (Q1 to Q8) and clarifications
+
+| # | Decision |
+| --- | --- |
+| Q1 | At the exact instant of death the person is no longer living (half-open, 7.6). |
+| Q2 | One-sided dates (`before X`, `after X`) stay unsupported now and must never be replaced by invented dates. Their consideration is scheduled in task 8.2 (14.12). |
+| Q3 | A missing life record gives Undetermined. |
+| Q4 | The minimal `InteriorBinding` is approved until task 9.2. |
+| Q5 | `EntityValidity.Always` is approved as an explicitly authored form, never an implicit default. |
+| Q6 | The Property 6 retests at 2.19 and 9.6 and the dependency changes are approved (14.12). |
+| Q7 | Missing or mismatched locked content fails with no partial `WorldView`. |
+| Q8 | `SFC-WORLD-001`, `-002`, `-003`, `-005`, `-006`, `-007` are approved with the meanings of 14.8 (presence consistency, inconsistent life record, overlap, C4, missing validity, residency after death as a warning). |
+
+Clarifications: unknown birth, unknown death date and unknown life status are three distinct concepts; dated life-status assertions exist as minimal evidence with the precedence of 14.3; an absent death is no death within the modelled timeline, not immortality; an uncertain birth range is never a definite birth before it is known to have occurred; an unknown birth does not exclude an otherwise established living resident; ownership, tenancy and residency are independent; a separate termination record ends a relationship without rewriting history; a new owner or tenant never ends another party's relationship; C4 holds; the reference diagnostics stay distinct; interior bindings follow the content-extension rules; unavailable and undetermined are distinct and both queryable; merged definitions are not duplicates and unresolved duplicates are rejected; and 14.9 applies.
+
+### 14.11a Owner decisions of the realignment round (2026-12-29)
+
+The first implementation pass of 2.13 lacked the approved draft and gave the WORLD codes other meanings (001 termination start, 003 C4, 005 lock, 006 duplicate relationship id, 007 termination conflicts), and two approved rules were missing (presence consistency and the overlap check). It was realigned:
+
+| # | Decision |
+| --- | --- |
+| R1 | New codes from `SFC-WORLD-008` for the additional checks: 008 termination end not after the start, 009 termination not shortening a stated end, 010 more than one termination, 011 relationship identifier used twice, 012 lock not closed, 013 lock listing a package twice, 014 more than one life record for one person (added by the Owner rule after review: the first pass reported it as `SFC-REF-004`, whose meaning is a reused definition identifier). One code per distinct error. An existing DEP or REF code is reused only when its documented meaning covers the exact error (a termination of a relationship that does not exist stays `SFC-REF-001`). `SFC-WORLD-004` stays unassigned. |
+| R2 | `SFC-WORLD-001` is presence consistency (14.3). |
+| R3 | Any error affecting the locked world model prevents a successful `WorldView`. Warnings (`SFC-WORLD-007`) do not and are returned with the view. Explicitly unknown values are not errors. |
+| R4 | An interior is `Premises` only until task 9.2. |
+| R5 | The seed-dependent coverage check of Property 5 is made independent of the seed (fixed scenarios next to the random sample), without weakening it. |
+| R6 | The overlap check (`SFC-WORLD-003`) uses the effective validity, terminations included. |
+| R7 | `SFC-WORLD-006` is kept at the content-loading boundary: the build input can carry an absent validity, the internal validity stays required. |
+
+### 14.12 Scheduled follow-ups
+
+- **One-sided dates (Q2): task 8.2** (Case 1 protected truth and its chronology, the earliest task that authors historical people and records). Before 8.2 authors a record that needs "before X" or "after X", the task decides the representation with the Owner. Until then the dated forms are exact, approximate or an interval, and no date is invented.
+- **Further life-status mechanisms** (disappearance, emigration or relocation out of the town, the status of missing persons): task 8.2 for the missing-person truth, task 9.3 for residents and relationships (emigration, moves), and the transition semantics at 4.17. Nothing here depends on them.
+- **Retests.** Property 6 is re-run at task 2.19 (the real `ContentLock` and `IContentResolver`) and at task 9.6 (the real town, interior and relationship content across generated careers). Task 2.19 therefore follows 2.13 and moves to wave 10.
+- **The `person`, `relationship` and `interior` content kinds, their schemas and the validator wiring of the WORLD diagnostics:** 9.1 (locations and buildings), 9.2 (interiors, replacing the minimal binding), 9.3 (persons, households, relationships).

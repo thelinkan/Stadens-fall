@@ -535,6 +535,23 @@ public sealed class FileOrderIndependencePropertyTests
         Gen.Select(ReferenceIdentityPermissionPropertyTests.GraphGen, Gen.Int, Gen.Int[0, 2], Gen.Int, Gen.Bool, Gen.Int, (graph, extraSeed, defectMode, defectSeed, rule, seed) =>
             new Scenario(graph, DecodeExtras(extraSeed), DecodeDefects(defectMode, defectSeed), rule, seed));
 
+    // Packages that make the coverage of Property 5 independent of the random seed. Two packages define one building and the later one depends on the earlier one
+    // (a typed merge happens), or two packages define one identifier as different kinds without a declared relation (the identifier is contested).
+    private static readonly Extra[] FixedMergeExtras =
+    [
+        new("test:pkg/x10-fixed-a", PackageType.TownExtension, [], [new ExtraDef("building", "test:building/fixed-shared", "fixed.a")], false),
+        new("test:pkg/x11-fixed-b", PackageType.TownExtension, [("test:pkg/x10-fixed-a", false)], [new ExtraDef("building", "test:building/fixed-shared", "fixed.b")], false),
+    ];
+
+    private static readonly Extra[] FixedContestedExtras =
+    [
+        new("test:pkg/x12-fixed-c", PackageType.TownExtension, [], [new ExtraDef("building", "test:building/fixed-contested", "fixed.c")], false),
+        new("test:pkg/x13-fixed-d", PackageType.Catalogue, [], [new ExtraDef("location", "test:building/fixed-contested", "fixed.d")], false),
+    ];
+
+    private static Gen<Scenario> FixedCoverageGen(Extra[] extras, int defects) =>
+        ScenarioGen.Select(s => s with { Extras = extras, Defects = defects, Rule = true });
+
     private static string Describe(Scenario s) =>
         ReferenceIdentityPermissionPropertyTests.Describe(s.Graph)
         + string.Join(string.Empty, s.Extras.Select(e => $"{e.Type} {e.Label} deps[{string.Join(", ", e.Dependencies.Select(d => d.Target + (d.Optional ? "?" : string.Empty)))}] defs[{string.Join(", ", e.Definitions.Select(d => d.Kind + " " + d.Id))}]{(e.Resource ? " +resource" : string.Empty)}\n"))
@@ -626,8 +643,7 @@ public sealed class FileOrderIndependencePropertyTests
         var contested = 0;
         var samples = 0;
 
-        ScenarioGen.Sample(
-            s =>
+        Action<Scenario> check = s =>
             {
                 var tools = Tool;
                 var random = new Random(s.Seed);
@@ -667,9 +683,19 @@ public sealed class FileOrderIndependencePropertyTests
                     var snap = Snap(tools, new ShuffledSource(variant.Build(), random.Next()), s.Rule, new Normaliser(true, RelativeFiles(variant)));
                     Same(untidy ? "moved definitions, untidy files" : "moved definitions, canonical files", movedReference, snap, untidy ? DiagnosticCodes.FileNotCanonical : null);
                 }
-            },
-            iter: 100,
-            print: Describe);
+            };
+
+        // The randomised sample keeps its iteration count. The coverage counted below must not depend on the random seed, so the cases that the assertions
+        // require are also always included as fixed scenarios (a typed merge of competing definitions, a contested identifier, each injected defect class).
+        // The graph and the seed of the content around them stay random, so every one of these is still a random sample of the property. A failure prints the
+        // seed of CsCheck and the scenario (print: Describe), which reproduces it.
+        ScenarioGen.Sample(check, iter: 100, print: Describe);
+        FixedCoverageGen(FixedMergeExtras, 0).Sample(check, iter: 3, print: Describe);
+        FixedCoverageGen(FixedContestedExtras, 0).Sample(check, iter: 3, print: Describe);
+        for (var bit = 0; bit < DefectNames.Length; bit++)
+        {
+            FixedCoverageGen([], 1 << bit).Sample(check, iter: 2, print: Describe);
+        }
 
         // The generator reaches what the property is about, so a pass is not vacuous: valid and invalid content, merged and contested identifiers, and the injected defects.
         Assert.True(valid > 0 && valid < samples, $"valid {valid} of {samples}");
