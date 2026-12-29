@@ -36,6 +36,21 @@ internal sealed class FixtureSet
         return set;
     }
 
+    /// <summary>The files as they are now (package manifests still carry the integrity data they were written with until <see cref="Build"/> recomputes it).</summary>
+    public IReadOnlyDictionary<string, byte[]> Files => _files;
+
+    /// <summary>A set made of exactly these files (task 2.12: the file-order property rewrites the layout of a whole content directory).</summary>
+    public static FixtureSet FromFiles(IEnumerable<KeyValuePair<string, byte[]>> files)
+    {
+        var set = new FixtureSet();
+        foreach (var (path, bytes) in files)
+        {
+            set._files[path] = bytes;
+        }
+
+        return set;
+    }
+
     public string Text(string path) => new System.Text.UTF8Encoding(false).GetString(_files[path]);
 
     /// <summary>Replaces <paramref name="old"/> with <paramref name="replacement"/> in a file. The text must occur, so a test never silently changes nothing.</summary>

@@ -106,12 +106,22 @@ public sealed class DiagnosticCollector
 
     public bool HasErrors => _items.Any(d => d.Severity == DiagnosticSeverity.Error);
 
+    /// <summary>
+    /// Adds a diagnostic. When the cap of its code is reached, the kept diagnostics of that code are the first ones in the order of contracts 9.3 and not the first ones
+    /// that arrived, so the result never depends on discovery or file order (a later diagnostic that sorts before the last kept one replaces it).
+    /// </summary>
     public void Add(Diagnostic diagnostic)
     {
         _perCode.TryGetValue(diagnostic.Code, out var count);
         if (count >= CapPerCode)
         {
             _dropped[diagnostic.Code] = _dropped.GetValueOrDefault(diagnostic.Code) + 1;
+            var last = _items.Where(d => d.Code == diagnostic.Code).MaxBy(d => d, SortOrder)!;
+            if (SortOrder.Compare(diagnostic, last) < 0)
+            {
+                _items[_items.IndexOf(last)] = diagnostic;
+            }
+
             return;
         }
 
@@ -131,13 +141,17 @@ public sealed class DiagnosticCollector
     public IReadOnlyList<Diagnostic> ToSortedList() => Sort(_items);
 
     /// <summary>Sorts diagnostics by (package_id, revision, file, pointer, code), ordinal, then by message so equal keys stay deterministic.</summary>
-    public static IReadOnlyList<Diagnostic> Sort(IEnumerable<Diagnostic> diagnostics) =>
-        diagnostics
-            .OrderBy(d => d.Subject.PackageId ?? string.Empty, StringComparer.Ordinal)
-            .ThenBy(d => d.Subject.Revision ?? 0)
-            .ThenBy(d => d.Subject.File ?? string.Empty, StringComparer.Ordinal)
-            .ThenBy(d => d.Subject.Pointer ?? string.Empty, StringComparer.Ordinal)
-            .ThenBy(d => d.Code, StringComparer.Ordinal)
-            .ThenBy(d => d.Message, StringComparer.Ordinal)
-            .ToList();
+    public static IReadOnlyList<Diagnostic> Sort(IEnumerable<Diagnostic> diagnostics) => diagnostics.OrderBy(d => d, SortOrder).ToList();
+
+    private static readonly IComparer<Diagnostic> SortOrder = Comparer<Diagnostic>.Create(CompareForSort);
+
+    private static int CompareForSort(Diagnostic x, Diagnostic y)
+    {
+        var order = string.CompareOrdinal(x.Subject.PackageId ?? string.Empty, y.Subject.PackageId ?? string.Empty);
+        order = order != 0 ? order : (x.Subject.Revision ?? 0).CompareTo(y.Subject.Revision ?? 0);
+        order = order != 0 ? order : string.CompareOrdinal(x.Subject.File ?? string.Empty, y.Subject.File ?? string.Empty);
+        order = order != 0 ? order : string.CompareOrdinal(x.Subject.Pointer ?? string.Empty, y.Subject.Pointer ?? string.Empty);
+        order = order != 0 ? order : string.CompareOrdinal(x.Code, y.Code);
+        return order != 0 ? order : string.CompareOrdinal(x.Message, y.Message);
+    }
 }

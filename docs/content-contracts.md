@@ -574,17 +574,17 @@ For every valid definition d: `parse(print(d))` equals d under semantic equality
 
 - **The historical zone rules of the pinned TZDB version are used.** The earlier proposal "fixed UTC+01:00 before 1980" is **removed**. Historical daylight saving time is not ignored.
 - **Known IANA fact, confirmed by probe.** From tzdb release 2022b `Europe/Stockholm` is a link to `Europe/Berlin` in the default build. NodaTime's embedded data follows this: `TzdbDateTimeZoneSource.Default.CanonicalIdMap["Europe/Stockholm"]` is `Europe/Berlin`, and Stockholm and Berlin gave identical offsets at every probed instant of 1900 to 1960.
-- **What the pinned version (TZDB 2026f, NodaTime 3.3.7) actually does for Europe/Stockholm** (probe on Windows, 2026-12-22, instants at 00:00Z of the date):
+- **History: what the unmodified embedded NodaTime data (TZDB 2026f, NodaTime 3.3.7, Stockholm = Berlin) gave for Europe/Stockholm** (probe on Windows, 2026-12-22, instants at 00:00Z of the date). This is the withdrawn Berlin result, kept as evidence. It is **not** the current Stockholm behaviour: the pinned Stockholm-2 data of section 7.3.4 replaced it (task 2.4, `SwedishHistoryTests`). The last column gives the Stockholm-2 offset at the same instant.
 
-| Instant | Offset | Zone interval name |
-| --- | --- | --- |
-| 1900-01-01 | +01:00 | CET (since 1893-03-31T23:06:32Z) |
-| 1916-06-01 | +02:00 | CEST (1916-04-30T22:00:00Z to 1916-09-30T23:00:00Z) |
-| 1950-06-01 | +01:00 | CET |
-| 1979-06-01 | +01:00 | CET (1949-10-02T01:00:00Z to 1980-04-06T01:00:00Z) |
-| 1980-06-01 | +02:00 | CEST (from 1980-04-06T01:00:00Z) |
+| Instant | Offset (withdrawn Berlin data) | Zone interval name (Berlin data) | Offset under Stockholm-2 (current) |
+| --- | --- | --- | --- |
+| 1900-01-01 | +01:00 | CET (since 1893-03-31T23:06:32Z) | +01:00 |
+| 1916-06-01 | +02:00 | CEST (1916-04-30T22:00:00Z to 1916-09-30T23:00:00Z) | +02:00 (CEST from 1916-05-14T22:00Z to 1916-09-30T23:00Z) |
+| 1950-06-01 | +01:00 | CET | +01:00 |
+| 1979-06-01 | +01:00 | CET (1949-10-02T01:00:00Z to 1980-04-06T01:00:00Z) | +01:00 |
+| 1980-06-01 | +02:00 | CEST (from 1980-04-06T01:00:00Z) | +02:00 (CEST from 1980-04-06T01:00Z) |
 
-  Further probe points: 1917-06-01 and 1943-06-01 give +02:00, and 1945-06-01 gives **+03:00**. Before 1893-03-31T23:06:32Z the zone is local mean time (+00:53:28 in 1850 and 1880).
+  Further probe points of the withdrawn Berlin data: 1917-06-01 and 1943-06-01 gave +02:00, and 1945-06-01 gave **+03:00** (Berlin's Soviet-zone time, never Swedish). Under Stockholm-2 all three give **+01:00**, so `+03:00` is an invalid offset for Stockholm in 1945 (`SFC-SCHEMA-007`, tested in `SwedishHistoryTests.A_summer_offset_in_a_year_without_summer_time_is_rejected`). Before 1893-03-31T23:06:32Z the Berlin zone was local mean time (+00:53:28 in 1850 and 1880); Stockholm-2 has +01:12:12 until 1878-12-31T22:47:48Z (section 7.3.4).
 - **Owner decision, 2026-12-22: the Stockholm = Berlin result is a defect to be resolved at task 2.4, not an accepted limitation.** Using Berlin's historical offsets for Sweden between 1916 and 1980 is **not** the intended behaviour. NodaTime stays the library. Task 2.4 resolves the defect as follows:
   1. **Investigate first** a pinned and reproducible TZDB-based solution that uses the historical Swedish zone data of the IANA `backzone` file, for example a NodaTime-compatible time-zone data file built from a pinned IANA release including `backzone` and loaded through the NodaTime TZDB source API. This is **an option to evaluate**. It is not asserted to work, and whether NodaTime's tooling can build such a file and load it deterministically on Windows and Linux is established at task 2.4. A pinned TZDB-based source is preferred over independently maintaining historical rules.
   2. **Fallback**, only if the supplementary data cannot reasonably be integrated: a small, source-verified historical correction for Sweden behind the existing civil-time port, presented to the Owner for review before it is adopted.
@@ -719,7 +719,7 @@ The temporal policy is named **Stockholm-2**, has the integer version 2 and mean
 | Leap years | 1900 (not leap), 2000, 2024, 2100 (not leap), 29 February valid only in leap years. |
 | Daylight saving | Both transitions of at least 1980, 1981, 1995, 1996, 2010, 2024, 2031 and the last supported year (2199). 23-hour and 25-hour days. `date` and `month` ranges across a transition. Instants one millisecond before, at and after a transition. |
 | Historical validity | `AsOf` at interval start, at last millisecond before end, at end, before the first entry, in a gap. |
-| Swedish historical reference (Owner decision, 2026-12-22) | Reference instants for 1900 to 1980, including the 1916 summer time and the years without summer time, with expected values **sourced from the pinned IANA `backzone` data and cited** in the test. The earlier probe values that follow Berlin (1917-06-01 +02:00, 1945-06-01 +03:00) are the defect of section 7.3.2 and are **not** expected values. Identical on Windows and Linux CI. |
+| Swedish historical reference (Owner decision, 2026-12-22) | Reference instants for 1900 to 1980, including the 1916 summer time and the years without summer time, with expected values **sourced from the pinned IANA `backzone` data and cited** in the test. The earlier probe values that followed Berlin (1917-06-01 +02:00, 1945-06-01 +03:00) are the withdrawn defect of section 7.3.2 and are **not** expected values; under Stockholm-2 both instants give +01:00, and `+02:00` for 1917-06-01 and `+03:00` for 1945-06-01 are invalid-offset examples (`SFC-SCHEMA-007`). Identical on Windows and Linux CI. |
 | Ambiguous local times | Autumn overlap resolved only through an explicit offset, and the same local time without an offset rejected with a message that names both offsets. `ResolveLocal` returns Ambiguous with the two correct instants (2010-10-31 02:30 local). |
 | Nonexistent local times | Spring gap rejected with `SFC-SCHEMA-008` (2010-03-28 02:30 local). `ResolveLocal` returns Nonexistent. |
 | Offsets | `Z`, correct offset, wrong offset, missing offset, `-00:00`, fractions of 0 to 4 digits. |
@@ -937,7 +937,7 @@ SCEN and WORLD codes and the remaining SAVE codes are added by tasks 2.9 (initia
 
 ### 9.3 Determinism of reporting
 
-Diagnostics are sorted by `(package_id, revision, file, pointer, code)`, ordinal, so the output is independent of discovery and file order. The validator never stops at the first error within a layer, but caps the number reported per code at a configurable limit (default 100, provisional) to stay bounded.
+Diagnostics are sorted by `(package_id, revision, file, pointer, code)`, ordinal, so the output is independent of discovery and file order. The validator never stops at the first error within a layer, but caps the number reported per code at a configurable limit (default 100, provisional) to stay bounded. When a code reaches the cap, the diagnostics kept are the first ones in the sort order above, not the first ones that were found, so which diagnostics are reported never depends on discovery or file order The total and the omitted counts stay accurate: for each code the dropped count is the number produced minus the limit. (Owner-approved, 2026-12-29; clarified at task 2.12, `DiagnosticCollector`.)
 
 ---
 

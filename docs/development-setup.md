@@ -222,3 +222,9 @@ ni -ItemType Directory exports/windows -Force
 ```
 
 Expected output: `StadensFall.Godot: Core assembly = StadensFall.Core`. The export folder is about 182 MB (the exe is about 100 MB). Ship the whole folder, including `data_StadensFall.Godot_windows_x86_64/`.
+
+## Known issues
+
+### Stale Debug assembly after an incremental build (observed at task 2.12, not explained)
+
+On one development machine, the first `dotnet test --no-build` run right after an incremental `dotnet build` of a test project sometimes used an outdated `StadensFall.Content.dll`. A repeated run was correct. `tools/verify.ps1` builds from scratch in Release and was not affected. The cause is unknown. Investigate only if it recurs: note the project, the commands, the timestamps of the `bin/Debug` and `obj/Debug` copies of the assembly, and whether a second `dotnet build` fixes it. Until then, run `dotnet test` without `--no-build`, or use `tools/verify.ps1`, when a result looks out of date.
