@@ -41,6 +41,9 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                 case "narrative_entry":
                     run.NarrativeEntry();
                     break;
+                case "information_entry":
+                    run.InformationEntry();
+                    break;
                 case "case_relevance":
                     run.CaseRelevance();
                     break;
@@ -133,6 +136,28 @@ internal sealed class ScenarioChecker(ReferenceContext references)
             }
         }
 
+        /// <summary>
+        /// Placement of a holding of protected information (Owner decision, task 2.16, contracts 3.11, design D14): an <c>information_entry</c> about a protected
+        /// proposition is stored under a protected entry point of a mystery package, like the proposition itself (<c>SFC-SCEN-006</c>). This concerns only where
+        /// the holding is stored. It reads no permission, grants no disclosure and the narrative entry and interview path never looks at it. There is no symmetric
+        /// rule: a holding of a public proposition is accepted under any entry point, because contracts 3.8 states the symmetry for propositions only.
+        /// </summary>
+        public void InformationEntry()
+        {
+            if (Body.GetString("proposition") is not { } proposition || !IsProtected(proposition))
+            {
+                return;
+            }
+
+            if (!(definition.File.StartsWith("protected/", StringComparison.Ordinal) && package.Manifest.PackageType == PackageType.Mystery))
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenProtectedPlacement,
+                    $"The information entry '{definition.Id}' holds the protected proposition '{proposition}' and is in '{definition.File}'. A holding of protected information lives under a protected entry point of a mystery package, with its own access path (design D14).",
+                    Where("/proposition")));
+            }
+        }
+
         // ---- narrative entry and cover story (contracts 3.8) ------------------------------------------------------------------------------
 
         public void NarrativeEntry()
@@ -142,12 +167,59 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                 return;
             }
 
-            Add(NarrativeRules.Check(entry, Where()));
+            Add(NarrativeRules.Check(entry, BuildHeldInformation(entry), Where()));
             if (entry.KnowledgeExemption is { } exemption && references.Find(exemption.Value) is { Kind: "cover_story" } found && ReadCoverStory(found) is { } story)
             {
                 var storyWhere = new DiagnosticLocation(found.Sources[0].PackageId, found.Sources[0].Revision, found.Sources[0].File, found.Sources[0].Pointer, found.Id.Value);
                 Add(NarrativeRules.CheckExemption(entry, story, p => IsProtected(p.Id.Value), Where("/knowledge_exemption"), storyWhere));
             }
+        }
+
+        /// <summary>
+        /// What the person of the entry holds (task 2.16, contracts 3.11): the <c>information_entry</c> definitions of that person in the dependency closure of the
+        /// package that defines the entry. Knowledge comes only from these authored definitions (R9.7). A person with none holds nothing, so an assertion that no
+        /// exemption permits is a finding (R9.10). Prior statements and authorised change events have no content form yet (contracts 3.11, blocked).
+        /// </summary>
+        private PniCheckContext BuildHeldInformation(PniEntry entry)
+        {
+            var knowledge = new KnowledgeState(entry.Person);
+            var beliefs = new BeliefState(entry.Person);
+            foreach (var held in references.Definitions)
+            {
+                if (held.Kind != "information_entry"
+                    || held.Body.GetString("person") != Body.GetString("person")
+                    || !held.Sources.Any(s => references.InClosure(package.Manifest.PackageId, s.PackageId))
+                    || AuthoredId.Parse(held.Body.GetString("proposition")) is not { IsSuccess: true } proposition)
+                {
+                    continue;
+                }
+
+                var assertion = new Assertion(new PropositionId(proposition.Value), held.Body.GetString("polarity") == "denies" ? Polarity.Denies : Polarity.Affirms);
+                var source = new InformationSource(
+                    held.Body.GetString("source") switch
+                    {
+                        "direct_observation" => InformationSourceKind.DirectObservation,
+                        "communication" => InformationSourceKind.Communication,
+                        "public_report" => InformationSourceKind.PublicReport,
+                        "record" => InformationSourceKind.Record,
+                        "inference" => InformationSourceKind.Inference,
+                        "prior_experience" => InformationSourceKind.PriorExperience,
+                        _ => InformationSourceKind.AuthoredAssignment,
+                    },
+                    Known.Unknown<TimeKnown>());
+                var information = new InformationEntry(assertion, source);
+                if (held.Body.GetString("state") == "belief")
+                {
+                    // The certainty is not part of the content form and the check does not read it.
+                    beliefs.Add(new BeliefEntry(information, Certainty.Medium));
+                }
+                else
+                {
+                    knowledge.Grant(information, KnowledgeGrant.ByAuthoredAssignment(held.Id));
+                }
+            }
+
+            return new PniCheckContext(knowledge, beliefs, [], new StatementLog());
         }
 
         private bool IsProtected(string proposition) => references.Find(proposition) is { Kind: "proposition" } p && p.Body.GetString("visibility") == "protected";

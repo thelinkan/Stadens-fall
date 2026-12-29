@@ -23,6 +23,9 @@ internal sealed class ReferenceContext(ResolvedContentSet content, DependencyRes
     /// <summary>The definition of an identifier. Null when it is not defined and also when it is contested (<see cref="FindContested"/>): a rule that needs the target is skipped in both cases.</summary>
     public ResolvedDefinition? Find(string id) => _byId.GetValueOrDefault(id);
 
+    /// <summary>Every resolved definition of the content set (task 2.16: the scenario layer collects what a person holds).</summary>
+    public IReadOnlyList<ResolvedDefinition> Definitions => content.Definitions;
+
     /// <summary>The definitions of an identifier that is defined more than once with no merge (<c>SFC-REF-004</c>), or null.</summary>
     public ContestedIdentifier? FindContested(string id) => _contested.GetValueOrDefault(id);
 

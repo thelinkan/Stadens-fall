@@ -82,7 +82,8 @@ public sealed class ContentValidatorTests
     {
         var result = Validator().Validate([Case1(), Case2(), Campaign(1, 1, E1(1), E2(1))]);
         Assert.Empty(Errors(result));
-        Assert.Equal(3, result.Packages.Count);
+        Assert.Equal(3, result.Candidates.Count);
+        Assert.Equal(3, result.UsablePackages.Count);
     }
 
     [Fact]
@@ -256,7 +257,8 @@ public sealed class ContentValidatorTests
         var result = Validator().Validate([broken, Case1(deadline: Case1Start)]);
         Assert.Contains(DiagnosticCodes.FileSyntax, ErrorCodes(result));
         Assert.Contains(DiagnosticCodes.HistDeadlineNotAfterStart, ErrorCodes(result));
-        Assert.Single(result.Packages);
+        Assert.Single(result.Candidates);
+        Assert.Empty(result.UsablePackages); // the valid package is inert candidate data while the installed set has an error
     }
 
     [Fact]
@@ -274,7 +276,7 @@ public sealed class ContentValidatorTests
         root.Add("README.md", "text");
         var result = Validator().ValidateContentRoot(root);
         Assert.Empty(Errors(result));
-        Assert.Equal(3, result.Packages.Count);
+        Assert.Equal(3, result.Candidates.Count);
         Assert.Empty(Errors(Validator().ValidateContentRoot(new InMemoryPackageSource().Add("README.md", "no packages"))));
     }
 
@@ -586,7 +588,7 @@ public sealed class ContentValidatorTests
             Assert.Equal(0, RunTool("validate", empty).Code);
             var accepted = RunTool("validate", good);
             Assert.Equal(0, accepted.Code);
-            Assert.Contains("3 package(s) loaded", accepted.Output, StringComparison.Ordinal);
+            Assert.Contains("3 candidate package(s) parsed, 3 usable package(s)", accepted.Output, StringComparison.Ordinal);
             var rejected = RunTool("validate", bad);
             Assert.Equal(1, rejected.Code);
             Assert.Contains(DiagnosticCodes.HistDeadlineNotAfterStart, rejected.Error, StringComparison.Ordinal);

@@ -1,0 +1,13 @@
+{
+  "definitions": [
+    {
+      "id": "test:info/anna-knows-real-culprit",
+      "kind": "information_entry",
+      "person": "test:person/anna",
+      "polarity": "affirms",
+      "proposition": "test:prop/real-culprit",
+      "source": "direct_observation",
+      "state": "knowledge"
+    }
+  ]
+}

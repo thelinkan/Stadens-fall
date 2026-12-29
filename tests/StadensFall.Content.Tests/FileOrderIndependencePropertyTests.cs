@@ -95,7 +95,7 @@ public sealed class FileOrderIndependencePropertyTests
             Locator = new SchemaOrder(Catalogue).ForDefinitionFile(SchemaIds.Definitions);
             var engine = TestSupport.Engine(c => c.Register(FixtureValidation.InterviewCapability, 1));
             var schemas = new CorvusSchemaValidator(Catalogue);
-            Loader = new ContentLoader(engine, schemas, profile: ValidationProfile.Development, catalogue: Catalogue);
+            Loader = new ContentLoader(engine, schemas, NodaTimeCivilTimeRules.Instance, profile: ValidationProfile.Development, catalogue: Catalogue);
             _plain = new ContentValidator(engine, schemas, NodaTimeCivilTimeRules.Instance, ValidationProfile.Development, Catalogue, NoRules, behaviours: FixtureValidation.Behaviours());
             _ruled = new ContentValidator(engine, schemas, NodaTimeCivilTimeRules.Instance, ValidationProfile.Development, Catalogue, Rules, behaviours: FixtureValidation.Behaviours());
         }
@@ -276,7 +276,7 @@ public sealed class FileOrderIndependencePropertyTests
         var view = ResolveView(tools, root, rule, n, null);
         return new Snapshot(
             n.ShowAll(result.Diagnostics),
-            [.. result.Packages.Select(n.Package)],
+            [.. result.Candidates.Select(n.Package)],
             view.Lines,
             result.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error),
             view.Merged,
@@ -747,6 +747,12 @@ public sealed class FileOrderIndependencePropertyTests
                     .WithRawDefinitions("{\"definitions\":[" + Definition("building", "test:building/only-mid", "mid") + "]}"));
                 dependent.DependsOn(middle, 1);
                 break;
+            case 3:
+                dependent.DependsOn(BaseLabel(c), 2, optional: true); // optional and unavailable (only revision 1 is installed): it establishes no precedence
+                break;
+            case 4:
+                dependent.DependsOn(BaseLabel(c), 1, optional: true); // optional and resolved: it establishes precedence like a required dependency
+                break;
             default:
                 break; // no declared relation
         }
@@ -756,7 +762,7 @@ public sealed class FileOrderIndependencePropertyTests
     }
 
     private static readonly Gen<Competition> CompetitionGen =
-        Gen.Select(Gen.Int[0, 2], Gen.Bool, Gen.Bool, Gen.Int[10, 99], Gen.Int[10, 99], Gen.Int[10, 99], Gen.Int, (relation, rule, mismatch, a, b, m, seed) => new Competition(relation, rule, mismatch, a, b, m, seed));
+        Gen.Select(Gen.Int[0, 4], Gen.Bool, Gen.Bool, Gen.Int[10, 99], Gen.Int[10, 99], Gen.Int[10, 99], Gen.Int, (relation, rule, mismatch, a, b, m, seed) => new Competition(relation, rule, mismatch, a, b, m, seed));
 
     /// <summary>**Validates: Requirements R17.5, R17.7**</summary>
     [Fact]
@@ -770,8 +776,17 @@ public sealed class FileOrderIndependencePropertyTests
                 var tools = Tool;
                 var random = new Random(c.Seed);
                 var canonical = Rewrite(tools, ComposeCompetition(c), random, relayout: false, untidy: false, renameDirectories: false);
-                var expectMerge = c.Rule && !c.Mismatch && c.Relation != 2;
-                outcomes.AddOrUpdate(expectMerge ? "merged" : c.Mismatch ? "different kinds" : c.Rule ? "unordered" : "no rule", 1, (_, n) => n + 1);
+                // Precedence comes only from dependencies that were actually resolved (required, or optional and satisfied by an installed revision): relations 0, 1 and 4.
+                // Relation 2 (none) and relation 3 (an optional dependency that no installed revision satisfies) establish none (Owner decision 8, task 2.17).
+                var ordered = c.Relation is 0 or 1 or 4;
+                var expectMerge = c.Rule && !c.Mismatch && ordered;
+                outcomes.AddOrUpdate(
+                    expectMerge ? (c.Relation == 4 ? "merged through an optional dependency" : "merged")
+                    : c.Mismatch ? "different kinds"
+                    : c.Rule ? (c.Relation == 3 ? "unordered, optional dependency unavailable" : "unordered")
+                    : "no rule",
+                    1,
+                    (_, n) => n + 1);
 
                 void Check(string what, IPackageSource root, Normaliser n, Snapshot? against)
                 {
@@ -829,7 +844,9 @@ public sealed class FileOrderIndependencePropertyTests
             iter: 200,
             print: c => c.ToString());
 
-        Assert.Equal(["different kinds", "merged", "no rule", "unordered"], outcomes.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["different kinds", "merged", "merged through an optional dependency", "no rule", "unordered", "unordered, optional dependency unavailable"],
+            outcomes.Keys.Order(StringComparer.Ordinal));
     }
 
     // ==== regression: the cap per code (contracts 9.3) must not depend on discovery order ========================================================================

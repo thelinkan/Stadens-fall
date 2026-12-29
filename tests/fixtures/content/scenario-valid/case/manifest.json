@@ -35,12 +35,17 @@
         "sha256": "eec242abb7bdf480a54bbe924759a8d9d2fb6438087d483e90c0ec1e0167fcf0"
       },
       {
+        "bytes": 300,
+        "path": "protected/knowledge.json",
+        "sha256": "2054612cfe455ecc39932cec8e3b5c01036ee68761dd467b82e335ba0d675896"
+      },
+      {
         "bytes": 138,
         "path": "protected/truth.json",
         "sha256": "12a42a2b7eafded48e7d20bd00ce0db2b45a08353473522955a10996e889a0fa"
       }
     ],
-    "package_digest": "7ba9be3e11bd27e4467f4a0a68f9ff33866539f0d19d4fdbc56f4577d2f11dfc"
+    "package_digest": "17c0a2c0725c2b58a12a316c294ce82dfee2ee1bdcbffe4384638ea7552dc781"
   },
   "package_id": "test:pkg/case-fixture",
   "package_type": "mystery",

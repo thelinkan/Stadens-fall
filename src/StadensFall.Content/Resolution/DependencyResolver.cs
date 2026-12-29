@@ -72,8 +72,15 @@ public static class DependencyResolver
 
         var finalIncluded = Closure(rootIds, chosen, byId);
         ReportUnresolved(finalIncluded, chosen, byId, ConstraintsOf(finalIncluded, chosen, byId), rootIds, diagnostics);
-        var order = Order(chosen, finalIncluded, diagnostics);
+        var order = Order(chosen, finalIncluded, byId, diagnostics);
         var closure = TransitiveClosure(chosen);
+        if (!stable)
+        {
+            // The choice oscillates, so the packages left in `chosen` depend on where the iteration stopped. Nothing from it is offered as a resolution (contracts 4.3).
+            order = [];
+            closure = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        }
+
         return new DependencyResolution(order, diagnostics.ToSortedList(), closure);
     }
 
@@ -242,12 +249,15 @@ public static class DependencyResolver
     private static List<PackageManifest> Order(
         Dictionary<string, PackageManifest> chosen,
         HashSet<string> included,
+        IReadOnlyDictionary<string, List<PackageManifest>> byId,
         DiagnosticCollector diagnostics)
     {
         var nodes = included.Where(chosen.ContainsKey).ToList();
+
+        // An optional dependency that no installed revision satisfies is ignored (contracts 2.2), so it is no edge: it cannot make a cycle (task 2.17).
         var edges = nodes.ToDictionary(
             n => n,
-            n => chosen[n].Dependencies.Select(d => d.Package.Value).Where(nodes.Contains).Distinct(StringComparer.Ordinal).ToList(),
+            n => chosen[n].Dependencies.Where(d => !d.Optional || OptionalIsInstalled(d, byId)).Select(d => d.Package.Value).Where(nodes.Contains).Distinct(StringComparer.Ordinal).ToList(),
             StringComparer.Ordinal);
 
         var remaining = nodes.ToHashSet(StringComparer.Ordinal);
@@ -293,21 +303,28 @@ public static class DependencyResolver
         return [.. cycle.Skip(start), .. cycle.Take(start)];
     }
 
+    // Follows only applied dependencies (task 2.17, Owner decision 8): a dependency whose target was actually chosen, and, for an optional one, whose chosen
+    // revision satisfies it. A dependency that is missing, unresolved or an optional one that is not satisfied establishes no precedence (the same edges as Order).
     private static Dictionary<string, HashSet<string>> TransitiveClosure(Dictionary<string, PackageManifest> chosen)
     {
+        static IEnumerable<string> Applied(PackageManifest manifest, Dictionary<string, PackageManifest> chosen) =>
+            manifest.Dependencies
+                .Where(d => chosen.TryGetValue(d.Package.Value, out var target) && (!d.Optional || Satisfies(target, d.MinRevision, d.MaxRevision)))
+                .Select(d => d.Package.Value);
+
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         foreach (var id in chosen.Keys)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            var stack = new Stack<string>(chosen[id].Dependencies.Select(d => d.Package.Value));
+            var stack = new Stack<string>(Applied(chosen[id], chosen));
             while (stack.Count > 0)
             {
                 var next = stack.Pop();
-                if (seen.Add(next) && chosen.TryGetValue(next, out var manifest))
+                if (seen.Add(next))
                 {
-                    foreach (var dependency in manifest.Dependencies)
+                    foreach (var dependency in Applied(chosen[next], chosen))
                     {
-                        stack.Push(dependency.Package.Value);
+                        stack.Push(dependency);
                     }
                 }
             }

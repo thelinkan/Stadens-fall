@@ -6,6 +6,7 @@ using StadensFall.Content.Manifest;
 using StadensFall.Content.Packaging;
 using StadensFall.Content.Schema;
 using StadensFall.Core.Identity;
+using StadensFall.Time;
 
 namespace StadensFall.Content.Tests;
 
@@ -53,13 +54,13 @@ internal static class TestSupport
     }
 
     public static ContentLoader Loader(EngineProfile? engine = null, ValidationProfile profile = ValidationProfile.Development) =>
-        new(engine ?? Engine(), EmbeddedValidator(), profile: profile);
+        new(engine ?? Engine(), EmbeddedValidator(), NodaTimeCivilTimeRules.Instance, profile: profile);
 
     /// <summary>The embedded schemas (which include the real campaign_sequence and mystery kind schemas) plus the test-only person kind schema below, as the schema walkers (order, number tokens) see them.</summary>
     public static SchemaCatalogue CatalogueWithTestKinds() => SchemaCatalogue.FromEmbedded(1).Combine(SchemaCatalogue.FromDocuments([TestPersonKindSchema]));
 
     public static ContentLoader LoaderWithTestKinds(ValidationProfile profile = ValidationProfile.Development) =>
-        new(Engine(), EmbeddedValidator(), profile: profile, catalogue: CatalogueWithTestKinds());
+        new(Engine(), EmbeddedValidator(), NodaTimeCivilTimeRules.Instance, profile: profile, catalogue: CatalogueWithTestKinds());
 
     /// <summary>Test-only kind schema for <c>person</c>: a decimal with scale 2, an integer, a set of strings, a set of objects by id and an ordered list.</summary>
     public const string TestPersonKindSchema = """

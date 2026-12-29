@@ -115,6 +115,7 @@ internal static class DependentCompatibility
 
         var closure = loaded
             .Where(p => resolution.Packages.Any(m => m.PackageId == p.Manifest.PackageId && m.Revision == p.Manifest.Revision))
+            .DistinctBy(p => (p.Manifest.PackageId.Value, p.Manifest.Revision))
             .ToList();
         var content = DefinitionMerger.Merge(resolution, closure, mergeRules);
         var trial = new DiagnosticCollector(capPerCode);

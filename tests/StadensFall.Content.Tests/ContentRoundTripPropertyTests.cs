@@ -11,6 +11,7 @@ using StadensFall.Content.Packaging;
 using StadensFall.Content.Schema;
 using StadensFall.Content.Validation;
 using StadensFall.Core.Identity;
+using StadensFall.Core.Time;
 using StadensFall.Time;
 using Xunit;
 
@@ -36,8 +37,9 @@ namespace StadensFall.Content.Tests;
 /// number forms outside the grammar, a fraction in an integer field, more significant fractional digits than <c>x-sf-scale</c> (trailing zeros do not count), nesting above the limit).</item>
 /// </list>
 /// <para>
-/// The canonical print of an exact time (contracts 7.4: Stockholm local time with offset, never <c>Z</c>) is not implemented by the printer, which writes strings as they are.
-/// The properties compare time strings by instant, as contracts 5.4 requires, so they hold with and without that normalisation. See the task 2.11 report in the milestone tracker.
+/// The canonical print of an exact time (contracts 7.4: Stockholm local time with offset, never <c>Z</c>) is implemented since task 2.14 by <c>PackageCanonicaliser</c>
+/// (<c>ExactTimeCanonicaliser</c>). Level 4 still compares time strings by instant (contracts 5.4), and the 2.14 retest (section 4b) adds exact-time generators: equivalent spellings print
+/// to byte-identical files, compared with an independent oracle of the Stockholm-2 offsets, and invalid offsets are reported and never corrected.
 /// </para>
 /// </summary>
 public sealed class ContentRoundTripPropertyTests
@@ -587,15 +589,19 @@ public sealed class ContentRoundTripPropertyTests
 
         public ContentValidator LocationValidator { get; }
 
+        /// <summary>The loader of the Release profile with the civil-time rules, which owns the format check SFC-FILE-007 (the reference-layer rules of the Release profile reserve the namespace 'test').</summary>
+        public ContentLoader LocationLoaderRelease { get; }
+
         public Tools()
         {
+            LocationLoaderRelease = new ContentLoader(TestSupport.Engine(), new CorvusSchemaValidator(WithLocation), NodaTimeCivilTimeRules.Instance, profile: ValidationProfile.Release, catalogue: WithLocation);
             EmbeddedDefinitions = new SchemaOrder(Embedded).ForDefinitionFile(SchemaIds.Definitions);
             EmbeddedManifest = new SchemaOrder(Embedded).ForSchema(SchemaIds.Manifest);
             KindDefinitions = new SchemaOrder(WithKinds).ForDefinitionFile(SchemaIds.Definitions);
             LocationDefinitions = new SchemaOrder(WithLocation).ForDefinitionFile(SchemaIds.Definitions);
-            EmbeddedCanonicaliser = new PackageCanonicaliser(TestSupport.EmbeddedValidator(), Embedded);
-            KindCanonicaliser = new PackageCanonicaliser(new CorvusSchemaValidator(WithKinds), WithKinds);
-            LocationCanonicaliser = new PackageCanonicaliser(new CorvusSchemaValidator(WithLocation), WithLocation);
+            EmbeddedCanonicaliser = new PackageCanonicaliser(TestSupport.EmbeddedValidator(), NodaTimeCivilTimeRules.Instance, Embedded);
+            KindCanonicaliser = new PackageCanonicaliser(new CorvusSchemaValidator(WithKinds), NodaTimeCivilTimeRules.Instance, WithKinds);
+            LocationCanonicaliser = new PackageCanonicaliser(new CorvusSchemaValidator(WithLocation), NodaTimeCivilTimeRules.Instance, WithLocation);
             LocationValidator = new ContentValidator(TestSupport.Engine(), new CorvusSchemaValidator(WithLocation), NodaTimeCivilTimeRules.Instance, ValidationProfile.Development, WithLocation);
         }
     }
@@ -970,19 +976,37 @@ public sealed class ContentRoundTripPropertyTests
 
                 if (propositionCount > 0)
                 {
+                    // Since task 2.16 the validator checks R9.10 on content, so the generated beliefs have to be consistent: a belief is only asserted when the person
+                    // holds it (one information entry per person and proposition, with a polarity that depends on the pair only), and an entry without assertions is
+                    // a withholding, because a disclosing entry without content is inconsistent. The syntax coverage (empty and non-empty sets of objects) is unchanged.
+                    var held = new HashSet<(bool Bertil, int Proposition)>();
                     for (var e = 0; e < entries.Count; e++)
                     {
                         var chosen = Enumerable.Range(0, propositionCount).Where(p => (entries[e].picks & (1 << p)) != 0).ToList();
                         var topic = chosen.Count > 0 ? chosen[0] : 0;
+                        var person = entries[e].bertil ? "test:person/bertil" : "test:person/anna";
+                        string PolarityOf(int p) => (p + (entries[e].bertil ? 1 : 0)) % 2 == 0 ? "affirms" : "denies";
+                        foreach (var p in chosen.Where(p => held.Add((entries[e].bertil, p))))
+                        {
+                            result.Add(O(
+                                ("id", S($"test:info/extra-{(entries[e].bertil ? "bertil" : "anna")}-{p}")),
+                                ("kind", S("information_entry")),
+                                ("person", S(person)),
+                                ("proposition", S($"test:prop/extra-{p}")),
+                                ("polarity", S(PolarityOf(p))),
+                                ("state", S("belief")),
+                                ("source", S("communication"))));
+                        }
+
                         result.Add(O(
                             ("id", S($"test:pni/extra-{e}")),
                             ("kind", S("narrative_entry")),
-                            ("person", S(entries[e].bertil ? "test:person/bertil" : "test:person/anna")),
+                            ("person", S(person)),
                             ("topic", S($"test:prop/extra-{topic}")),
-                            ("mode", S("belief")),
-                            ("permission", S("disclose")),
+                            ("mode", S(chosen.Count > 0 ? "belief" : "omission")),
+                            ("permission", S(chosen.Count > 0 ? "disclose" : "withhold")),
                             ("authorship", S("authored_by_mystery")),
-                            ("asserts", A(chosen.Select(p => (ContentJsonValue)O(("proposition", S($"test:prop/extra-{p}")), ("polarity", S((entries[e].polarities & (1 << p)) != 0 ? "affirms" : "denies"))))))));
+                            ("asserts", A(chosen.Select(p => (ContentJsonValue)O(("proposition", S($"test:prop/extra-{p}")), ("polarity", S(PolarityOf(p)))))))));
                     }
                 }
 
@@ -1114,7 +1138,7 @@ public sealed class ContentRoundTripPropertyTests
                 var after = tools.ScenarioValidator.ValidateContentRoot(canonical);
                 Assert.Equal(Fingerprint(before), Fingerprint(after));
                 Assert.DoesNotContain(after.Diagnostics, d => d.Code == DiagnosticCodes.FileNotCanonical);
-                Assert.Equal(before.Packages.SelectMany(p => p.Definitions).Count(), after.Packages.SelectMany(p => p.Definitions).Count());
+                Assert.Equal(before.Candidates.SelectMany(p => p.Definitions).Count(), after.Candidates.SelectMany(p => p.Definitions).Count());
 
                 // Idempotence: canonicalising canonical content changes nothing, byte for byte (manifests with integrity and digest included).
                 foreach (var directory in PackageDirectories(canonical))
@@ -1310,6 +1334,214 @@ public sealed class ContentRoundTripPropertyTests
         Assert.Equal(
             ["bound.string", "span.from", "span.from+to", "span.to", "text.resource", "text.string", "when.approx", "when.between", "when.date", "when.exact", "when.month", "when.year"],
             TimeFormsSeen.Keys.Order(StringComparer.Ordinal));
+    }
+
+    // ==== 4b. exact times: the canonical print (task 2.14, contracts 5.2 rule 7 and 7.4, Owner decision 2026-12-29) ============================================
+
+    private sealed record ExactDef(string Form, long A, long B);
+
+    private static readonly string[] ExactForms = ["exact", "approx", "between", "span", "spanFrom", "spanTo", "bound", "dateOnly", "dayBound"];
+
+    /// <summary>Two instants in strictly increasing order inside the playable range (an interval and <c>between</c> need <c>from &lt; to</c>).</summary>
+    private static (long A, long B) Ordered(long a, long b) =>
+        a == b ? (b < StockholmOracle.PlayableEnd ? (a, b + 1) : (a - 1, b)) : a < b ? (a, b) : (b, a);
+
+    private static readonly Gen<ExactDef> ExactDefGen = Gen.Select(Gen.OneOf(ExactForms), StockholmOracle.InstantGen, StockholmOracle.InstantGen, (form, first, second) =>
+    {
+        var (a, b) = Ordered(first, second);
+        return new ExactDef(form, a, b);
+    });
+
+    /// <summary>One <c>location</c> definition per generated form. Its <c>text</c> is a string that merely looks like an exact time and must never be changed.</summary>
+    private static ContentJsonObject ExactLocation(int index, ExactDef def, Func<long, string> spell)
+    {
+        var members = new List<(string, ContentJsonValue)> { ("id", S($"test:location/l{index}")), ("kind", S("location")), ("text", S(LooksLikeATime)) };
+        switch (def.Form)
+        {
+            case "exact": members.Add(("when", O(("exact", S(spell(def.A)))))); break;
+            case "approx": members.Add(("when", O(("approx", O(("center", S(spell(def.A))), ("tolerance_minutes", I(30))))))); break;
+            case "between": members.Add(("when", O(("between", A([S(spell(def.A)), S(spell(def.B))]))))); break;
+            case "span": members.Add(("span", O(("from", S(spell(def.A))), ("to", S(spell(def.B)))))); break;
+            case "spanFrom": members.Add(("span", O(("from", S(spell(def.A)))))); break;
+            case "spanTo": members.Add(("span", O(("to", S(spell(def.A)))))); break;
+            case "bound": members.Add(("bound", S(spell(def.A)))); break;
+            case "dateOnly": members.Add(("when", O(("date", S("2031-03-14"))))); break;
+            case "dayBound": members.Add(("bound", S("2031-03-14"))); break;
+            default: throw new InvalidOperationException(def.Form);
+        }
+
+        return O([.. members]);
+    }
+
+    private const string LooksLikeATime = "2031-03-14T08:30:00Z";
+
+    private static ContentJsonObject ExactDocument(IReadOnlyList<ExactDef> defs, Func<long, string> spell) =>
+        O(("definitions", A(defs.Select((d, i) => (ContentJsonValue)ExactLocation(i, d, spell)))));
+
+    private static InMemoryPackageSource RawPackage(string definitions) =>
+        new TestPackage("test:pkg/places").Resource("resources/history.txt", "Torget.\n").WithRawDefinitions(definitions).Build().Source;
+
+    private static readonly ConcurrentDictionary<string, int> ExactSeen = new();
+
+    private static string Describe(IReadOnlyList<ExactDef> defs) =>
+        string.Join("; ", defs.Select(d => $"{d.Form} A={d.A} ({StockholmOracle.Canonical(d.A)}) B={d.B} ({StockholmOracle.Canonical(d.B)})"));
+
+    /// <summary>
+    /// **Validates: Requirements R18.5**
+    /// The canonical print of exact times (contracts 7.4). Equivalent valid spellings of the same instants (<c>Z</c>, the Stockholm offset, a fraction of one to three digits) print
+    /// to byte-identical files whose exact times are the canonical Stockholm local time with the offset in force. The expected strings come from an independent oracle of the
+    /// pinned Stockholm-2 rules (<see cref="StockholmOracle"/>). Text that looks like a timestamp, the date forms and the tolerance are untouched. The canonical package
+    /// round-trips by instant and by bytes, passes the Release format check, and the same file written with <c>Z</c> is SFC-FILE-007 in Release.
+    /// </summary>
+    [Fact]
+    public void Property_4_equivalent_spellings_of_exact_times_print_to_byte_identical_canonical_files()
+    {
+        // Feature: stadens-fall, Property 4: Content definition round trip
+        Gen.Select(ExactDefGen.List[1, 4], Gen.Int, Gen.Int, Gen.Int, (defs, seedZ, seedO, seedLayout) => (defs, seedZ, seedO, seedLayout)).Sample(
+            t =>
+            {
+                var tools = Tool;
+                var zulu = new Random(t.seedZ);
+                var offset = new Random(t.seedO);
+                var canonicalDocument = ExactDocument(t.defs, StockholmOracle.Canonical);
+                var expected = CanonicalJsonPrinter.Print(canonicalDocument, tools.LocationDefinitions);
+                var spelled = new[]
+                {
+                    ExactDocument(t.defs, ms => StockholmOracle.Spell(ms, 1, zulu)),
+                    ExactDocument(t.defs, ms => StockholmOracle.Spell(ms, 2, offset)),
+                    canonicalDocument,
+                };
+
+                byte[]? manifest = null;
+                foreach (var document in spelled)
+                {
+                    var source = LocationPackage(document, t.seedLayout, tools.LocationDefinitions);
+                    var before = tools.LocationValidator.Validate([source]);
+                    Assert.True(FixtureValidation.Errors(before).Count == 0, string.Join(" | ", FixtureValidation.Errors(before).Select(d => d.Code + " " + d.Message)));
+
+                    var result = tools.LocationCanonicaliser.Canonicalise(source);
+                    Assert.True(result.Succeeded, string.Join("; ", result.Diagnostics.Select(d => d.Code + " " + d.Message)));
+
+                    // Byte-identical to the oracle, and no exact time is written with Z.
+                    Assert.True(expected.AsSpan().SequenceEqual(result.Files[DefinitionsFile]), "the canonical bytes differ from the oracle: " + Encoding.UTF8.GetString(result.Files[DefinitionsFile]));
+                    var zuluStrings = Regex.Matches(Encoding.UTF8.GetString(result.Files[DefinitionsFile]), "\"\\d{4}-\\d\\d-\\d\\dT[^\"]*Z\"").Select(m => m.Value).Where(v => v != "\"" + LooksLikeATime + "\"");
+                    Assert.Empty(zuluStrings);
+                    manifest ??= result.Files[ManifestName];
+                    Assert.True(manifest.AsSpan().SequenceEqual(result.Files[ManifestName]), "the manifest (integrity data) depends on the spelling");
+
+                    // Round trip by instant and by bytes.
+                    var canonical = ReadOk(result.Files[DefinitionsFile]);
+                    Assert.True(SameMeaning(ReadOk(source.ReadFile(DefinitionsFile, long.MaxValue)), canonical, tools.LocationDefinitions, SameTimeString), "canonicalisation changed an instant");
+
+                    // Owner decision 6: an approximate time stays approximate. Only its centre string changes; the form, the tolerance token, the precision and the possible range do not.
+                    var authoredItems = ((ContentJsonObject)ReadOk(source.ReadFile(DefinitionsFile, long.MaxValue))).GetArray("definitions")!.Items;
+                    var canonicalItems = ((ContentJsonObject)canonical).GetArray("definitions")!.Items;
+                    for (var i = 0; i < authoredItems.Count; i++)
+                    {
+                        var authoredMeaning = ExactTimeCanonicalisationTests.ApproximateMeaning((ContentJsonObject)authoredItems[i]);
+                        var canonicalMeaning = ExactTimeCanonicalisationTests.ApproximateMeaning((ContentJsonObject)canonicalItems.Single(d => ((ContentJsonObject)d).GetString("id") == ((ContentJsonObject)authoredItems[i]).GetString("id")));
+                        Assert.Equal(authoredMeaning is null, canonicalMeaning is null);
+                        if (authoredMeaning is { } a && canonicalMeaning is { } c)
+                        {
+                            Assert.Equal(TimePrecision.Approximate, a.Precision);
+                            Assert.Equal(TimePrecision.Approximate, c.Precision);
+                            Assert.Equal(a.FormMembers.Order(StringComparer.Ordinal), c.FormMembers.Order(StringComparer.Ordinal)); // member order is layout, the members are the meaning
+                            Assert.Equal(a.ApproxMembers.Order(StringComparer.Ordinal), c.ApproxMembers.Order(StringComparer.Ordinal));
+                            Assert.Equal(a.ToleranceToken, c.ToleranceToken);
+                            Assert.Equal(a.Range, c.Range);
+                        }
+                    }
+
+                    Assert.True(result.Files[DefinitionsFile].AsSpan().SequenceEqual(CanonicalJsonPrinter.Print(canonical, tools.LocationDefinitions)), "print(parse(print(d))) differs from print(d)");
+                    var packed = Pack(result);
+                    Assert.Empty(tools.LocationCanonicaliser.Canonicalise(packed).ChangedPaths);
+
+                    // The canonical package has no format finding at all in the Release profile (SFC-FILE-007 is an error there).
+                    Assert.Empty(tools.LocationLoaderRelease.Load(packed).Diagnostics);
+                }
+
+                // The same structure with Z (in canonical layout) is not canonical: exactly SFC-FILE-007, an error in Release.
+                var zuluFile = CanonicalJsonPrinter.PrintToString(ExactDocument(t.defs, ms => StockholmOracle.Zulu(ms, StockholmOracle.CanonicalDigits(ms))), tools.LocationDefinitions);
+                var released = tools.LocationLoaderRelease.Load(RawPackage(zuluFile)).Diagnostics;
+                if (t.defs.Any(d => d.Form is not ("dateOnly" or "dayBound")))
+                {
+                    var finding = Assert.Single(released);
+                    Assert.Equal(DiagnosticCodes.FileNotCanonical, finding.Code);
+                    Assert.Equal(DiagnosticSeverity.Error, finding.Severity);
+                }
+                else
+                {
+                    Assert.Empty(released); // only date forms: nothing to normalise
+                }
+
+                foreach (var def in t.defs)
+                {
+                    ExactSeen.AddOrUpdate("form." + def.Form, 1, (_, n) => n + 1);
+                    if (def.Form is not ("dateOnly" or "dayBound"))
+                    {
+                        ExactSeen.AddOrUpdate("moment." + StockholmOracle.Category(def.A), 1, (_, n) => n + 1);
+                        ExactSeen.AddOrUpdate(def.A % 1000 == 0 ? "whole-second" : "fraction", 1, (_, n) => n + 1);
+                    }
+                }
+            },
+            iter: 300,
+            print: t => Describe(t.defs));
+
+        Assert.Equal(ExactForms.Select(f => "form." + f).Order(StringComparer.Ordinal), ExactSeen.Keys.Where(k => k.StartsWith("form.", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        foreach (var key in new[] { "moment.winter", "moment.summer", "moment.historical-winter", "moment.summer-1916", "moment.ambiguous-hour", "whole-second", "fraction" })
+        {
+            Assert.True(ExactSeen.ContainsKey(key), $"no generated instant of the kind '{key}'");
+        }
+    }
+
+    private static readonly ConcurrentDictionary<string, int> InvalidSeen = new();
+
+    /// <summary>
+    /// **Validates: Requirements R18.5**
+    /// An exact time whose offset is not the one in force (<c>SFC-SCHEMA-007</c>) or whose local time does not exist (<c>SFC-SCHEMA-008</c>) is reported with that code and never corrected:
+    /// the canonicaliser produces no output, and the validator reports the same code. The same generated values with the right offset (also in the repeated autumn hour) are accepted and
+    /// print with that offset. Expectations come from <see cref="StockholmOracle"/>.
+    /// </summary>
+    [Fact]
+    public void Property_4_an_exact_time_with_a_wrong_offset_or_in_a_spring_gap_is_reported_and_never_corrected()
+    {
+        // Feature: stadens-fall, Property 4: Content definition round trip
+        const long Day = 86_400_000L;
+        Gen.Select(StockholmOracle.InstantGen.Where(ms => ms > StockholmOracle.PlayableStart + (2 * Day) && ms < StockholmOracle.PlayableEnd - (2 * Day)), Gen.Int[-1, 3], (local, hours) => (local, hours)).Sample(
+            t =>
+            {
+                var tools = Tool;
+                var instant = t.local - (t.hours * 3_600_000L);
+                var authored = StockholmOracle.LocalText(t.local, 0) + StockholmOracle.Fraction(t.local, StockholmOracle.CanonicalDigits(t.local)) + StockholmOracle.OffsetText(t.hours);
+                var source = LocationPackage(O(("definitions", A([(ContentJsonValue)O(("id", S("test:location/l0")), ("kind", S("location")), ("when", O(("exact", S(authored)))))]))), 0, tools.LocationDefinitions);
+                var result = tools.LocationCanonicaliser.Canonicalise(source);
+
+                if (StockholmOracle.OffsetHours(instant) == t.hours)
+                {
+                    Assert.True(result.Succeeded, authored + ": " + string.Join("; ", result.Diagnostics.Select(d => d.Code)));
+                    var exact = ((ContentJsonObject)((ContentJsonObject)ReadOk(result.Files[DefinitionsFile])).GetArray("definitions")!.Items[0]).GetObject("when")!.GetString("exact");
+                    Assert.Equal(StockholmOracle.Canonical(instant), exact);
+                    InvalidSeen.AddOrUpdate("valid." + StockholmOracle.Category(instant), 1, (_, n) => n + 1);
+                    return;
+                }
+
+                var year = StockholmOracle.FromMs(t.local).Year;
+                var inGap = (year >= 1980 && t.local >= StockholmOracle.SummerWindow(year).Start + 3_600_000L && t.local < StockholmOracle.SummerWindow(year).Start + 7_200_000L)
+                    || (t.local >= StockholmOracle.Summer1916Start + 3_600_000L && t.local < StockholmOracle.Summer1916Start + 7_200_000L);
+                var code = inGap ? DiagnosticCodes.SchemaNonexistentLocalTime : DiagnosticCodes.SchemaOffsetMismatch;
+                Assert.False(result.Succeeded, authored + " must be rejected");
+                var finding = Assert.Single(result.Diagnostics);
+                Assert.Equal(code, finding.Code);
+                Assert.Equal("/definitions/0/when/exact", finding.Subject.Pointer);
+                Assert.Empty(result.Files);
+                Assert.Contains(tools.LocationValidator.Validate([source]).Diagnostics, d => d.Code == code && d.Severity == DiagnosticSeverity.Error);
+                InvalidSeen.AddOrUpdate(code, 1, (_, n) => n + 1);
+            },
+            iter: 400,
+            print: t => $"local={t.local} ({StockholmOracle.LocalText(t.local, 0)}) offset={StockholmOracle.OffsetText(t.hours)}");
+
+        Assert.True(InvalidSeen.ContainsKey(DiagnosticCodes.SchemaNonexistentLocalTime) && InvalidSeen.ContainsKey(DiagnosticCodes.SchemaOffsetMismatch), "both rejection codes must be generated");
+        Assert.True(InvalidSeen.Keys.Count(k => k.StartsWith("valid.", StringComparison.Ordinal)) >= 3, "valid values of several kinds must be generated");
     }
 
     // ==== 5. manifests =============================================================================================================================================

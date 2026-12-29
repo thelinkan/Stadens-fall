@@ -527,9 +527,9 @@ public sealed class ReferenceIdentityPermissionPropertyTests
                 NoDuplicates(result.Diagnostics);
 
                 // The generated definitions were really loaded and validated: this is not a vacuous pass.
-                var persons = result.Packages.SelectMany(p => p.Definitions).Count(d => d.Kind == "person");
+                var persons = result.Candidates.SelectMany(p => p.Definitions).Count(d => d.Kind == "person");
                 Assert.Equal(PersonCountInFixture + graph.People.Count, persons);
-                Assert.Equal(2 + graph.Entries.Count, result.Packages.SelectMany(p => p.Definitions).Count(d => d.Kind == "narrative_entry"));
+                Assert.Equal(2 + graph.Entries.Count, result.Candidates.SelectMany(p => p.Definitions).Count(d => d.Kind == "narrative_entry"));
 
                 // The result does not depend on the order in which the definitions are written.
                 Assert.Empty(Errors(Check(Render(graph, reverse: true))));
@@ -773,7 +773,8 @@ public sealed class ReferenceIdentityPermissionPropertyTests
     /// How many references to a person the mystery package holds: the two entries and the overlay of the fixture, and the generated entries and overlays. When the
     /// town package does not load, none of them resolves (a package that does not load is left out of the later layers, contracts 6).
     /// </summary>
-    private static int PersonReferencesOfTheMysteryPackage(Graph g) => 2 + 1 + g.Entries.Count + g.People.Count(p => p.Overlay is not null);
+    // The fixture's mystery package refers to a person from two narrative entries, one case-scoped relevance overlay and (task 2.16) one information entry.
+    private static int PersonReferencesOfTheMysteryPackage(Graph g) => 2 + 1 + 1 + g.Entries.Count + g.People.Count(p => p.Overlay is not null);
 
     /// <summary>The findings that a town package which does not load causes in the mystery package that depends on it: one missing dependency and every person reference.</summary>
     private static Expect[] TownDoesNotLoad(Graph g) =>

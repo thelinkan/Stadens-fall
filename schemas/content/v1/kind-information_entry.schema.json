@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:information_entry",
+  "$comment": "One item of what a person holds (task 2.16, contracts 3.11; Core KnowledgeEntry and BeliefEntry). Not an entity. 'state' selects KnowledgeState (an authored assignment: the definition itself is the assignment, R9.7) or BeliefState (may be mistaken). 'source' is the InformationSourceKind of the entry, and 'direct_observation' is what makes an observation claim possible (R9.10). The obtained time, the certainty of a belief and a permitted-event grant are not part of this minimal form, because the consistency check of R9.10 reads none of them. Internal validation metadata: never in a player projection.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "person", "proposition", "polarity", "state", "source"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "information_entry" },
+    "person": { "type": "string", "maxLength": 128, "x-sf-ref": ["person"] },
+    "proposition": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] },
+    "polarity": { "enum": ["affirms", "denies"] },
+    "state": { "enum": ["knowledge", "belief"] },
+    "source": { "enum": ["direct_observation", "communication", "public_report", "record", "inference", "prior_experience", "authored_assignment"] }
+  }
+}

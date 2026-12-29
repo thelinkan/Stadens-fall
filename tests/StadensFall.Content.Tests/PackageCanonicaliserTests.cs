@@ -4,6 +4,7 @@ using StadensFall.Content.Json;
 using StadensFall.Content.Loading;
 using StadensFall.Content.Packaging;
 using StadensFall.Content.Schema;
+using StadensFall.Time;
 using Xunit;
 
 namespace StadensFall.Content.Tests;
@@ -11,7 +12,7 @@ namespace StadensFall.Content.Tests;
 /// <summary>The packaging and formatting step: canonical rewrite, recomputed integrity, idempotence, and no silent repair of invalid content (contracts 4.5, 5.2, 5.3).</summary>
 public class PackageCanonicaliserTests
 {
-    private static PackageCanonicaliser Canonicaliser() => new(TestSupport.EmbeddedValidator());
+    private static PackageCanonicaliser Canonicaliser() => new(TestSupport.EmbeddedValidator(), NodaTimeCivilTimeRules.Instance);
 
     [Fact]
     public void An_untidy_package_is_rewritten_to_a_package_the_loader_accepts_in_the_release_profile_and_a_second_run_changes_nothing()
@@ -55,7 +56,7 @@ public class PackageCanonicaliserTests
     // ----- Idempotence and meaning preservation (task 2.8, follow-up B). Generated documents belong to task 2.11 (Property 4). -----
 
     private static PackageCanonicaliser KindCanonicaliser() =>
-        new(new CorvusSchemaValidator(TestSupport.CatalogueWithTestKinds()), TestSupport.CatalogueWithTestKinds());
+        new(new CorvusSchemaValidator(TestSupport.CatalogueWithTestKinds()), NodaTimeCivilTimeRules.Instance, TestSupport.CatalogueWithTestKinds());
 
     private const string UntidyDefinitions = """
         { "definitions": [

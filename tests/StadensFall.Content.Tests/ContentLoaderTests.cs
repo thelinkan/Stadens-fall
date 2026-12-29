@@ -3,6 +3,7 @@ using StadensFall.Content.Json;
 using StadensFall.Content.Loading;
 using StadensFall.Content.Manifest;
 using StadensFall.Content.Packaging;
+using StadensFall.Time;
 using Xunit;
 
 namespace StadensFall.Content.Tests;
@@ -17,6 +18,15 @@ public class ContentLoaderTests
 
     private static IEnumerable<string> Errors(PackageLoadResult result) =>
         result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.Code);
+
+    // Owner decision 7 (2026-12-30): the civil-time rules are mandatory. The parameter is not optional (compile time), and null is refused at run time.
+    [Fact]
+    public void A_loader_cannot_be_constructed_without_civil_time_rules()
+    {
+        var exception = Assert.Throws<ArgumentNullException>(() => new ContentLoader(TestSupport.Engine(), TestSupport.EmbeddedValidator(), null!));
+        Assert.Equal("time", exception.ParamName);
+        Assert.NotNull(new ContentLoader(TestSupport.Engine(), TestSupport.EmbeddedValidator(), NodaTimeCivilTimeRules.Instance));
+    }
 
     [Fact]
     public void The_valid_fixture_package_loads_from_a_directory_without_diagnostics()
@@ -239,10 +249,10 @@ public class ContentLoaderTests
     public void An_oversized_document_is_file_004_before_it_is_parsed_and_too_many_files_are_rejected()
     {
         var limits = ContentJsonLimits.Default with { MaxDocumentBytes = 50 };
-        var oversized = new ContentLoader(TestSupport.Engine(), TestSupport.EmbeddedValidator(), limits).Load(Fixture());
+        var oversized = new ContentLoader(TestSupport.Engine(), TestSupport.EmbeddedValidator(), NodaTimeCivilTimeRules.Instance, limits).Load(Fixture());
         Assert.Contains(oversized.Diagnostics, d => d.Code == DiagnosticCodes.FileLimitExceeded);
 
-        var tooMany = new ContentLoader(TestSupport.Engine(), TestSupport.EmbeddedValidator(), ContentJsonLimits.Default with { MaxFilesPerPackage = 2 }).Load(Fixture());
+        var tooMany = new ContentLoader(TestSupport.Engine(), TestSupport.EmbeddedValidator(), NodaTimeCivilTimeRules.Instance, ContentJsonLimits.Default with { MaxFilesPerPackage = 2 }).Load(Fixture());
         Assert.Equal([DiagnosticCodes.FileLimitExceeded], tooMany.Diagnostics.Select(d => d.Code));
         Assert.Contains("MaxFilesPerPackage", tooMany.Diagnostics[0].Message, StringComparison.Ordinal);
     }

@@ -55,9 +55,9 @@ public sealed class ScenarioFixtureTests
     {
         var onDisk = Validator().ValidateContentRoot(new DirectoryPackageSource(TestSupport.FixtureDirectory("scenario-valid")));
         Assert.Empty(Errors(onDisk));
-        Assert.Equal(3, onDisk.Packages.Count);
-        var kinds = onDisk.Packages.SelectMany(p => p.Definitions).Select(d => d.Kind).Distinct().Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(["attribute_vocabulary", "case_relevance", "cover_story", "mystery", "narrative_entry", "person", "proposition", "template"], kinds);
+        Assert.Equal(3, onDisk.Candidates.Count);
+        var kinds = onDisk.Candidates.SelectMany(p => p.Definitions).Select(d => d.Kind).Distinct().Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["attribute_vocabulary", "case_relevance", "cover_story", "information_entry", "mystery", "narrative_entry", "person", "proposition", "template"], kinds);
 
         var inMemory = Validate(Fixture());
         Assert.Empty(Errors(inMemory));

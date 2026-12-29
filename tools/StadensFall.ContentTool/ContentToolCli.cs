@@ -44,7 +44,7 @@ public static class ContentToolCli
         }
 
         var root = Path.GetFullPath(args[1]);
-        var result = new PackageCanonicaliser(new CorvusSchemaValidator(SchemaCatalogue.FromEmbedded(1)))
+        var result = new PackageCanonicaliser(new CorvusSchemaValidator(SchemaCatalogue.FromEmbedded(1)), NodaTimeCivilTimeRules.Instance)
             .Canonicalise(new DirectoryPackageSource(root));
         foreach (var diagnostic in result.Diagnostics)
         {
@@ -104,7 +104,7 @@ public static class ContentToolCli
         }
 
         var errors = result.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
-        output.WriteLine($"validate: {result.Packages.Count} package(s) loaded, {errors} error(s), {result.Diagnostics.Count - errors} other diagnostic(s).");
+        output.WriteLine($"validate: {result.Candidates.Count} candidate package(s) parsed, {result.UsablePackages.Count} usable package(s), {errors} error(s), {result.Diagnostics.Count - errors} other diagnostic(s).");
         return errors == 0 ? 0 : 1;
     }
 }

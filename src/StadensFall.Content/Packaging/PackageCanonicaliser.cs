@@ -3,6 +3,7 @@ using StadensFall.Content.Diagnostics;
 using StadensFall.Content.Json;
 using StadensFall.Content.Manifest;
 using StadensFall.Content.Schema;
+using StadensFall.Core.Time;
 
 namespace StadensFall.Content.Packaging;
 
@@ -21,8 +22,9 @@ public sealed record CanonicalisationResult(
 /// The packaging and formatting step of the authoring tool (contracts 4.5, 5.2, 5.3), as a pure function over an <see cref="IPackageSource"/>
 /// (the library itself never writes files). It rewrites definition files to their canonical print (schema-driven array order, canonical numbers),
 /// converts CRLF in text resources to LF, and recomputes <c>integrity.files</c> and <c>integrity.package_digest</c> of the manifest, which is also written in
-/// canonical form. It never changes the meaning of a file: a file that is not valid content (syntax, NFC, limits, an integer field with a fraction,
-/// a decimal beyond its scale) is reported and nothing is produced, and a value is never rounded or normalised silently.
+/// canonical form. Schema-identified exact times are printed as Stockholm local time with the offset in force, never <c>Z</c> (<see cref="ExactTimeCanonicaliser"/>,
+/// task 2.14). It never changes the meaning of a file: a file that is not valid content (syntax, NFC, limits, an integer field with a fraction,
+/// a decimal beyond its scale, an exact time that does not parse or whose offset is wrong) is reported and nothing is produced, and a value is never rounded or corrected silently.
 /// Everything else (references, dependencies, history) stays with the validator.
 /// </summary>
 public sealed class PackageCanonicaliser
@@ -30,14 +32,18 @@ public sealed class PackageCanonicaliser
     private readonly ISchemaValidator _schemas;
     private readonly SchemaOrder _order;
     private readonly SchemaNumbers _numbers;
+    private readonly ExactTimeCanonicaliser _times;
     private readonly ContentJsonLimits _limits;
 
     /// <param name="schemas">Validates the manifest and the definition files before anything is rewritten, so that no unknown member is ever dropped by a rewrite.</param>
-    public PackageCanonicaliser(ISchemaValidator schemas, SchemaCatalogue? catalogue = null, ContentJsonLimits? limits = null)
+    /// <param name="time">The civil-time rules (the pinned Stockholm policy) that give the canonical offset of every exact time (contracts 5.2 rule 7, 7.4).</param>
+    public PackageCanonicaliser(ISchemaValidator schemas, ICivilTimeRules time, SchemaCatalogue? catalogue = null, ContentJsonLimits? limits = null)
     {
+        ArgumentNullException.ThrowIfNull(time);
         _schemas = schemas;
         _order = new SchemaOrder(catalogue ?? SchemaCatalogue.FromEmbedded(1));
         _numbers = new SchemaNumbers(_order);
+        _times = new ExactTimeCanonicaliser(_order, time);
         _limits = limits ?? ContentJsonLimits.Default;
     }
 
@@ -206,9 +212,18 @@ public sealed class PackageCanonicaliser
             return null;
         }
 
+        // Exact times are printed as Stockholm local time with the offset in force. An invalid value is reported, never corrected, and no output is produced.
+        var timeFindings = new List<Diagnostic>();
+        var normalised = _times.Rewrite(root, SchemaIds.Definitions, location, timeFindings);
+        if (timeFindings.Count > 0)
+        {
+            diagnostics.AddRange(timeFindings);
+            return null;
+        }
+
         try
         {
-            return CanonicalJsonPrinter.Print(root, _order.ForDefinitionFile(SchemaIds.Definitions));
+            return CanonicalJsonPrinter.Print(normalised, _order.ForDefinitionFile(SchemaIds.Definitions));
         }
         catch (InvalidOperationException exception)
         {

@@ -10,20 +10,44 @@ using StadensFall.Core.Time;
 
 namespace StadensFall.Content.Validation;
 
-/// <summary>The result of validating a set of installed packages: every diagnostic, sorted by contracts 9.3, and the packages that loaded.</summary>
+/// <summary>
+/// The result of validating a set of installed packages: every diagnostic, sorted by contracts 9.3, the parsed candidate packages and the usable packages.
+/// <para>
+/// <b>Candidates are inert data, usable packages are content (Property 29, Owner decision 1 of task 2.15, contracts section 6).</b> <see cref="Candidates"/> holds what
+/// parsed, kept so that tools can show diagnostics next to the data. It is never executed and never world content, even when the result has no errors; nothing
+/// that produces game content may read it. <see cref="UsablePackages"/> is the only set that may become world content or take part in content resolution.
+/// </para>
+/// </summary>
 public sealed class ContentValidationResult
 {
-    internal ContentValidationResult(IReadOnlyList<Diagnostic> diagnostics, IReadOnlyList<LoadedPackage> packages, IReadOnlyDictionary<string, int> dropped)
+    internal ContentValidationResult(
+        IReadOnlyList<Diagnostic> diagnostics,
+        IReadOnlyList<LoadedPackage> candidates,
+        IReadOnlyList<LoadedPackage> usablePackages,
+        IReadOnlyDictionary<string, int> dropped)
     {
         Diagnostics = diagnostics;
-        Packages = packages;
+        Candidates = candidates;
+        UsablePackages = usablePackages;
         DroppedPerCode = dropped;
     }
 
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 
-    /// <summary>Every installed package that loaded without errors (all installed revisions), sorted by package id and revision.</summary>
-    public IReadOnlyList<LoadedPackage> Packages { get; }
+    /// <summary>
+    /// Every installed package that was parsed by the loader without a file, package or schema error (all installed revisions), sorted by package id and revision.
+    /// Inert candidate data for diagnostics and tools, not validated content: a candidate may carry errors found by a later layer (reference, dependency, scenario,
+    /// history). Never used as world content.
+    /// </summary>
+    public IReadOnlyList<LoadedPackage> Candidates { get; }
+
+    /// <summary>
+    /// The validated content that the game may use: the chosen revision of every installed package, in dependency order (dependencies first), and only when
+    /// the whole installed set validated without an error diagnostic. Otherwise it is empty. The rule is all or nothing on purpose (contracts section 6): it needs no attribution of a
+    /// finding to a package, so a package with an error, a package whose dependency closure contains one, a revision installed twice (<c>SFC-REF-004</c>,
+    /// <c>SFC-DEP-007</c>), a finding without a package and a diagnostic dropped by the per-code cap can never be usable. Warnings and information do not block.
+    /// </summary>
+    public IReadOnlyList<LoadedPackage> UsablePackages { get; }
 
     /// <summary>Diagnostics that were not kept because the per-code cap was reached (contracts 9.3).</summary>
     public IReadOnlyDictionary<string, int> DroppedPerCode { get; }
@@ -72,7 +96,7 @@ public sealed class ContentValidator
         ArgumentNullException.ThrowIfNull(schemas);
         ArgumentNullException.ThrowIfNull(time);
         var effective = catalogue ?? SchemaCatalogue.FromEmbedded(1);
-        _loader = new ContentLoader(engine, schemas, profile: profile, catalogue: effective);
+        _loader = new ContentLoader(engine, schemas, time, profile: profile, catalogue: effective);
         _order = new SchemaOrder(effective);
         _time = time;
         _mergeRules = mergeRules ?? new MergeRuleRegistry();
@@ -118,7 +142,11 @@ public sealed class ContentValidator
         var roots = loaded.Select(p => p.Manifest.PackageId).DistinctBy(id => id.Value).ToList();
         var resolution = DependencyResolver.Resolve(loaded.Select(p => p.Manifest), roots);
         sink.AddRange(resolution.Diagnostics);
-        var chosen = loaded.Where(p => resolution.Packages.Any(m => m.PackageId == p.Manifest.PackageId && m.Revision == p.Manifest.Revision)).ToList();
+        // One installed copy per chosen revision. "Used once" means only this: a revision installed twice with identical content is still an error (SFC-REF-004, reported
+        // by the resolver, so the result HasErrors) and the set is never accepted content; the single copy is used only so that the other diagnostics can be computed
+        // without a crash. A revision installed with different digests is SFC-DEP-007, and neither copy is used.
+        var chosen = loaded.Where(p => resolution.Packages.Any(m => m.PackageId == p.Manifest.PackageId && m.Revision == p.Manifest.Revision))
+            .DistinctBy(p => (p.Manifest.PackageId.Value, p.Manifest.Revision)).ToList();
         var content = DefinitionMerger.Merge(resolution, chosen, _mergeRules);
         sink.AddRange(content.Diagnostics);
 
@@ -148,7 +176,21 @@ public sealed class ContentValidator
 
         new CampaignChronology(_time).Check(loaded, sink);
 
-        return new ContentValidationResult(sink.ToSortedList(), loaded, sink.Dropped);
+        var diagnostics = sink.ToSortedList();
+        return new ContentValidationResult(diagnostics, loaded, UsableOf(diagnostics, loaded, chosen, resolution), sink.Dropped);
+    }
+
+    // The usable set (contracts 6, Property 29). Fail closed: any error diagnostic (a retained error covers every dropped one of its code), a revision that is installed
+    // more than once, or a chosen set that differs from the resolution gives nothing. Content is never used because a check that could have rejected it did not run.
+    private static IReadOnlyList<LoadedPackage> UsableOf(IReadOnlyList<Diagnostic> diagnostics, List<LoadedPackage> loaded, List<LoadedPackage> chosen, DependencyResolution resolution)
+    {
+        var installedTwice = loaded.GroupBy(p => (p.Manifest.PackageId.Value, p.Manifest.Revision)).Any(g => g.Count() > 1);
+        if (installedTwice || diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) || chosen.Count != resolution.Packages.Count)
+        {
+            return [];
+        }
+
+        return [.. resolution.Packages.Select(m => chosen.First(p => p.Manifest.PackageId == m.PackageId && p.Manifest.Revision == m.Revision))];
     }
 
     // Release profile (contracts 3.1): test, engine, core, system and gen are rejected. Whether a package is official is not decidable here (no signing, OD-29),

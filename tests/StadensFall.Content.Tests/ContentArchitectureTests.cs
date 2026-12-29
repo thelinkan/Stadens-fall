@@ -158,6 +158,81 @@ public class ContentArchitectureTests
         Assert.Equal(["PackageSources.cs"], users);
     }
 
+    /// <summary>
+    /// Task 2.15 (Property 29): the projects that read or hold content (Content, Core, Application, Time) have no code path that resolves a type or a method
+    /// by name, loads an assembly or a native library, emits or compiles code, starts a process, or writes, moves or deletes files. The first test of this
+    /// class covers the obvious tokens in Content only. These tokens add the by-name and write paths, and the other three projects.
+    /// </summary>
+    [Fact]
+    public void Content_Core_Application_and_Time_have_no_by_name_resolution_code_generation_native_loading_process_or_file_write_path()
+    {
+        string[] forbidden =
+        [
+            "Process.Start", "ProcessStartInfo", "Process.GetCurrentProcess", "Assembly.Load", "Assembly.UnsafeLoad", "AssemblyLoadContext", "Activator.CreateInstance", "CreateInstanceFrom",
+            "Type.GetType(", "GetTypeFromProgID", "Assembly.GetType(", ".GetMethod(", ".GetMethods(", ".GetProperty(", ".GetField(", ".InvokeMember(", "MethodInfo", "DynamicInvoke",
+            "Delegate.CreateDelegate", "DynamicMethod", "ILGenerator", "AssemblyBuilder", "TypeBuilder", "Reflection.Emit", "CSharpScript", "CSharpCompilation", "ScriptOptions",
+            "Expression.Compile", ".Compile()", "DllImport", "LibraryImport", "NativeLibrary", "Marshal.GetDelegateForFunctionPointer", "Marshal.Prelink",
+            "File.WriteAll", "File.Create", "File.Delete", "File.Move", "File.Copy", "File.Replace", "File.Append", "File.Open(", "File.SetAttributes", "Directory.CreateDirectory",
+            "Directory.Delete", "Directory.Move", "FileMode.Create", "FileMode.Append", "FileAccess.Write", "Environment.Exit", "Environment.SetEnvironmentVariable", "HttpClient", "WebClient", "TcpClient",
+        ];
+        var violations = new List<string>();
+        foreach (var project in new[] { "StadensFall.Content", "StadensFall.Core", "StadensFall.Application", "StadensFall.Time" })
+        {
+            foreach (var file in SourceFiles(project))
+            {
+                var lineNumber = 0;
+                foreach (var line in File.ReadLines(file))
+                {
+                    lineNumber++;
+                    var trimmed = line.TrimStart();
+                    if (trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith('*') || trimmed.StartsWith("/*", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    violations.AddRange(forbidden.Where(t => line.Contains(t, StringComparison.Ordinal)).Select(t => $"{project}/{Path.GetFileName(file)}:{lineNumber}: {t}"));
+                }
+            }
+        }
+
+        Assert.Empty(violations);
+    }
+
+    /// <summary>
+    /// Owner decision 1 of task 2.15 (Property 29, contracts 6): the validation result separates inert candidate data from usable content. The only public members that
+    /// expose loaded packages are <c>Candidates</c> and <c>UsablePackages</c>, so no unnamed third path to loaded content exists, and nothing in the content
+    /// project outside the validator reads <c>Candidates</c>.
+    /// </summary>
+    [Fact]
+    public void Validation_result_exposes_candidates_and_usable_packages_and_only_the_validator_builds_them()
+    {
+        var members = typeof(Validation.ContentValidationResult).GetProperties().Where(p => typeof(IEnumerable<Loading.LoadedPackage>).IsAssignableFrom(p.PropertyType)).Select(p => p.Name).Order(StringComparer.Ordinal);
+        Assert.Equal(["Candidates", "UsablePackages"], members);
+
+        var readers = SourceFiles("StadensFall.Content")
+            .Where(f => !f.EndsWith("ContentValidator.cs", StringComparison.Ordinal) && Regex.IsMatch(File.ReadAllText(f), @"\.Candidates\b"))
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.Empty(readers);
+    }
+
+    [Fact]
+    public void Core_Application_and_Time_reference_no_scripting_compiler_process_network_or_dynamic_code_assembly_and_no_project_allows_unsafe_code()
+    {
+        string[] forbidden = ["Microsoft.CodeAnalysis", "System.Diagnostics.Process", "System.Reflection.Emit", "System.Net.Http", "System.Net.Sockets", "System.Linq.Expressions", "IronPython", "NLua", "Jint", "ClearScript"];
+        foreach (var assembly in new[] { typeof(CoreMarker).Assembly, typeof(ApplicationMarker).Assembly, typeof(StadensFall.Time.NodaTimeCivilTimeRules).Assembly })
+        {
+            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => forbidden.Any(p => a.Name!.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        var root = TestSupport.RepositoryRoot();
+        foreach (var project in new[] { "StadensFall.Content", "StadensFall.Core", "StadensFall.Application", "StadensFall.Time" })
+        {
+            var text = File.ReadAllText(Path.Combine(root, "src", project, project + ".csproj")) + File.ReadAllText(Path.Combine(root, "Directory.Build.props"));
+            Assert.DoesNotMatch(@"<AllowUnsafeBlocks>\s*true\s*</AllowUnsafeBlocks>", text);
+        }
+    }
+
     [Fact]
     public void No_case_specific_identifier_or_story_is_hardcoded_in_engine_code()
     {

@@ -5,6 +5,7 @@ using StadensFall.Content.Manifest;
 using StadensFall.Content.Packaging;
 using StadensFall.Content.Schema;
 using StadensFall.Core.Identity;
+using StadensFall.Core.Time;
 
 namespace StadensFall.Content.Loading;
 
@@ -25,24 +26,37 @@ public sealed class ContentLoader
     private readonly SchemaOrder _order;
     private readonly SchemaNumbers _numbers;
 
+    /// <param name="time">
+    /// The civil-time rules (Owner decision 2026-12-30, contracts 7.4). Mandatory: the format check <c>SFC-FILE-007</c> always expects exact times in their canonical
+    /// spelling, so there is no weaker loading mode.
+    /// </param>
     /// <param name="catalogue">
     /// The schemas whose <c>x-sf-array</c> and <c>x-sf-type</c> annotations drive the canonical order and the integer and decimal token checks.
     /// Default: the embedded schemas of content schema version 1, the same documents that <paramref name="schemas"/> validates against.
     /// </param>
+    /// <exception cref="ArgumentNullException">An argument that is required is null.</exception>
     public ContentLoader(
         EngineProfile engine,
         ISchemaValidator schemas,
+        ICivilTimeRules time,
         ContentJsonLimits? limits = null,
         ValidationProfile profile = ValidationProfile.Development,
         SchemaCatalogue? catalogue = null)
     {
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(schemas);
+        ArgumentNullException.ThrowIfNull(time);
         _engine = engine;
         _schemas = schemas;
         _profile = profile;
         _limits = limits ?? ContentJsonLimits.Default;
         _order = new SchemaOrder(catalogue ?? SchemaCatalogue.FromEmbedded(1));
         _numbers = new SchemaNumbers(_order);
+        _times = new ExactTimeCanonicaliser(_order, time);
     }
+
+    // The format check (SFC-FILE-007) expects exact times in their canonical spelling (contracts 5.2 rule 7).
+    private readonly ExactTimeCanonicaliser _times;
 
     public PackageLoadResult Load(IPackageSource source)
     {
@@ -447,7 +461,12 @@ public sealed class ContentLoader
                     continue;
                 }
 
-                CheckFormat(path, bytes, loader._order.ForDefinitionFile(SchemaIds.Definitions), root);
+                // A file with an invalid exact time is reported by the annotation check of the validator, so it is compared as written here.
+                var timeFindings = new List<Diagnostic>();
+                var rewritten = loader._times.Rewrite(root, SchemaIds.Definitions, Where(path), timeFindings);
+                var expected = timeFindings.Count == 0 ? rewritten : root;
+
+                CheckFormat(path, bytes, loader._order.ForDefinitionFile(SchemaIds.Definitions), expected);
                 documents.Add(new DefinitionDocument(path, entryPoint, ReadDefinitions(root, path)));
             }
 

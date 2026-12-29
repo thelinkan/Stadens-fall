@@ -25,7 +25,7 @@
           "kind": {
             "enum": [
               "person", "location", "building", "premises", "object", "vehicle", "garment", "record",
-              "household", "business", "mystery", "package", "asset", "campaign_sequence", "template", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance"
+              "household", "business", "mystery", "package", "asset", "campaign_sequence", "template", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance", "information_entry"
             ]
           }
         }
