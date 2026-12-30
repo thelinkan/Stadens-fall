@@ -18,7 +18,7 @@ internal static class WorldTestSupport
     public static TimeKnown Range(long earliest, long latest) => TimeKnown.Create(T(earliest), T(latest));
 
     public static InstalledPackage Pkg(string id, int revision, string digest, params string[] dependencies) =>
-        new(A(PackageId(id)), revision, digest, dependencies.Select(d => A(PackageId(d))).ToList(), T(0));
+        new(A(PackageId(id)), revision, digest, dependencies.Select(d => PackageDependencyRef.Required(A(PackageId(d)))).ToList(), T(0));
 
     public static LockedPackage Lock(string id, int revision, string digest) => new(A(PackageId(id)), revision, digest);
 

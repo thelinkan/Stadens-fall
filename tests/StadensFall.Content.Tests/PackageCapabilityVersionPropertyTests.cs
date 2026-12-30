@@ -753,8 +753,9 @@ public sealed class PackageCapabilityVersionPropertyTests
                 p.Manifest.PackageId,
                 p.Manifest.Revision,
                 p.Manifest.Integrity.PackageDigest,
-                [.. p.Manifest.Dependencies.Select(d => d.Package).Where(chosenIds.Contains)],
-                new WorldInstant(0)))
+                [.. p.Manifest.Dependencies.Where(d => chosenIds.Contains(d.Package)).Select(d => new PackageDependencyRef(d.Package, d.MinRevision, d.MaxRevision, d.Optional))],
+                new WorldInstant(0))
+            { BackwardCompatibleSince = p.Manifest.BackwardCompatibleSince })
             .ToList();
         var honest = chosen.Select(m => new LockedPackage(m.PackageId, m.Revision, m.Integrity.PackageDigest)).ToList();
         Assert.Empty(WorldView.Build(honest, packages).Diagnostics);
@@ -786,12 +787,22 @@ public sealed class PackageCapabilityVersionPropertyTests
         var twice = honest.Append(entry).ToList();
         Assert.Contains(WorldView.Build(twice, packages).Diagnostics, d => d.Code == WorldDiagnosticCodes.LockListsPackageTwice);
 
-        var dependency = chosen.SelectMany(m => m.Dependencies.Where(d => chosenIds.Contains(d.Package)).Select(d => (Requirer: m, d.Package))).FirstOrDefault();
+        // A required dependency must be in the lock. An optional one is part of the lock only if the resolution at case start applied it, so a lock without it is not
+        // "open": installing the optional package later must never turn a lock into an error (task 2.18, contracts 4.3 and 14.6).
+        var dependency = chosen.SelectMany(m => m.Dependencies.Where(d => !d.Optional && chosenIds.Contains(d.Package)).Select(d => (Requirer: m, d.Package))).FirstOrDefault();
         if (dependency.Requirer is not null)
         {
             var open = honest.Where(l => l.Id != dependency.Package).ToList();
             Assert.Contains(WorldView.Build(open, packages).Diagnostics, d => d.Code == WorldDiagnosticCodes.LockNotClosed);
             Count("lock not closed");
+        }
+
+        var optional = chosen.SelectMany(m => m.Dependencies.Where(d => d.Optional && chosenIds.Contains(d.Package) && !chosen.Any(o => o.Dependencies.Any(r => !r.Optional && r.Package == d.Package))).Select(d => d.Package)).FirstOrDefault();
+        if (optional is not null)
+        {
+            var withoutOptional = honest.Where(l => l.Id != optional).ToList();
+            Assert.DoesNotContain(WorldView.Build(withoutOptional, packages).Diagnostics, d => d.Code == WorldDiagnosticCodes.LockNotClosed);
+            Count("optional not in lock");
         }
     }
 

@@ -4,6 +4,7 @@ using StadensFall.Content.Loading;
 using StadensFall.Content.Manifest;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Time;
+using StadensFall.Core.World;
 
 namespace StadensFall.Content.Validation;
 
@@ -54,6 +55,107 @@ internal sealed class CampaignChronology(ICivilTimeRules time)
 
         CheckAppendOnly(sequences, sink);
         CheckUnlistedMysteries(installed, sequences.Select(s => s.Entries).ToList(), sink);
+    }
+
+    /// <summary>
+    /// The campaign checks that apply to <b>one locked Case</b> (Owner decision 1 of round 2 of task 2.18, contracts 8.4a). They are the minimal set that the active mystery
+    /// needs and replace <see cref="Check"/> for a locked set, in which future and other mysteries, and the other supported revisions of the active one, are deliberately
+    /// absent:
+    /// <list type="number">
+    /// <item>the locked set holds exactly one campaign package, with exactly one sequence definition (<c>SFC-HIST-005</c>);</item>
+    /// <item>the active mystery's package is of type mystery and defines the mystery exactly once, and the mystery has no forbidden order member (<c>SFC-HIST-005</c>, <c>SFC-SCHEMA-003</c>);</item>
+    /// <item>the active mystery's window is valid: exact <c>start</c> and <c>deadline</c>, <c>start &lt; deadline</c> (<c>SFC-HIST-001</c>, <c>SFC-HIST-002</c>);</item>
+    /// <item>the active mystery is an entry of the sequence, in the active package, and is an entry (<c>SFC-HIST-011</c>) and occurs in exactly one entry (<c>SFC-HIST-004</c>, the duplicate-entry meaning);</item>
+    /// <item>the locked revision of the package is among the supported revisions of that entry, and the list is well formed (<c>SFC-HIST-010</c>, <c>SFC-HIST-004</c>, <c>SFC-HIST-005</c>).</item>
+    /// </list>
+    /// Not applied: the availability of the other entries' packages and revisions (<c>SFC-DEP-008</c>), their windows, the strict successor rule against other entries
+    /// (<c>SFC-HIST-003</c>), the append-only rules against other sequence revisions and the unlisted-mystery warning. The order and chronology relative to the earlier cases of a career
+    /// belong to the case transition (<see cref="Locking.CampaignAdoption"/> and task 4.17), and the whole sequence is validated by <see cref="Check"/> over the installed set.
+    /// </summary>
+    public void CheckLockedCase(IReadOnlyList<LoadedPackage> locked, LockedMystery active, DiagnosticCollector sink)
+    {
+        var campaigns = locked.Where(p => p.Manifest.PackageType == PackageType.Campaign).OrderBy(p => p.Manifest.PackageId.Value, StringComparer.Ordinal).ToList();
+        if (campaigns.Count != 1)
+        {
+            sink.Add(Diagnostic.Create(
+                DiagnosticCodes.HistInvalidSequence,
+                $"A locked Case holds exactly one campaign package, but the lock has {campaigns.Count} (contracts 8.1, 8.6).",
+                new DiagnosticLocation(active.Package.Value, active.Revision, PackageFile)));
+        }
+
+        if (locked.FirstOrDefault(p => p.Manifest.PackageId == active.Package && p.Manifest.Revision == active.Revision) is { } mystery)
+        {
+            var defined = mystery.Manifest.PackageType == PackageType.Mystery
+                ? mystery.Definitions.Where(d => d.Kind == "mystery" && d.Id == active.Mystery).ToList()
+                : [];
+            if (defined.Count != 1)
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.HistInvalidSequence,
+                    mystery.Manifest.PackageType != PackageType.Mystery
+                        ? $"Package '{active.Package}' of the active mystery is not of type mystery."
+                        : $"Revision {active.Revision} of package '{active.Package}' defines the active mystery '{active.Mystery}' {defined.Count} times. It must define it exactly once.",
+                    new DiagnosticLocation(active.Package.Value, active.Revision, PackageFile)));
+            }
+            else
+            {
+                CheckForbiddenMembers(mystery, defined[0], sink);
+                CheckWindow(mystery, defined[0], sink);
+            }
+        }
+
+        if (campaigns.Count != 1)
+        {
+            return;
+        }
+
+        var campaign = campaigns[0];
+        var sequences = campaign.Definitions.Where(d => d.Kind == "campaign_sequence").ToList();
+        if (sequences.Count != 1)
+        {
+            sink.Add(Diagnostic.Create(
+                DiagnosticCodes.HistInvalidSequence,
+                $"Campaign package '{campaign.Manifest.PackageId}' defines {sequences.Count} campaign sequences. A locked Case needs exactly one (contracts 8.1).",
+                new DiagnosticLocation(campaign.Manifest.PackageId.Value, campaign.Manifest.Revision, PackageFile)));
+            return;
+        }
+
+        var definition = sequences[0];
+        var entries = ReadEntries(campaign, definition, sink);
+        var related = entries.Where(e => e.MysteryText == active.Mystery.Value || e.PackageText == active.Package.Value).ToList();
+        var exact = related.Where(e => e.MysteryText == active.Mystery.Value && e.PackageText == active.Package.Value).ToList();
+        if (exact.Count == 0)
+        {
+            // The documented meaning of SFC-HIST-004 (a duplicate entry) does not cover this: the active mystery of the lock is not an entry of the locked campaign revision.
+            sink.Add(Diagnostic.Create(
+                DiagnosticCodes.HistActiveMysteryNotInSequence,
+                related.Count == 0
+                    ? $"The active mystery '{active.Mystery}' in package '{active.Package}' is not an entry of the locked campaign sequence '{definition.Id}'. Order is never guessed."
+                    : $"The locked campaign sequence does not name the active mystery '{active.Mystery}' together with package '{active.Package}' in one entry.",
+                At(campaign, definition, "/entries")));
+            return;
+        }
+
+        if (exact.Count != 1 || related.Count != 1)
+        {
+            // Exactly the documented duplicate-entry meaning of SFC-HIST-004 (contracts 8.4 rule 2): a mystery or a package occurs in more than one entry.
+            sink.Add(Diagnostic.Create(
+                DiagnosticCodes.HistDuplicateOrUnlistedEntry,
+                $"The active mystery '{active.Mystery}' or its package '{active.Package}' occurs in more than one entry of the locked campaign sequence. A mystery and a package have exactly one position.",
+                At(campaign, definition, "/entries")));
+            return;
+        }
+
+        var entry = exact[0];
+        var entryAt = $"/entries/{entry.Index}";
+        CheckRevisionList(campaign, definition, entry, entryAt, sink);
+        if (!entry.Revisions.Contains(active.Revision))
+        {
+            sink.Add(Diagnostic.Create(
+                DiagnosticCodes.HistRevisionNotSupported,
+                $"Revision {active.Revision} of package '{active.Package}' is not among the supported revisions ({string.Join(", ", entry.Revisions)}) that the locked campaign revision {campaign.Manifest.Revision} lists for '{active.Mystery}'.",
+                At(campaign, definition, entryAt + "/supported_revisions")));
+        }
     }
 
     // ---- mystery windows (contracts 7.7, HIST-001, HIST-002) ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ using StadensFall.Content.Resolution;
 using StadensFall.Content.Schema;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Time;
+using StadensFall.Core.World;
 
 namespace StadensFall.Content.Validation;
 
@@ -72,7 +73,7 @@ public sealed class ContentValidationResult
 /// definitions of the kinds person, attribute_vocabulary, proposition, narrative_entry, cover_story and case_relevance, and published-revision compatibility that needs no lock
 /// (<see cref="RevisionCompatibility"/>, contracts 4.3) runs after it.
 /// </summary>
-public sealed class ContentValidator
+public sealed partial class ContentValidator
 {
     private readonly ContentLoader _loader;
     private readonly SchemaOrder _order;
@@ -113,8 +114,19 @@ public sealed class ContentValidator
         return Validate(packages.Select(p => p.Source), discovery);
     }
 
-    /// <summary>Validates installed packages, one source per package root.</summary>
-    public ContentValidationResult Validate(IEnumerable<IPackageSource> sources, IEnumerable<Diagnostic>? earlier = null)
+    /// <summary>
+    /// Validates installed packages, one source per package root. This is the <b>global</b> validation: all or nothing over the whole installed set, with the campaign
+    /// chronology checks of contracts 8.4 across every supported revision of every entry.
+    /// </summary>
+    public ContentValidationResult Validate(IEnumerable<IPackageSource> sources, IEnumerable<Diagnostic>? earlier = null) =>
+        ValidateCore(sources, earlier, null);
+
+    /// <summary>
+    /// The validation of a set. With <paramref name="contentLock"/> the set is the exact locked closure of one Case (task 2.18): the dependency edges are those that the lock
+    /// recorded (an optional dependency that is not recorded is not applied, whatever the set contains), and the campaign checks are those of one locked Case
+    /// (<see cref="CampaignChronology.CheckLockedCase"/>) instead of the whole-sequence chronology.
+    /// </summary>
+    private ContentValidationResult ValidateCore(IEnumerable<IPackageSource> sources, IEnumerable<Diagnostic>? earlier, ContentLock? contentLock)
     {
         ArgumentNullException.ThrowIfNull(sources);
         var sink = new DiagnosticCollector(_capPerCode);
@@ -137,6 +149,10 @@ public sealed class ContentValidator
         }
 
         loaded = [.. loaded.OrderBy(p => p.Manifest.PackageId.Value, StringComparer.Ordinal).ThenBy(p => p.Manifest.Revision)];
+        if (contentLock is not null)
+        {
+            loaded = [.. loaded.Select(p => WithRecordedDependencies(p, contentLock))];
+        }
 
         // Dependency and identity layers: the chosen revision of every installed package id.
         var roots = loaded.Select(p => p.Manifest.PackageId).DistinctBy(id => id.Value).ToList();
@@ -170,14 +186,33 @@ public sealed class ContentValidator
             scenario.Check(package, sink);
         }
 
-        // Published-revision compatibility that needs no Content_Lock (contracts 4.3). Lock-dependent checks are task 2.18.
+        // Published-revision compatibility that needs no Content_Lock (contracts 4.3). The lock-dependent checks are in ValidateLocked (task 2.18).
         RevisionCompatibility.Check(loaded, _profile, sink);
         DependentCompatibility.Check(loaded, chosen, annotations, _mergeRules, _capPerCode, sink);
 
-        new CampaignChronology(_time).Check(loaded, sink);
+        if (contentLock is null)
+        {
+            new CampaignChronology(_time).Check(loaded, sink);
+        }
+        else
+        {
+            new CampaignChronology(_time).CheckLockedCase(loaded, contentLock.ActiveMystery, sink);
+        }
 
         var diagnostics = sink.ToSortedList();
         return new ContentValidationResult(diagnostics, loaded, UsableOf(diagnostics, loaded, chosen, resolution), sink.Dropped);
+    }
+
+    // Under a lock only the dependencies that the lock applied exist: every required one, and an optional one only when the lock records the edge (Owner decision 2 of
+    // round 2 of task 2.18). The manifest is otherwise unchanged (the digest is that of the file).
+    private static LoadedPackage WithRecordedDependencies(LoadedPackage package, ContentLock contentLock)
+    {
+        var kept = package.Manifest.Dependencies
+            .Where(d => !d.Optional || contentLock.AppliedDependencies.Any(e => e.Package == package.Manifest.PackageId && e.Target == d.Package))
+            .ToList();
+        return kept.Count == package.Manifest.Dependencies.Count
+            ? package
+            : new LoadedPackage(package.Manifest with { Dependencies = kept }, package.Documents, package.Resources, package.Source);
     }
 
     // The usable set (contracts 6, Property 29). Fail closed: any error diagnostic (a retained error covers every dropped one of its code), a revision that is installed

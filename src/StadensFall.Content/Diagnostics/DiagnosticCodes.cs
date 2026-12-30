@@ -70,13 +70,30 @@ public static class DiagnosticCodes
     /// <summary>Assigned at task 2.9: a typed behaviour needs a capability that the manifest does not list in <c>required_capabilities</c>.</summary>
     public const string DepBehaviourCapabilityNotDeclared = "SFC-DEP-010";
 
+    /// <summary>Contracts 4.6 and 7.9 (task 2.18, round 2, approved by the Owner): a Content_Lock records a temporal policy version or a TZDB version that the running implementation does not support. There is no silent fallback.</summary>
+    public const string DepUnsupportedTemporalPolicy = "SFC-DEP-011";
+
+    /// <summary>Contracts 4.6 and 9.2 (task 2.18, round 2, approved by the Owner): an applied dependency recorded in a Content_Lock matches no dependency declared by the locked package, or an optional one whose target is locked at a revision that does not satisfy the declared range. The lock is inconsistent and unusable.</summary>
+    public const string DepRecordedEdgeInconsistent = "SFC-DEP-012";
+
     public const string HistMissingWindow = "SFC-HIST-001";
     public const string HistDeadlineNotAfterStart = "SFC-HIST-002";
     public const string HistSuccessorNotAfterPredecessor = "SFC-HIST-003";
     public const string HistDuplicateOrUnlistedEntry = "SFC-HIST-004";
     public const string HistInvalidSequence = "SFC-HIST-005";
     public const string HistSequenceNotAppendOnly = "SFC-HIST-006";
+    /// <summary>Contracts 8.4 rule 7 and 9.2 (task 2.18, R20.6): a package correction would change a deadline that a Content_Lock has locked. The locked revision and deadline are kept.</summary>
+    public const string HistLockedDeadlineChanged = "SFC-HIST-007";
     public const string HistSupportedRevisionsShrank = "SFC-HIST-008";
+
+    /// <summary>Contracts 8.7 and 9.2 (task 2.18): a campaign revision cannot be adopted by the career at the transition. The message names the locked revision, the candidate and the cause.</summary>
+    public const string HistCampaignNotAdoptable = "SFC-HIST-009";
+
+    /// <summary>Contracts 8.4a and 9.2 (task 2.18, round 2, approved by the Owner): the locked revision of the active mystery's package is not among the supported revisions of its entry in the locked campaign.</summary>
+    public const string HistRevisionNotSupported = "SFC-HIST-010";
+
+    /// <summary>Contracts 8.4a and 9.2 (task 2.18, round 2, approved by the Owner): the active mystery of a Content_Lock is not an entry (with its package) of the locked campaign revision.</summary>
+    public const string HistActiveMysteryNotInSequence = "SFC-HIST-011";
 
     /// <summary>Assigned at task 2.9 (contracts 3.8): <c>ContraryTo</c> on an entry that is not an authored lie.</summary>
     public const string ScenContraryToWithoutLie = "SFC-SCEN-001";

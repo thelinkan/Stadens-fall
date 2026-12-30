@@ -165,10 +165,12 @@ public sealed class WorldView
     public static WorldViewResult Build(
         IReadOnlyList<LockedPackage> lockEntries,
         IReadOnlyList<InstalledPackage> installed,
-        IEntityMergeRule? mergeRule = null)
+        IEntityMergeRule? mergeRule = null,
+        IReadOnlyList<AppliedDependency>? appliedDependencies = null)
     {
         ArgumentNullException.ThrowIfNull(lockEntries);
         ArgumentNullException.ThrowIfNull(installed);
+        var recorded = appliedDependencies ?? [];
         var diagnostics = new List<WorldDiagnostic>();
 
         // ---- 1. the lock: exact revisions, closed, no duplicates (contracts 4.6, R22.2, R22.4) ----
@@ -197,11 +199,29 @@ public sealed class WorldView
             }
         }
 
+        // The lock records the dependency edges that were applied when it was created (Owner decision 2 of task 2.18). A recorded edge whose package or target is not in the
+        // lock (at the recorded revision) means the lock is not closed.
+        foreach (var edge in recorded)
+        {
+            var from = lockEntries.FirstOrDefault(l => l.Id == edge.Package);
+            var target = lockEntries.FirstOrDefault(l => l.Id == edge.Target);
+            if (from is null)
+            {
+                diagnostics.Add(new(WorldDiagnosticCodes.LockNotClosed, edge.Package.Value, $"The Content_Lock records an applied dependency of package '{edge.Package}', which is not in the lock."));
+            }
+            else if (target is null || target.Revision != edge.TargetRevision)
+            {
+                diagnostics.Add(new(WorldDiagnosticCodes.LockNotClosed, edge.Package.Value, $"The Content_Lock records that '{edge.Package}' depends on '{edge.Target}' (revision {edge.TargetRevision}), which is not in the lock at that revision."));
+            }
+        }
+
+        // A required dependency must be in the lock. An optional dependency is applied only if the lock records it, so an optional dependency that is not recorded is
+        // ignored whether or not its target is installed or even locked (installing content later never changes the lock, Property 6 and 8).
         foreach (var package in lockedPackages.Values)
         {
-            foreach (var dependency in package.Dependencies.Where(dep => !lockedPackages.ContainsKey(dep) && lockEntries.All(l => l.Id != dep)))
+            foreach (var dependency in package.Dependencies.Where(dep => !dep.Optional && !lockedPackages.ContainsKey(dep.Package) && lockEntries.All(l => l.Id != dep.Package)))
             {
-                diagnostics.Add(new(WorldDiagnosticCodes.LockNotClosed, package.Id.Value, $"Locked package '{package.Id}' depends on '{dependency}', which is not in the Content_Lock."));
+                diagnostics.Add(new(WorldDiagnosticCodes.LockNotClosed, package.Id.Value, $"Locked package '{package.Id}' depends on '{dependency.Package}', which is not in the Content_Lock."));
             }
         }
 
@@ -210,7 +230,16 @@ public sealed class WorldView
             return Fail(diagnostics);
         }
 
-        var closures = lockedPackages.Keys.ToDictionary(id => id, id => Closure(id, lockedPackages));
+        // Only applied dependencies establish precedence (contracts 4.3 and 14.6, Owner decision 8 of task 2.17 and decision 2 of round 2 of task 2.18): a required
+        // dependency whose target is in the lock, and an optional dependency only when the lock records it as applied. What is installed now never decides.
+        var recordedEdges = recorded.Select(e => (e.Package, e.Target)).ToHashSet();
+        var applied = lockedPackages.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value.Dependencies
+                .Where(d => lockedPackages.ContainsKey(d.Package) && (!d.Optional || recordedEdges.Contains((kv.Key, d.Package))))
+                .Select(d => d.Package)
+                .ToList());
+        var closures = lockedPackages.Keys.ToDictionary(id => id, id => Closure(id, applied));
         var outsideInstalled = installed.Where(p => !lockedPackages.TryGetValue(p.Id, out var l) || l.Revision != p.Revision).ToList();
 
         // ---- 2. definitions, typed merge, unresolved duplicates (REF-004) ----
@@ -491,15 +520,15 @@ public sealed class WorldView
     private static WorldViewResult Fail(List<WorldDiagnostic> diagnostics) =>
         new(null, SortDiagnostics(diagnostics));
 
-    private static HashSet<AuthoredId> Closure(AuthoredId root, Dictionary<AuthoredId, InstalledPackage> packages)
+    private static HashSet<AuthoredId> Closure(AuthoredId root, Dictionary<AuthoredId, List<AuthoredId>> applied)
     {
         var seen = new HashSet<AuthoredId> { root };
         var queue = new Queue<AuthoredId>([root]);
         while (queue.Count > 0)
         {
-            foreach (var dependency in packages[queue.Dequeue()].Dependencies)
+            foreach (var dependency in applied[queue.Dequeue()])
             {
-                if (packages.ContainsKey(dependency) && seen.Add(dependency))
+                if (seen.Add(dependency))
                 {
                     queue.Enqueue(dependency);
                 }

@@ -103,15 +103,32 @@ public sealed record PersonLifeRecord(EntityId Person, PersonLife Life);
 [NotForPlayerProjection]
 public sealed record InteriorBinding(EntityId Building, EntityId Premises, EntityValidity Validity, ValueSource Source);
 
+/// <summary>
+/// One declared dependency of an installed package, with the optional flag and the revision range of the manifest (contracts 2.2 and 4.3). The world view
+/// needs the whole declaration, because only an <b>applied</b> dependency establishes merge precedence (contracts 4.3, task 2.18).
+/// </summary>
+[NotForPlayerProjection]
+public sealed record PackageDependencyRef(AuthoredId Package, int MinRevision, int? MaxRevision, bool Optional)
+{
+    /// <summary>A required dependency on any revision (minimum revision 1, no maximum).</summary>
+    public static PackageDependencyRef Required(AuthoredId package) => new(package, 1, null, false);
+}
+
 /// <summary>An installed package as the world view sees it. <see cref="ReleasedAt"/> is the content release date and is never consulted.</summary>
 [NotForPlayerProjection]
 public sealed record InstalledPackage(
     AuthoredId Id,
     int Revision,
     string Digest,
-    IReadOnlyList<AuthoredId> Dependencies,
+    IReadOnlyList<PackageDependencyRef> Dependencies,
     WorldInstant ReleasedAt)
 {
+    /// <summary>
+    /// The oldest revision of this package that this revision declares itself compatible with (contracts 4.3). A dependency range is satisfied by a
+    /// revision only when this value is not above the range's minimum revision. Default: the revision itself (nothing older is accepted).
+    /// </summary>
+    public int BackwardCompatibleSince { get; init; } = Revision;
+
     public IReadOnlyList<EntityDefinition> Entities { get; init; } = [];
 
     public IReadOnlyList<PersonLifeRecord> Lives { get; init; } = [];
@@ -126,6 +143,14 @@ public sealed record InstalledPackage(
 /// <summary>One exact package revision of a Content_Lock (contracts 4.6). Task 2.18 maps its lock record to this.</summary>
 [NotForPlayerProjection]
 public sealed record LockedPackage(AuthoredId Id, int Revision, string Digest);
+
+/// <summary>
+/// One dependency edge that was applied when a Content_Lock was created (Owner decision 2 of task 2.18, contracts 4.6): the package that depends, the package it depends
+/// on, the revision of that target in the lock and whether the declared dependency is optional. The record is what makes an optional dependency reproducible under the
+/// lock: only a recorded edge is applied, and installing a package later never adds one.
+/// </summary>
+[NotForPlayerProjection]
+public sealed record AppliedDependency(AuthoredId Package, AuthoredId Target, int TargetRevision, bool Optional);
 
 /// <summary>
 /// A typed merge rule for two definitions of one identity, supplied by the caller (the loader's merge of contracts 3.2 is the origin). The
