@@ -1,0 +1,54 @@
+{
+  "definitions": [
+    {
+      "deadline": "2031-02-15T08:00:00+01:00",
+      "id": "test:mystery/evaluation",
+      "kind": "mystery",
+      "start": "2031-01-15T08:00:00+01:00"
+    },
+    {
+      "id": "test:object/knife",
+      "kind": "object"
+    },
+    {
+      "attributes_unknown": true,
+      "id": "test:person/anna",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attributes_unknown": true,
+      "id": "test:person/bertil",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "id": "test:prop/anna-had-means",
+      "kind": "proposition",
+      "visibility": "public"
+    },
+    {
+      "id": "test:prop/anna-was-at-hotel",
+      "kind": "proposition",
+      "visibility": "public"
+    },
+    {
+      "id": "test:record/alibi-letter",
+      "kind": "record"
+    },
+    {
+      "id": "test:record/guest-register",
+      "kind": "record"
+    },
+    {
+      "id": "test:record/interview-1",
+      "kind": "record"
+    }
+  ]
+}

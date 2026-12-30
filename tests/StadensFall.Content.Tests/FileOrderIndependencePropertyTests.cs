@@ -1004,35 +1004,87 @@ public sealed class FileOrderIndependencePropertyTests
         // Feature: stadens-fall, Property 5: Content resolution is independent of file order
         var codes = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
         var succeeded = 0;
+
+        void Check(List<PackageManifest> installed, List<AuthoredId> roots, int shuffle)
+        {
+            var ids = Enumerable.Range(0, 8).Select(p => TestSupport.Id($"test:pkg/r{p}")).ToList();
+            var reference = DependencyResolver.Resolve(installed, roots);
+            var expected = Project(reference, ids);
+            AssertSorted(reference.Diagnostics);
+            Interlocked.Add(ref succeeded, reference.Succeeded && reference.Packages.Count > 1 ? 1 : 0);
+            foreach (var code in reference.Diagnostics.Select(d => d.Code))
+            {
+                codes.AddOrUpdate(code, 1, (_, n) => n + 1);
+            }
+
+            var random = new Random(shuffle);
+            for (var k = 0; k < 6; k++)
+            {
+                var manifests = installed.ToList();
+                var rootList = roots.ToList();
+                Shuffle(manifests, random);
+                Shuffle(rootList, random);
+                if (k == 5)
+                {
+                    manifests.Reverse();
+                    rootList.Reverse();
+                }
+
+                Same("resolution under a permutation of manifests and roots", expected, Project(DependencyResolver.Resolve(manifests, rootList), ids));
+            }
+        }
+
+        // A resolvable set with several packages is rare in this generator (3 of 500 random samples when measured on 2026-12-30), so a purely random run could lack one and the
+        // coverage assertions below would fail without any defect. The mandatory coverage therefore comes from explicit, deterministic scenarios that are checked first (a resolvable
+        // chain and a resolvable diamond with several revisions, a missing package, no satisfying revision, a cycle). The 500 random samples are additional coverage, unchanged.
+        static PackageDependency Needs(string id, int min = 1, int? max = null, bool optional = false) => new(TestSupport.Id($"test:pkg/{id}"), min, max, optional);
+
+        static List<AuthoredId> Roots(params string[] ids) => [.. ids.Select(i => TestSupport.Id($"test:pkg/{i}"))];
+
+        var chain = new List<PackageManifest>
+        {
+            M("test:pkg/r0", 1, 1, [Needs("r1")], new string('a', 64)),
+            M("test:pkg/r1", 1, 1, [Needs("r2")], new string('a', 64)),
+            M("test:pkg/r1", 2, 1, [Needs("r2", 2)], new string('b', 64)),
+            M("test:pkg/r2", 1, 1, [], new string('a', 64)),
+            M("test:pkg/r2", 2, 1, [], new string('b', 64)),
+        };
+        var diamond = new List<PackageManifest>
+        {
+            M("test:pkg/r0", 1, 1, [Needs("r1"), Needs("r2"), Needs("r4", optional: true)], new string('a', 64)),
+            M("test:pkg/r1", 1, 1, [Needs("r3")], new string('a', 64)),
+            M("test:pkg/r2", 1, 1, [Needs("r3", 2)], new string('a', 64)),
+            M("test:pkg/r3", 1, 1, [], new string('a', 64)),
+            M("test:pkg/r3", 2, 1, [], new string('b', 64)),
+        };
+        var missing = new List<PackageManifest> { M("test:pkg/r0", 1, 1, [Needs("r5")], new string('a', 64)) };
+        var noRevision = new List<PackageManifest>
+        {
+            M("test:pkg/r0", 1, 1, [Needs("r1", 3)], new string('a', 64)),
+            M("test:pkg/r1", 1, 1, [], new string('a', 64)),
+            M("test:pkg/r1", 2, 1, [], new string('b', 64)),
+        };
+        var cycle = new List<PackageManifest>
+        {
+            M("test:pkg/r0", 1, 1, [Needs("r1")], new string('a', 64)),
+            M("test:pkg/r1", 1, 1, [Needs("r0")], new string('a', 64)),
+        };
+        Check(chain, Roots("r0"), 1);
+        Check(diamond, Roots("r0"), 2);
+        Check(missing, Roots("r0"), 3);
+        Check(noRevision, Roots("r0"), 4);
+        Check(cycle, Roots("r0"), 5);
+        Assert.True(succeeded >= 2, "The explicit scenarios contain no resolvable set with several packages.");
+        foreach (var code in new[] { DiagnosticCodes.DepMissing, DiagnosticCodes.DepNoSatisfyingRevision, DiagnosticCodes.DepCycle })
+        {
+            Assert.True(codes.ContainsKey(code), $"The explicit scenarios never produced {code} ({string.Join(", ", codes.Select(c => c.Key + "=" + c.Value))}).");
+        }
+
         Gen.Select(Gen.Int, Gen.Int).Sample(
             t =>
             {
                 var (installed, roots) = DecodeInstalled(t.Item1);
-                var ids = Enumerable.Range(0, 8).Select(p => TestSupport.Id($"test:pkg/r{p}")).ToList();
-                var reference = DependencyResolver.Resolve(installed, roots);
-                var expected = Project(reference, ids);
-                AssertSorted(reference.Diagnostics);
-                Interlocked.Add(ref succeeded, reference.Succeeded && reference.Packages.Count > 1 ? 1 : 0);
-                foreach (var code in reference.Diagnostics.Select(d => d.Code))
-                {
-                    codes.AddOrUpdate(code, 1, (_, n) => n + 1);
-                }
-
-                var random = new Random(t.Item2);
-                for (var k = 0; k < 6; k++)
-                {
-                    var manifests = installed.ToList();
-                    var rootList = roots.ToList();
-                    Shuffle(manifests, random);
-                    Shuffle(rootList, random);
-                    if (k == 5)
-                    {
-                        manifests.Reverse();
-                        rootList.Reverse();
-                    }
-
-                    Same("resolution under a permutation of manifests and roots", expected, Project(DependencyResolver.Resolve(manifests, rootList), ids));
-                }
+                Check(installed, roots, t.Item2);
             },
             iter: 500,
             print: t => string.Join("\n", DecodeInstalled(t.Item1).Installed.Select(m => $"{m.PackageId.Value}@{m.Revision} since {m.BackwardCompatibleSince} digest {m.Integrity.PackageDigest[..1]} -> {string.Join(", ", m.Dependencies.Select(d => $"{d.Package.Value}[{d.MinRevision}..{d.MaxRevision}]{(d.Optional ? "?" : string.Empty)}"))}"))

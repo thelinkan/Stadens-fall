@@ -1,0 +1,39 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/",
+      "protected/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 1212,
+        "path": "definitions/world.json",
+        "sha256": "5beabb933f1da638dc71645cea07d74d8d903a9549d7302db5c1f413cb7ac4eb"
+      },
+      {
+        "bytes": 4382,
+        "path": "protected/evaluation.json",
+        "sha256": "98da4a23e8e12ced5a9b2d54d3ddc692ec2db987db33fb86d7df3dfe9f61ab03"
+      }
+    ],
+    "package_digest": "f7cd2f1e1393bf13217592701203ce8401d63faab75493941f842e79afedcca6"
+  },
+  "package_id": "test:pkg/evaluation-case",
+  "package_type": "mystery",
+  "public_metadata": {
+    "description": "Platshållartext på svenska.",
+    "title": "Fall med bevisregler (prov)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

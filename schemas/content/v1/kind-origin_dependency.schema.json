@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:origin_dependency",
+  "$comment": "Declares that information of one origin is not independent of another (task 2.28, OD-09 decision 5, contracts 3.12; Core OriginDependency), for example an archive summary that repeats an earlier interview. Not an entity. Acyclic, one dependency per origin. Protected scenario-rule data and NotForPlayerProjection.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "origin", "depends_on"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "origin_dependency" },
+    "origin": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/item_origin" },
+    "depends_on": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/item_origin" }
+  }
+}

@@ -1,5 +1,6 @@
 using StadensFall.Application.Queries;
 using StadensFall.Core.Archive;
+using StadensFall.Core.Evaluation;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
 using StadensFall.Core.Time;
@@ -33,7 +34,9 @@ public sealed class GameSession
         [typeof(PresentRecord)] = new PresentRecordHandler(),
         [typeof(PresentStatement)] = new PresentStatementHandler(),
         [typeof(AcquireArchiveRecord)] = new AcquireArchiveRecordHandler(),
+        [typeof(SubmitCase)] = new SubmitCaseHandler(),
     };
+    private readonly CaseEvaluationAccess? _caseEvaluation;
 
     private bool _executing;
 
@@ -45,7 +48,8 @@ public sealed class GameSession
         IGeneratedIdSource ids,
         ICommandDiagnostics? diagnostics = null,
         PlayerKnownStatements? knownStatements = null,
-        ArchiveAccess? archive = null)
+        ArchiveAccess? archive = null,
+        CaseEvaluationAccess? caseEvaluation = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(investigation);
@@ -59,6 +63,7 @@ public sealed class GameSession
         _diagnostics = diagnostics ?? NullCommandDiagnostics.Instance;
         _known = knownStatements ?? new PlayerKnownStatements();
         _archive = archive;
+        _caseEvaluation = caseEvaluation;
     }
 
     public SessionToken Token => _token;
@@ -107,9 +112,23 @@ public sealed class GameSession
         }
     }
 
+    /// <summary>
+    /// The conclusion of the case for voluntary viewing: available only after a successful submission, otherwise null in every state (a rejected or supplemented
+    /// submission, no submission, and after the Case_Start_Backup was restored). It is never part of a command result or of the Journal (R32.3, R32.4, R32.6).
+    /// </summary>
+    public SolutionReveal? ViewSolution()
+    {
+        lock (_gate)
+        {
+            return _caseEvaluation?.Store.Reveal();
+        }
+    }
+
     private sealed class Mutator(GameSession owner) : ISessionMutator
     {
         public WorldInstant Now => owner._clock.Now;
+
+        public CaseEvaluationAccess? CaseEvaluation => owner._caseEvaluation;
 
         public InvestigationState Investigation => owner._investigation;
 

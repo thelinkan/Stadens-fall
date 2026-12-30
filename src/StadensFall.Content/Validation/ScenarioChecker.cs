@@ -49,6 +49,9 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                     break;
             }
         }
+
+        // The scenario rules of the Case_Evaluator (task 2.28, contracts 3.12) are checked per package, because their checks relate several definitions.
+        EvaluationChecker.Check(references, package, sink);
     }
 
     private sealed class Run(ReferenceContext references, LoadedPackage package, LoadedDefinition definition, DiagnosticCollector sink)

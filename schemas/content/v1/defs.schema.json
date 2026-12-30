@@ -235,6 +235,25 @@
         "shoe_size": { "$ref": "#/$defs/relevance" }
       }
     },
+    "local_id": {
+      "$comment": "Contracts 3.12 (task 2.28): the identifier of a combination, requirement, counter-evidence rule or feedback note inside one case_evaluation. Local to it, so it is not an authored identifier and has no namespace.",
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "item_origin": {
+      "$comment": "Contracts 3.12 (task 2.28, OD-09 decision 6): a typed origin of an evidence item. A closed set that later acquisition forms extend in the task that implements them. 'source' is an evidence source in the world (a record or object entity). 'archive_entry' is the identity of a police archive entry (no content kind exists for archive entries yet, so it is an identifier that no reference resolves).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string", "maxLength": 128, "x-sf-ref": ["record", "object", "vehicle", "garment"] },
+        "archive_entry": { "$ref": "#/$defs/identifier" }
+      },
+      "oneOf": [
+        { "required": ["source"] },
+        { "required": ["archive_entry"] }
+      ]
+    },
     "assertion": {
       "type": "object",
       "additionalProperties": false,

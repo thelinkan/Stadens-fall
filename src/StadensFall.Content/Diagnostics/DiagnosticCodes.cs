@@ -152,6 +152,27 @@ public static class DiagnosticCodes
     /// <summary>Contracts 3.9a: a <c>case_relevance</c> overlay that is not scoped to a mystery defined in its own package, or names a person without attributes to classify.</summary>
     public const string ScenRelevanceOverlayScope = "SFC-SCEN-028";
 
+    // Task 2.28 (OD-09, contracts 3.12): the scenario-rule model of the Case_Evaluator. Approved by the Owner 2026-12-30. Placement of the three
+    // kinds reuses SFC-SCEN-006 (the documented meaning is extended, as at contracts 3.11). Checks 7 (structural part), 8 and 12 of contracts 3.12 are scheduled: see the tracker.
+
+    /// <summary>(Task 2.28, approved 2026-12-30; contracts 3.12 check 2): a <c>case_evaluation</c> whose mystery is not defined in its own package, or a mystery with more than one <c>case_evaluation</c>.</summary>
+    public const string ScenEvaluationScope = "SFC-SCEN-030";
+
+    /// <summary>(Task 2.28, approved 2026-12-30; contracts 3.12 checks 4 and 5): a malformed evidence item, origin dependency or case evaluation: a reused identifier, a relation stated twice or both supporting and contradicting, an <c>independent_of</c> that names itself or another combination's requirement, an empty trigger or an effect that does not fit its target, a rule or note naming an unknown combination or requirement, an area on an archive-entry origin, or two dependencies for one origin.</summary>
+    public const string ScenEvaluationInvalid = "SFC-SCEN-031";
+
+    /// <summary>(Task 2.28, approved 2026-12-30; contracts 3.12 check 6): <c>derived_from</c> or <c>origin_dependency</c> forms a cycle.</summary>
+    public const string ScenEvaluationDerivationCycle = "SFC-SCEN-032";
+
+    /// <summary>(Task 2.28, approved 2026-12-30; contracts 3.12 check 7, structural part): a requirement or combination cannot be satisfied by any authored item set, or an <c>independent_of</c> pair needs items of different root origins that do not exist.</summary>
+    public const string ScenEvaluationUnattainable = "SFC-SCEN-033";
+
+    /// <summary>(Task 2.28, approved 2026-12-30; contracts 3.12 check 9, a warning): a counter-evidence trigger that no authored item can satisfy (a dead rule).</summary>
+    public const string ScenEvaluationDeadRule = "SFC-SCEN-034";
+
+    /// <summary>(Task 2.28, approved 2026-12-30; contracts 3.12 check 10, interpretation (c), severity error: every supplementation combination applies only to the correct suspect, so a request for supplementation would reveal that the suspect is correct (OD-09 decision 1).</summary>
+    public const string ScenEvaluationCorrectnessOracle = "SFC-SCEN-035";
+
     /// <summary>The layer encoded in a code (<c>SFC-FILE-001</c> gives <see cref="DiagnosticLayer.File"/>).</summary>
     public static DiagnosticLayer LayerOf(string code)
     {
@@ -180,6 +201,7 @@ public static class DiagnosticCodes
     {
         FileNotCanonical => DiagnosticSeverity.Warning,
         RefOptionalAbsent => DiagnosticSeverity.Info,
+        ScenEvaluationDeadRule => DiagnosticSeverity.Warning,
         _ => DiagnosticSeverity.Error,
     };
 }

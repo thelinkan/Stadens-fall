@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:case_evaluation",
+  "$comment": "The scenario rules of the Case_Evaluator for one single-perpetrator mystery (task 2.28, OD-09, contracts 3.12; Core ScenarioRules). Not an entity. The correct suspect, the sufficient combinations, the supplementation combinations, the counter-evidence rules and the feedback notes are scenario data and never engine logic. Protected (a protected entry point of the mystery package, SFC-SCEN-006) and NotForPlayerProjection. The schema is closed and has no numeric member: weight, score, count, threshold, percentage and distance are unknown members. The number of requirements per combination is bounded by maxItems (ScenarioRules.MaxRequirementsPerCombination, kept equal by a test). This is a technical input-size limit that bounds the assignment search over the requirements. It is not an evidence-sufficiency rule and no gameplay meaning attaches to it (Owner decision 7, 2026-12-30). A trigger that names both a proposition pattern and an origin pattern is met only by one and the same evidence item that satisfies both (Owner decision 4). 'suspects' and 'applies_to' are optional sets of persons, and absent means any submitted suspect. A trigger names a proposition pattern, an origin pattern or both (the semantic layer reports an empty trigger).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "mystery", "suspect", "combinations"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "case_evaluation" },
+    "mystery": { "type": "string", "maxLength": 128, "x-sf-ref": ["mystery"] },
+    "suspect": { "type": "string", "maxLength": 128, "x-sf-ref": ["person"] },
+    "combinations": {
+      "type": "array",
+      "x-sf-array": "set",
+      "x-sf-key": "id",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/combination" }
+    },
+    "supplementation": {
+      "type": "array",
+      "x-sf-array": "set",
+      "x-sf-key": "id",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/supplementation_combination" }
+    },
+    "counter_evidence": {
+      "type": "array",
+      "x-sf-array": "set",
+      "x-sf-key": "id",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/counter_evidence_rule" }
+    },
+    "feedback_notes": {
+      "type": "array",
+      "x-sf-array": "set",
+      "x-sf-key": "id",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/feedback_note" }
+    }
+  },
+  "$defs": {
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "proposition", "min_strength"],
+      "properties": {
+        "id": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" },
+        "proposition": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] },
+        "min_strength": { "enum": ["indication", "strong"] },
+        "independent_of": {
+          "type": "array",
+          "x-sf-array": "set",
+          "maxItems": 7,
+          "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" }
+        }
+      }
+    },
+    "combination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "requires"],
+      "properties": {
+        "id": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" },
+        "requires": {
+          "type": "array",
+          "x-sf-array": "set",
+          "x-sf-key": "id",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/requirement" }
+        }
+      }
+    },
+    "supplementation_combination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "requires"],
+      "properties": {
+        "id": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" },
+        "requires": {
+          "type": "array",
+          "x-sf-array": "set",
+          "x-sf-key": "id",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/requirement" }
+        },
+        "suspects": {
+          "type": "array",
+          "x-sf-array": "set",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "type": "string", "maxLength": 128, "x-sf-ref": ["person"] }
+        }
+      }
+    },
+    "proposition_pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proposition", "polarity"],
+      "properties": {
+        "proposition": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] },
+        "polarity": { "enum": ["supports", "contradicts", "qualifies"] },
+        "min_strength": { "enum": ["indication", "strong"] }
+      }
+    },
+    "origin_pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "polarity"],
+      "properties": {
+        "origin": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/item_origin" },
+        "polarity": { "enum": ["supports", "contradicts", "qualifies"] },
+        "proposition": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] }
+      }
+    },
+    "counter_evidence_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "trigger", "target", "effect"],
+      "properties": {
+        "id": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" },
+        "trigger": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "proposition_pattern": { "$ref": "#/$defs/proposition_pattern" },
+            "origin_pattern": { "$ref": "#/$defs/origin_pattern" }
+          }
+        },
+        "applies_to": {
+          "type": "array",
+          "x-sf-array": "set",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "type": "string", "maxLength": 128, "x-sf-ref": ["person"] }
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "submission": { "const": true },
+            "combinations": {
+              "type": "array",
+              "x-sf-array": "set",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" }
+            },
+            "requirement": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["combination", "requirement"],
+              "properties": {
+                "combination": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" },
+                "requirement": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" }
+              }
+            }
+          },
+          "oneOf": [
+            { "required": ["submission"] },
+            { "required": ["combinations"] },
+            { "required": ["requirement"] }
+          ]
+        },
+        "effect": { "enum": ["weaken", "defeat"] }
+      }
+    },
+    "feedback_note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "when", "text"],
+      "properties": {
+        "id": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/local_id" },
+        "when": { "$ref": "#/$defs/proposition_pattern" },
+        "text": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/text_ref" }
+      }
+    }
+  }
+}

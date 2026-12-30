@@ -1,4 +1,5 @@
 using StadensFall.Core.Archive;
+using StadensFall.Core.Evaluation;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
@@ -65,6 +66,9 @@ public abstract record DomainEvent
     public sealed record RecordPresented(RecordId Record, Reference<PersonKind> To) : DomainEvent;
 
     public sealed record StatementPresented(StatementId Statement, Reference<PersonKind> To) : DomainEvent;
+
+    /// <summary>A valid submission was evaluated (task 2.28). Only the closed feedback category is carried, never the suspect, a rule or a record selection.</summary>
+    public sealed record CaseSubmitted(FeedbackCategory Category) : DomainEvent;
 }
 
 /// <summary>What an accepted command returns to the caller besides events.</summary>
@@ -76,6 +80,9 @@ public abstract record CommandOutput
 
     /// <summary>The text of a source as the reader sees it. For the UI only: it is not added to the Journal (R24.1, R24.2).</summary>
     public sealed record SourceReading(EntityId Source, string Text) : CommandOutput;
+
+    /// <summary>The qualitative feedback of an evaluated submission (task 2.28, R32.2): a closed category and authored notes. Nothing else of the evaluation.</summary>
+    public sealed record CaseFeedback(FeedbackMeaning Meaning) : CommandOutput;
 }
 
 /// <summary>The outcome of one command. A rejected result leaves state unchanged (R16.3).</summary>
@@ -197,6 +204,9 @@ public interface ISessionMutator
     /// <see cref="ICommandDiagnostics"/> under <paramref name="command"/> (Owner decision 6, 2026-12-30). Nothing is substituted and nothing is mutated.
     /// </summary>
     ArchiveDocument? OpenArchiveDocument(CommandId command, string commandName, ArchiveEntryId id);
+
+    /// <summary>The case evaluation of this session (task 2.28), or null when the session has none. The handler never reaches the objective facts or other acquired records through it.</summary>
+    CaseEvaluationAccess? CaseEvaluation { get; }
 
     RecordId NewRecordId();
 

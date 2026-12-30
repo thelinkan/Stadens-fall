@@ -158,7 +158,7 @@ public class SchemaLayerTests
     {
         var catalogue = SchemaCatalogue.FromEmbedded(1);
         Assert.Equal(
-            new[] { SchemaIds.Defs, SchemaIds.Definitions, SchemaIds.Manifest }.Concat(new[] { "campaign_sequence", "mystery", "person", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance", "information_entry", "template" }.Select(k => SchemaIds.ForKind(k))).Order(StringComparer.Ordinal),
+            new[] { SchemaIds.Defs, SchemaIds.Definitions, SchemaIds.Manifest }.Concat(new[] { "campaign_sequence", "mystery", "person", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance", "information_entry", "evidence_item", "origin_dependency", "case_evaluation", "template" }.Select(k => SchemaIds.ForKind(k))).Order(StringComparer.Ordinal),
             catalogue.Ids.Order(StringComparer.Ordinal));
         foreach (var file in Directory.EnumerateFiles(Path.Combine(TestSupport.RepositoryRoot(), "schemas", "content", "v1"), "*.schema.json"))
         {
@@ -211,7 +211,7 @@ public class SchemaLayerTests
         var kinds = definitions.GetObject("properties")!.GetObject("definitions")!.GetObject("items")!.GetObject("properties")!.GetObject("kind")!
             .GetArray("enum")!.Items.Cast<ContentJsonString>().Select(s => s.Value).Order(StringComparer.Ordinal);
         var expected = EntityKindNames.All.Select(EntityKindNames.ToContentName)
-            .Concat(["campaign_sequence", "template", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance", "information_entry"]).Order(StringComparer.Ordinal);
+            .Concat(["campaign_sequence", "template", "attribute_vocabulary", "proposition", "narrative_entry", "cover_story", "case_relevance", "information_entry", "evidence_item", "origin_dependency", "case_evaluation"]).Order(StringComparer.Ordinal);
         Assert.Equal(expected, kinds);
     }
 }

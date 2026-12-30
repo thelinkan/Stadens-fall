@@ -1,0 +1,181 @@
+{
+  "definitions": [
+    {
+      "depends_on": {
+        "source": "test:record/interview-1"
+      },
+      "id": "test:dependency/summary-of-interview",
+      "kind": "origin_dependency",
+      "origin": {
+        "archive_entry": "test:archive/summary-1"
+      }
+    },
+    {
+      "combinations": [
+        {
+          "id": "route-a",
+          "requires": [
+            {
+              "id": "means",
+              "min_strength": "strong",
+              "proposition": "test:prop/anna-had-means"
+            },
+            {
+              "id": "opportunity",
+              "min_strength": "indication",
+              "proposition": "test:prop/anna-was-at-hotel"
+            }
+          ]
+        },
+        {
+          "id": "route-b",
+          "requires": [
+            {
+              "id": "first",
+              "min_strength": "indication",
+              "proposition": "test:prop/anna-was-at-hotel"
+            },
+            {
+              "id": "second",
+              "independent_of": [
+                "first"
+              ],
+              "min_strength": "indication",
+              "proposition": "test:prop/anna-was-at-hotel"
+            }
+          ]
+        }
+      ],
+      "counter_evidence": [
+        {
+          "effect": "weaken",
+          "id": "alibi",
+          "target": {
+            "combinations": [
+              "route-a"
+            ]
+          },
+          "trigger": {
+            "proposition_pattern": {
+              "min_strength": "strong",
+              "polarity": "contradicts",
+              "proposition": "test:prop/anna-was-at-hotel"
+            }
+          }
+        }
+      ],
+      "feedback_notes": [
+        {
+          "id": "conflict",
+          "text": "En av handlingarna i underlaget talar emot slutsatsen.",
+          "when": {
+            "polarity": "contradicts",
+            "proposition": "test:prop/anna-was-at-hotel"
+          }
+        }
+      ],
+      "id": "test:evaluation/main",
+      "kind": "case_evaluation",
+      "mystery": "test:mystery/evaluation",
+      "supplementation": [
+        {
+          "id": "means-only",
+          "requires": [
+            {
+              "id": "means",
+              "min_strength": "indication",
+              "proposition": "test:prop/anna-had-means"
+            }
+          ]
+        }
+      ],
+      "suspect": "test:person/anna"
+    },
+    {
+      "id": "test:item/alibi",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test:record/alibi-letter"
+      },
+      "relations": [
+        {
+          "polarity": "contradicts",
+          "proposition": "test:prop/anna-was-at-hotel",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "id": "test:item/interview",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test:record/interview-1"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test:prop/anna-was-at-hotel",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test:item/interview-summary",
+      "kind": "evidence_item",
+      "origin": {
+        "archive_entry": "test:archive/summary-1"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test:prop/anna-was-at-hotel",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test:item/knife",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test:object/knife"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test:prop/anna-had-means",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "area": "test:area/page-1",
+      "id": "test:item/register-page-1",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test:record/guest-register"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test:prop/anna-was-at-hotel",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "area": "test:area/page-2",
+      "id": "test:item/register-page-2",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test:record/guest-register"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test:prop/anna-was-at-hotel",
+          "strength": "indication"
+        }
+      ]
+    }
+  ]
+}

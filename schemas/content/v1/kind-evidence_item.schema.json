@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stadensfall:content:v1:kind:evidence_item",
+  "$comment": "One piece of information that an origin establishes (task 2.28, OD-09, contracts 3.12; Core EvidenceItem). It says what one item establishes about propositions, never what a record is worth. Not an entity. Protected scenario-rule data (a protected entry point of a mystery package, SFC-SCEN-006) and NotForPlayerProjection. The schema is closed and has no numeric member: strength is the two words indication and strong, compared only by order. 'area' is the authored capture-area identifier of a source (areas have no content kind, so it is an identifier that no reference resolves). An item belongs to a whole-source capture when it has no area. 'derived_from' lists the items that this item repeats or summarises, so its root origin is theirs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "origin", "relations"],
+  "properties": {
+    "id": { "type": "string", "maxLength": 128 },
+    "kind": { "const": "evidence_item" },
+    "origin": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/item_origin" },
+    "area": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/identifier" },
+    "derived_from": {
+      "type": "array",
+      "x-sf-array": "set",
+      "maxItems": 16,
+      "items": { "type": "string", "maxLength": 128, "x-sf-ref": ["evidence_item"] }
+    },
+    "relations": {
+      "type": "array",
+      "x-sf-array": "ordered",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["proposition", "polarity", "strength"],
+        "properties": {
+          "proposition": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] },
+          "polarity": { "enum": ["supports", "contradicts", "qualifies"] },
+          "strength": { "enum": ["indication", "strong"] }
+        }
+      }
+    }
+  }
+}

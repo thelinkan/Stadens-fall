@@ -5,6 +5,7 @@ using StadensFall.Application.Queries;
 using StadensFall.Content;
 using StadensFall.Core;
 using StadensFall.Core.Archive;
+using StadensFall.Core.Evaluation;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
 using StadensFall.Core.Time;
@@ -52,6 +53,8 @@ public class PlayerProjectionSafetyTests
         "WorldFacts", "StatementLog", "Statement", "AssertionMode", "Source", "InvestigationState", "ContraryTo", "KnowledgeExemption",
         // R10.7: provenance, protected status and true involvement of a person are never Player-visible.
         "PersonProfile", "PersonProvenance", "CaseInvolvement", "InvolvementRole", "HistoricalPresence",
+        // Task 2.28: the scenario rules of the Case_Evaluator and the locked solution are protected data.
+        "ScenarioRules", "EvidenceItem", "EvidenceRelation", "CounterEvidenceRule", "SolutionStore", "Solution", "CaseEvaluationAccess",
     ];
 
     private static readonly Regex ForbiddenMemberName = new(
@@ -168,7 +171,46 @@ public class PlayerProjectionSafetyTests
         Assert.Contains(typeof(DomainEvent.RecordAcquired), reachable);
         Assert.Contains(typeof(CommandOutput.SourceReading), reachable);
 
+        // Task 2.28: what the Player sees of an evaluated submission is a closed category and authored note text. Nothing of the scenario rules, the solution store or the outcome kind.
+        Assert.Contains(typeof(CommandOutput.CaseFeedback), reachable);
+        Assert.Contains(typeof(DomainEvent.CaseSubmitted), reachable);
+        Assert.Contains(typeof(FeedbackMeaning), reachable);
+        Assert.Contains(typeof(NoteTextRef), reachable);
+        Assert.DoesNotContain(typeof(ScenarioRules), reachable);
+        Assert.DoesNotContain(typeof(EvidenceItem), reachable);
+        Assert.DoesNotContain(typeof(SolutionStore), reachable);
+        Assert.DoesNotContain(typeof(Solution), reachable);
+        Assert.DoesNotContain(typeof(SolutionReveal), reachable);
+        Assert.DoesNotContain(typeof(Submission), reachable);
+        Assert.DoesNotContain(typeof(OutcomeKind), reachable);
+
         Assert.Empty(Violations(reachable));
+    }
+
+    /// <summary>
+    /// Task 2.28: the scenario-rule model of the Case_Evaluator is protected data. Every public type of <c>StadensFall.Core.Evaluation</c> is marked
+    /// <see cref="NotForPlayerProjectionAttribute"/> except the closed list of what is deliberately player-visible or is the evaluator and its input and result: the feedback meaning, the
+    /// authorised reveal of the solution after success, the submission (selected record identifiers only), and the evaluator contract.
+    /// </summary>
+    [Fact]
+    public void The_scenario_rule_types_of_the_case_evaluator_are_marked_and_only_the_closed_list_is_not()
+    {
+        var unmarkedAllowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            nameof(Submission), nameof(OutcomeKind), nameof(FeedbackCategory), nameof(FeedbackNoteText), nameof(FeedbackMeaning), nameof(NoteTextRef),
+            nameof(EvaluationOutcome), nameof(ICaseEvaluator), nameof(CaseEvaluator), nameof(SolutionReveal), nameof(EvidenceStrength), nameof(CounterEffect),
+        };
+        var types = typeof(CoreMarker).Assembly.GetTypes()
+            .Where(t => t.Namespace == "StadensFall.Core.Evaluation" && (t.IsPublic || t.IsNestedPublic))
+            .Where(t => !t.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
+            .ToList();
+        Assert.True(types.Count > 20);
+        var unmarked = types.Where(t => !IsMarked(t)).Select(t => t.Name).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(unmarkedAllowed.Order(StringComparer.Ordinal), unmarked);
+
+        // No member of the evaluation types is named like hidden relevance or score metadata, other than what the closed lists above describe.
+        var memberNames = types.SelectMany(t => PublicMembers(t).Select(m => $"{t.Name}.{m.Name}")).ToList();
+        Assert.DoesNotContain(memberNames, n => Regex.IsMatch(n, "relevan|ranking|score|percent|decisive|crucial|importan|priority", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
     }
 
     [Fact]
@@ -218,11 +260,32 @@ public class PlayerProjectionSafetyTests
             .ToList();
         Assert.True(boundary.Count > 20);
 
-        var offenders = boundary.SelectMany(t => PublicMembers(t).Select(m => $"{t.Name}.{m.Name}").Prepend(t.Name))
-            .Where(n => ForbiddenMemberName.IsMatch(n))
-            .ToList();
-        Assert.Empty(offenders);
+        // The two player-facing evaluation types that the boundary hands out or takes in (Owner decision 5 of 2026-12-30) are scanned as well, with the reviewed exceptions below.
+        var scanned = boundary.Concat([typeof(Submission), typeof(SolutionReveal)]).ToList();
+        var names = scanned.SelectMany(t => PublicMembers(t).Select(m => $"{t.Name}.{m.Name}").Prepend(t.Name)).ToList();
+
+        bool Allowed(string name) => ReviewedBoundaryExceptions.Keys.Any(e => name == e || name.StartsWith(e + ".", StringComparison.Ordinal));
+
+        Assert.DoesNotContain(names, n => ForbiddenMemberName.IsMatch(n) && !Allowed(n));
+
+        // Every reviewed exception is real and is really needed, so a stale or widened entry fails here.
+        foreach (var exception in ReviewedBoundaryExceptions.Keys)
+        {
+            Assert.Contains(names, n => ForbiddenMemberName.IsMatch(n) && (n == exception || n.StartsWith(exception + ".", StringComparison.Ordinal)));
+        }
     }
+
+    /// <summary>
+    /// The reviewed exceptions to the forbidden-name scan of the command boundary (Owner decision 5 of 2026-12-30). Each entry names exactly one legitimate player-facing concept
+    /// and its reason. An entry that names a type covers that type and its members only. None of them exempts <see cref="NotForPlayerProjectionAttribute"/>, the forbidden type list,
+    /// the reachability checks of the projection roots or the locking of the solution before a successful submission.
+    /// </summary>
+    private static readonly Dictionary<string, string> ReviewedBoundaryExceptions = new(StringComparer.Ordinal)
+    {
+        ["Submission.SuspectIds"] = "The Player selects the suspect of a submission to the prosecutor (R31.1). It is player-created input, carries identifiers only and reveals nothing about the case.",
+        ["GameSession.ViewSolution"] = "The voluntary viewing of the solution after a successful investigation (R32.3). Returns null in every other state (see the solution-lock tests).",
+        ["SolutionReveal"] = "The one deliberate, authorised disclosure of the solution after success. It is returned only by GameSession.ViewSolution and is reachable from no projection root.",
+    };
 
     /// <summary>
     /// The internal types of Owner decision 2026-12-28 are marked. PNI metadata (<c>ContraryTo</c>, <c>KnowledgeExemption</c>) is inside the marked <c>PniEntry</c>,
