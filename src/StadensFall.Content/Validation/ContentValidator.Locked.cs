@@ -169,7 +169,7 @@ public sealed partial class ContentValidator
         ContentLockRequest request,
         string? generatorVersion,
         IEnumerable<GenerationInput>? inputs,
-        IEnumerable<string>? archiveEntries)
+        ResolvedArchiveSet? archiveEntries)
     {
         var findings = new DiagnosticCollector(_capPerCode);
 

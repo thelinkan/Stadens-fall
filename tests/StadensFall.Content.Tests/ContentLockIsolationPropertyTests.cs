@@ -27,9 +27,10 @@ namespace StadensFall.Content.Tests;
 /// scenario, not from the validator.
 /// </para>
 /// <para>
-/// <b>The archive.</b> No Police_Archive boundary and no archive fixture exist before task 2.23, so the archive part of Property 8 is covered here by the empty archive set of
-/// the lock (<c>ContentLock.ArchiveEntries</c> and <c>IContentResolver.ArchiveEntries</c> are part of every snapshot). The retest with real archive search results is scheduled at
-/// tasks 2.23 and 2.24 and at 4.3 and 4.20.
+/// <b>The archive.</b> This file covers the packages of the lock and, with the empty archive set (<c>ContentLock.ArchiveEntries</c> and <c>IContentResolver.ArchiveEntries</c> are part of
+/// every snapshot), the archive set of a lock that resolves no archive file. The retest with real archive search results and opened documents (task 2.23, Owner, session of task 2.19)
+/// is in <c>ContentLockArchiveIsolationPropertyTests.cs</c>, which uses the real Police_Archive over the archive fixture. Further retests are scheduled at tasks 2.24 (acquisition) and
+/// 2.25 (search results of Property 9) and at 4.3 and 4.20.
 /// </para>
 /// </summary>
 public sealed class ContentLockIsolationPropertyTests

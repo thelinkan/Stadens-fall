@@ -4,6 +4,7 @@ using StadensFall.Application.Commands;
 using StadensFall.Application.Queries;
 using StadensFall.Content;
 using StadensFall.Core;
+using StadensFall.Core.Archive;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
 using StadensFall.Core.Time;
@@ -38,6 +39,10 @@ public class PlayerProjectionSafetyTests
         typeof(DomainEvent),
         typeof(CommandOutput),
         typeof(PlayerMessage),
+        // task 2.23: what the Player sees of the Police_Archive (a search result and an opened document) must reach no internal metadata, availability rule, relevance or lock
+        typeof(ArchiveSearchResult),
+        typeof(ArchiveHit),
+        typeof(ArchiveDocument),
     ];
 
     /// <summary>Types and members that name internal metadata and must never be Player-visible (contracts 3.8, 3.9a).</summary>

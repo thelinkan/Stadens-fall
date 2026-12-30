@@ -143,6 +143,12 @@
       },
       "stadensfall.core": {
         "type": "Project"
+      },
+      "stadensfall.testsupport": {
+        "type": "Project",
+        "dependencies": {
+          "StadensFall.Application": "[1.0.0, )"
+        }
       }
     }
   }

@@ -1,3 +1,4 @@
+using StadensFall.Core.Archive;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
@@ -27,6 +28,47 @@ public sealed record PresentRecord(CommandId Id, SessionToken Session, RecordId 
 /// fact and no statement (R9.2, R9.4, R9.9). A statement that is not known to the Player is rejected like one that does not exist.
 /// </summary>
 public sealed record PresentStatement(CommandId Id, SessionToken Session, StatementId Statement, Reference<PersonKind> To) : ICommand;
+
+/// <summary>
+/// Explicitly acquires a police archive entry as an authorised copy (R28.3, R28.16, ID 9.4). The entry is opened at the present time under the present permissions, so an
+/// entry that does not exist, is not available in this Case and timeline, or is not authorised is rejected with the same <see cref="RejectionReason.NotAvailable"/>
+/// (R28.15). The acquired record keeps the original archive identity. Reading or opening an entry never acquires it (R28.3). Missing locked archive content is rejected with the same
+/// <see cref="RejectionReason.NotAvailable"/> and no state change, and its cause goes to <see cref="ICommandDiagnostics"/>; nothing is substituted (Owner decision 6, 2026-12-30).
+/// <para>
+/// <paramref name="ConsultedAt"/> is the place where the Player legitimately consulted the archive. The <b>caller supplies it from the consultation context</b>. No code in the
+/// application or the core defaults or invents a location (Owner decision 5, 2026-12-30); a missing one is an invalid request. Spatial checks: task 7.1. Copy is the approved
+/// acquisition method; repeated acquisition may create separate records, which are not independent support (task 2.28). The separate reference acquisition of R28.3 is task 7.6.
+/// </para>
+/// </summary>
+public sealed record AcquireArchiveRecord(CommandId Id, SessionToken Session, ArchiveEntryId Entry, EntityId ConsultedAt, Reference<PersonKind> By) : ICommand;
+
+internal sealed class AcquireArchiveRecordHandler : ICommandHandler<AcquireArchiveRecord>
+{
+    public CommandResult Handle(AcquireArchiveRecord command, ISessionMutator session)
+    {
+        if (command.Entry is null || command.ConsultedAt is null || command.By is null)
+        {
+            session.Reject(command.Id, nameof(AcquireArchiveRecord), "Entry, location or responsible person missing.");
+            return CommandResult.Rejected(RejectionReason.InvalidRequest);
+        }
+
+        var document = session.OpenArchiveDocument(command.Id, nameof(AcquireArchiveRecord), command.Entry);
+        if (document is null)
+        {
+            session.Reject(command.Id, nameof(AcquireArchiveRecord), $"Archive entry {command.Entry} is unknown, not available or not authorised now, or the session has no archive.");
+            return CommandResult.Rejected(RejectionReason.NotAvailable);
+        }
+
+        var result = session.Investigation.AcquireArchiveDocument(document, command.ConsultedAt, command.By, session.Now, session.NewRecordId);
+        if (result.IsAcquired)
+        {
+            return CommandResult.Accepted([new DomainEvent.RecordAcquired(result.Record!.Id, null, result.Record.Method)]);
+        }
+
+        session.Reject(command.Id, nameof(AcquireArchiveRecord), result.Outcome.ToString());
+        return CommandResult.Rejected(RejectionReason.NotAvailable);
+    }
+}
 
 internal sealed class InspectSourceHandler : ICommandHandler<InspectSource>
 {

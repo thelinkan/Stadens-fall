@@ -13,5 +13,6 @@
     <ProjectReference Include="..\..\src\StadensFall.Application\StadensFall.Application.csproj" />
     <ProjectReference Include="..\..\src\StadensFall.Time\StadensFall.Time.csproj" />
     <ProjectReference Include="..\..\tools\StadensFall.ContentTool\StadensFall.ContentTool.csproj" />
+    <ProjectReference Include="..\StadensFall.TestSupport\StadensFall.TestSupport.csproj" />
   </ItemGroup>
 </Project>

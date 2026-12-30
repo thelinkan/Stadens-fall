@@ -1,4 +1,5 @@
 using StadensFall.Application.Queries;
+using StadensFall.Core.Archive;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
 using StadensFall.Core.Time;
@@ -21,6 +22,7 @@ public sealed class GameSession
     private readonly IGeneratedIdSource _ids;
     private readonly ICommandDiagnostics _diagnostics;
     private readonly PlayerKnownStatements _known;
+    private readonly ArchiveAccess? _archive;
     private readonly Dictionary<Type, object> _handlers = new()
     {
         [typeof(InspectSource)] = new InspectSourceHandler(),
@@ -30,6 +32,7 @@ public sealed class GameSession
         [typeof(DeleteNote)] = new DeleteNoteHandler(),
         [typeof(PresentRecord)] = new PresentRecordHandler(),
         [typeof(PresentStatement)] = new PresentStatementHandler(),
+        [typeof(AcquireArchiveRecord)] = new AcquireArchiveRecordHandler(),
     };
 
     private bool _executing;
@@ -41,7 +44,8 @@ public sealed class GameSession
         StatementLog statements,
         IGeneratedIdSource ids,
         ICommandDiagnostics? diagnostics = null,
-        PlayerKnownStatements? knownStatements = null)
+        PlayerKnownStatements? knownStatements = null,
+        ArchiveAccess? archive = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(investigation);
@@ -54,6 +58,7 @@ public sealed class GameSession
         _ids = ids;
         _diagnostics = diagnostics ?? NullCommandDiagnostics.Instance;
         _known = knownStatements ?? new PlayerKnownStatements();
+        _archive = archive;
     }
 
     public SessionToken Token => _token;
@@ -109,6 +114,23 @@ public sealed class GameSession
         public InvestigationState Investigation => owner._investigation;
 
         public Statement? FindPresentableStatement(StatementId id) => owner._known.Knows(id) ? owner._statements.Find(id) : null;
+
+        public ArchiveDocument? OpenArchiveDocument(CommandId command, string commandName, ArchiveEntryId id)
+        {
+            try
+            {
+                return owner._archive?.Open(id, owner._clock.Now);
+            }
+            catch (LockedArchiveContentMissingException missing)
+            {
+                // Never substituted and never an empty answer: the player-facing result is the common NotAvailable, the cause goes to the developer log only.
+                owner._diagnostics.Rejected(
+                    command,
+                    commandName,
+                    "Locked archive content is missing, so the archive is not opened and nothing is substituted: " + string.Join(", ", missing.Missing.Select(m => $"{m.Entry}@{m.Digest}")));
+                return null;
+            }
+        }
 
         public RecordId NewRecordId() => new(Core.Identity.EntityIdentity.From(owner._ids.Next()));
 

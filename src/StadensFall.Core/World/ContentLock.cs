@@ -17,6 +17,62 @@ public sealed record GenerationInput(string Name, string Value);
 public sealed record LockedMystery(AuthoredId Mystery, AuthoredId Package, int Revision);
 
 /// <summary>
+/// The basis on which an authored historical file entered the resolved archive set of a Case (design section 7, R28.6, R28.7, R28.10). Both bases are
+/// explicit availability rules. A file is never in the set only because its fictional date precedes the Case or because its package is installed.
+/// </summary>
+public enum ArchiveAdmission
+{
+    /// <summary>The file's explicit visibility rule is met by the start of the Case (R28.10, a later Case). The rule is evaluated again at every search and opening.</summary>
+    LaterCaseRule,
+
+    /// <summary>The file explicitly permits this earlier Case and its spoiler validation passed for it (R28.7). The permission is the rule, so no date rule is applied again.</summary>
+    EarlierCasePermission,
+}
+
+/// <summary>
+/// One authored historical file of the resolved archive set recorded in a <see cref="ContentLock"/> (R28.8, R28.9): the entry identifier, the digest of the
+/// exact content that was resolved, and the basis of its admission. A later correction of the file has another digest and never replaces the locked one.
+/// </summary>
+[NotForPlayerProjection]
+public sealed record LockedArchiveEntry(AuthoredId Entry, string Digest, ArchiveAdmission Admission);
+
+/// <summary>
+/// The archive set that was resolved for one Case (task 2.23): the Case it was resolved for, and its entries. A <see cref="ContentLock"/> accepts a set only for its own
+/// <see cref="LockedMystery"/> (Owner decision 7, 2026-12-30: the lock's mystery is the authoritative Case identity), so a set resolved for another Case can never be locked
+/// under this one. Produced by <c>ArchiveSetResolver.Resolve</c>. The entries are sorted by identifier.
+/// </summary>
+[NotForPlayerProjection]
+public sealed class ResolvedArchiveSet : IReadOnlyList<LockedArchiveEntry>, IEquatable<ResolvedArchiveSet>
+{
+    private readonly LockedArchiveEntry[] _entries;
+
+    public ResolvedArchiveSet(AuthoredId forCase, IEnumerable<LockedArchiveEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(forCase);
+        ArgumentNullException.ThrowIfNull(entries);
+        ForCase = forCase;
+        _entries = [.. entries.OrderBy(e => e?.Entry.Value, StringComparer.Ordinal)];
+    }
+
+    /// <summary>The Case (mystery) that the set was resolved for.</summary>
+    public AuthoredId ForCase { get; }
+
+    public int Count => _entries.Length;
+
+    public LockedArchiveEntry this[int index] => _entries[index];
+
+    public IEnumerator<LockedArchiveEntry> GetEnumerator() => ((IEnumerable<LockedArchiveEntry>)_entries).GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public bool Equals(ResolvedArchiveSet? other) => other is not null && ForCase == other.ForCase && _entries.SequenceEqual(other._entries);
+
+    public override bool Equals(object? obj) => obj is ResolvedArchiveSet other && Equals(other);
+
+    public override int GetHashCode() => _entries.Aggregate(ForCase.GetHashCode(), (hash, e) => HashCode.Combine(hash, e));
+}
+
+/// <summary>
 /// The Content_Lock of one Case (requirements R22.1 and R22.2, design section 13, contracts 4.6): an immutable, engine-independent value. It records the
 /// <b>exact</b> package revisions and digests of the resolved case content set, the active mystery, the dependency edges that were applied when the lock was
 /// created, the catalogue revisions, and, as far as the owning tasks define them, the generator version, the generation inputs and the resolved archive set,
@@ -29,8 +85,8 @@ public sealed record LockedMystery(AuthoredId Mystery, AuthoredId Package, int R
 /// <para>
 /// <b>Fields whose content is defined later are explicit and empty, not invented.</b> <see cref="GeneratorVersion"/> is <c>null</c> and
 /// <see cref="GenerationInputs"/> is empty until the generator exists (task 4.9, contracts 2.1 reserves <c>required_generator_version</c>);
-/// <see cref="ArchiveEntries"/> is empty until the Police_Archive boundary exists (task 2.23). Their shape is opaque here (a text and a list of texts) and
-/// is replaced by the owning task. The Case identity and the resolved historical set of design section 13 are not part of this value yet (task 4.17).
+/// <see cref="ArchiveEntries"/> is the resolved set of authored historical files (task 2.23: entry, content digest and admission basis, see <see cref="LockedArchiveEntry"/>;
+/// empty when none is resolved). The shape of <see cref="GenerationInputs"/> is opaque here and is replaced by task 4.9. The Case identity and the resolved historical set of design section 13 are not part of this value yet (task 4.17).
 /// </para>
 /// </summary>
 [NotForPlayerProjection]
@@ -45,7 +101,7 @@ public sealed class ContentLock : IEquatable<ContentLock>
         IReadOnlyList<AppliedDependency> applied,
         string? generatorVersion,
         IReadOnlyList<GenerationInput> inputs,
-        IReadOnlyList<string> archive,
+        IReadOnlyList<LockedArchiveEntry> archive,
         int temporalPolicy,
         string tzdb)
     {
@@ -83,8 +139,11 @@ public sealed class ContentLock : IEquatable<ContentLock>
     /// <summary>The generation inputs, sorted by name. Empty until task 4.9.</summary>
     public IReadOnlyList<GenerationInput> GenerationInputs { get; }
 
-    /// <summary>The resolved archive set, sorted and without duplicates. Empty until task 2.23.</summary>
-    public IReadOnlyList<string> ArchiveEntries { get; }
+    /// <summary>
+    /// The resolved archive set (authored historical files only), sorted by entry identifier, one revision per entry. Played-case records are not part of the lock: they
+    /// belong to the career timeline (R28.5). Empty when the Case resolves no authored file.
+    /// </summary>
+    public IReadOnlyList<LockedArchiveEntry> ArchiveEntries { get; }
 
     /// <summary>The temporal policy version (contracts 7.9, <c>temporal_policy</c>).</summary>
     public int TemporalPolicy { get; }
@@ -101,7 +160,7 @@ public sealed class ContentLock : IEquatable<ContentLock>
     /// <exception cref="ArgumentException">
     /// The lock has no package, lists a package twice, has a revision below 1 or a digest that is not 64 lowercase hexadecimal characters, lists a catalogue that is not
     /// a locked package (or with another revision or digest), names an active mystery whose package is not locked at the stated revision, records an applied dependency twice
-    /// or with a revision below 1, repeats a generation input name, has an empty archive entry, or has no valid temporal policy.
+    /// or with a revision below 1, repeats a generation input name, has an archive set that was resolved for another Case than the active mystery, has an invalid archive entry (no digest of 64 lowercase hexadecimal characters, an unknown admission basis, or an entry with two revisions), or has no valid temporal policy.
     /// An applied dependency whose package or target is not in the lock is <b>not</b> rejected here: it is the finding <c>SFC-WORLD-012</c> of the world view and of lock validation.
     /// </exception>
     public static ContentLock Create(
@@ -111,7 +170,7 @@ public sealed class ContentLock : IEquatable<ContentLock>
         IEnumerable<AppliedDependency>? appliedDependencies,
         string? generatorVersion,
         IEnumerable<GenerationInput>? inputs,
-        IEnumerable<string>? archiveEntries,
+        ResolvedArchiveSet? archiveEntries,
         int temporalPolicy,
         string tzdb)
     {
@@ -165,13 +224,25 @@ public sealed class ContentLock : IEquatable<ContentLock>
             throw new ArgumentException("A generation input has a non-empty name that occurs once.", nameof(inputs));
         }
 
-        var sortedArchive = (archiveEntries ?? []).ToList();
-        if (sortedArchive.Any(string.IsNullOrEmpty))
+        // The lock's mystery is the authoritative Case identity (Owner decision 7, 2026-12-30): a set that was resolved for another Case is never locked here.
+        if (archiveEntries is not null && archiveEntries.ForCase != activeMystery.Mystery)
         {
-            throw new ArgumentException("An archive entry identifier is not empty.", nameof(archiveEntries));
+            throw new ArgumentException($"The archive set was resolved for '{archiveEntries.ForCase}', not for the active mystery '{activeMystery.Mystery}'.", nameof(archiveEntries));
         }
 
-        sortedArchive = [.. sortedArchive.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        var sortedArchive = (archiveEntries ?? Enumerable.Empty<LockedArchiveEntry>()).ToList();
+        if (sortedArchive.Any(a => a is null || a.Entry is null || !IsDigest(a.Digest) || !Enum.IsDefined(a.Admission)))
+        {
+            throw new ArgumentException("An archive entry is present, has a digest of 64 lowercase hexadecimal characters and a known admission basis.", nameof(archiveEntries));
+        }
+
+        // An exactly repeated entry is recorded once. One entry identifier has one revision (one digest and one basis) in a lock.
+        sortedArchive = [.. sortedArchive.Distinct().OrderBy(a => a.Entry.Value, StringComparer.Ordinal)];
+        if (sortedArchive.Zip(sortedArchive.Skip(1)).Any(pair => pair.First.Entry == pair.Second.Entry))
+        {
+            throw new ArgumentException("An archive entry occurs with more than one revision or admission basis in a Content_Lock.", nameof(archiveEntries));
+        }
+
         if (temporalPolicy < 1 || string.IsNullOrEmpty(tzdb))
         {
             throw new ArgumentException("The temporal policy version is positive and the TZDB version is not empty.", nameof(tzdb));
@@ -221,7 +292,7 @@ public sealed class ContentLock : IEquatable<ContentLock>
 
         foreach (var a in ArchiveEntries)
         {
-            text.Append("A|").Append(a).Append('\n');
+            text.Append("A|").Append(a.Entry.Value).Append('|').Append(a.Digest).Append('|').Append((int)a.Admission).Append('\n');
         }
 
         return text.Append("T|").Append(TemporalPolicy.ToString(CultureInfo.InvariantCulture)).Append('|').Append(Tzdb).ToString();

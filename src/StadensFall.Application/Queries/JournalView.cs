@@ -1,3 +1,4 @@
+using StadensFall.Core.Archive;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Investigation;
 using StadensFall.Core.Time;
@@ -30,7 +31,8 @@ public sealed record JournalRecordEntry(
     Reference<PersonKind> AcquiredBy,
     string Text,
     CaptureAreaId? Area = null,
-    string? ContextText = null);
+    string? ContextText = null,
+    ArchiveEntryId? ArchiveEntry = null);
 
 /// <summary>A Player note. It is never presented as an acquired record (R24.5, R27.2).</summary>
 public sealed record JournalNoteEntry(NoteId Id, string Text, IReadOnlyList<RecordId> LinkedRecords);
@@ -67,7 +69,7 @@ public static class JournalProjection
         }
 
         return new JournalView(
-            [.. state.Records.Select(r => new JournalRecordEntry(r.Id, r.Method, r.OriginalSource, r.LocatedAt, r.AcquiredAt, r.AcquiredBy, r.Payload.CapturedText, r.Payload.Area, r.ContextText))],
+            [.. state.Records.Select(r => new JournalRecordEntry(r.Id, r.Method, r.OriginalSource, r.LocatedAt, r.AcquiredAt, r.AcquiredBy, r.Payload.CapturedText, r.Payload.Area, r.ContextText, r.ArchiveEntry))],
             [.. state.Notes.Select(n => new JournalNoteEntry(n.Id, n.Text, [.. n.Links]))]);
     }
 }

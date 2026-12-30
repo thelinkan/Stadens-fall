@@ -1,3 +1,4 @@
+using StadensFall.Core.Archive;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Time;
@@ -183,6 +184,30 @@ public sealed class InvestigationState
             _sources[found.Id] = found.WithCustody(Custody.SecuredAtStation);
         }
 
+        return new(AcquireOutcome.Acquired, record);
+    }
+
+    /// <summary>
+    /// Explicitly acquires an opened police archive document as an authorised copy (R28.3, R28.16, ID 9.4). The record keeps the original archive identity and the document
+    /// text and authored context as they were when it was opened, and is a self-contained snapshot: a later change of permission, content or timeline never changes it. The
+    /// caller (the command handler) has opened <paramref name="document"/> through the archive at the present time under the present permissions. It is not an acquisition of
+    /// a <see cref="Source"/>, so it has no original source. <paramref name="locatedAt"/> is where the Player consulted the archive (spatial checks are task 7.1).
+    /// <paramref name="newId"/> is called only when the acquisition is allowed.
+    /// </summary>
+    public AcquireResult AcquireArchiveDocument(ArchiveDocument document, EntityId locatedAt, Reference<PersonKind> by, WorldInstant now, Func<RecordId> newId)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(locatedAt);
+        ArgumentNullException.ThrowIfNull(by);
+        ArgumentNullException.ThrowIfNull(newId);
+        var id = newId();
+        if (_records.Any(r => r.Id.Equals(id)))
+        {
+            return new(AcquireOutcome.DuplicateRecordId);
+        }
+
+        var record = new AcquiredRecord(id, AcquisitionMethod.Copy, null, locatedAt, now, by, new RecordPayload(document.Text), document.ContextText, document.Id);
+        _records.Add(record);
         return new(AcquireOutcome.Acquired, record);
     }
 

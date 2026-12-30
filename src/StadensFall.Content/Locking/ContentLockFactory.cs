@@ -58,18 +58,25 @@ public static class ContentLockFactory
     /// <param name="request">The case roots.</param>
     /// <param name="generatorVersion">Opaque until task 4.9. <c>null</c> records that no generator is defined.</param>
     /// <param name="inputs">Opaque until task 4.9.</param>
-    /// <param name="archiveEntries">Opaque until task 2.23.</param>
+    /// <param name="archiveEntries">The resolved archive set of the Case (task 2.23), produced by <c>ArchiveSetResolver.Resolve</c> in Core for the mystery of <paramref name="request"/>; a set for another Case throws <see cref="ArgumentException"/>. <c>null</c> records an empty set.</param>
     public static ContentLockResult Create(
         ContentValidator validator,
         IEnumerable<IPackageSource> installed,
         ContentLockRequest request,
         string? generatorVersion = null,
         IEnumerable<GenerationInput>? inputs = null,
-        IEnumerable<string>? archiveEntries = null)
+        ResolvedArchiveSet? archiveEntries = null)
     {
         ArgumentNullException.ThrowIfNull(validator);
         ArgumentNullException.ThrowIfNull(installed);
         ArgumentNullException.ThrowIfNull(request);
+
+        // The mystery of the request is the Case identity of the lock (Owner decision 7, 2026-12-30). A set that was resolved for another Case is refused before anything is created.
+        if (archiveEntries is not null && archiveEntries.ForCase != request.Mystery)
+        {
+            throw new ArgumentException($"The archive set was resolved for '{archiveEntries.ForCase}', not for the mystery '{request.Mystery}' of the lock.", nameof(archiveEntries));
+        }
+
         return validator.CreateLock(installed, request, generatorVersion, inputs, archiveEntries);
     }
 }

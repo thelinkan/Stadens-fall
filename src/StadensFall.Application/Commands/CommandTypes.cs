@@ -1,7 +1,9 @@
+using StadensFall.Core.Archive;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
 using StadensFall.Core.Time;
+using StadensFall.Core.World;
 
 namespace StadensFall.Application.Commands;
 
@@ -137,6 +139,21 @@ public sealed class NullCommandDiagnostics : ICommandDiagnostics
     }
 }
 
+/// <summary>
+/// What a session needs to open archive entries (task 2.23): the Police_Archive, the Case's Content_Lock, and the <b>current</b> career timeline and permissions. The timeline
+/// and the permissions are supplied by functions that are called at every opening, so nothing is cached and a permission that is gained or lost affects only later calls (R28.14, R28.15).
+/// <para>
+/// Missing locked archive content (<see cref="LockedArchiveContentMissingException"/> from the Core archive) is never substituted and never turned into an empty or partial answer:
+/// the command boundary rejects with the same <see cref="RejectionReason.NotAvailable"/> as every other unavailability and records the cause in <see cref="ICommandDiagnostics"/>.
+/// There is no application-level archive search yet. When one is added it must report this condition as a failure result and never as an empty hit list that looks like a complete
+/// archive (Owner decision 6, 2026-12-30).
+/// </para>
+/// </summary>
+public sealed class ArchiveAccess(IPoliceArchive archive, ContentLock contentLock, Func<CareerTimeline> timeline, Func<PermissionView> permissions)
+{
+    internal ArchiveDocument? Open(ArchiveEntryId id, WorldInstant now) => archive.Open(id, contentLock, timeline(), now, permissions());
+}
+
 /// <summary>The current world time. Time advance belongs to the scheduler (later task). Commands only read it.</summary>
 public interface IWorldClock
 {
@@ -172,6 +189,14 @@ public interface ISessionMutator
 
     /// <summary>The statement, only if it exists and the Player has legitimately heard or acquired it. Otherwise null, so existence is not revealed.</summary>
     Statement? FindPresentableStatement(StatementId id);
+
+    /// <summary>
+    /// Opens a police archive entry at the present world time under the Player's present permissions, the Case's Content_Lock and the current career timeline (R28.13).
+    /// <c>null</c> for an entry that does not exist, is not available or is not authorised (the same answer), and also when the session has no archive. Opening acquires nothing.
+    /// When locked archive content is missing (<see cref="LockedArchiveContentMissingException"/>), the answer is the same <c>null</c> and the cause is recorded in
+    /// <see cref="ICommandDiagnostics"/> under <paramref name="command"/> (Owner decision 6, 2026-12-30). Nothing is substituted and nothing is mutated.
+    /// </summary>
+    ArchiveDocument? OpenArchiveDocument(CommandId command, string commandName, ArchiveEntryId id);
 
     RecordId NewRecordId();
 

@@ -28,8 +28,8 @@ public interface IContentResolver
     /// <summary>The historical availability of the locked content (contracts 14). Built by <see cref="WorldView.Build"/> from the lock, the same path as every other availability query.</summary>
     WorldView World { get; }
 
-    /// <summary>The resolved archive set recorded in the lock. The Police_Archive boundary (task 2.23) reads it from here and nowhere else.</summary>
-    IReadOnlyList<string> ArchiveEntries { get; }
+    /// <summary>The resolved archive set recorded in the lock. The Police_Archive boundary (task 2.23) reads it from the lock and nowhere else.</summary>
+    IReadOnlyList<LockedArchiveEntry> ArchiveEntries { get; }
 }
 
 internal sealed class LockedContentResolver : IContentResolver
@@ -52,7 +52,7 @@ internal sealed class LockedContentResolver : IContentResolver
 
     public WorldView World { get; }
 
-    public IReadOnlyList<string> ArchiveEntries => Lock.ArchiveEntries;
+    public IReadOnlyList<LockedArchiveEntry> ArchiveEntries => Lock.ArchiveEntries;
 
     public LoadedPackage? Package(AuthoredId id) => _packages.GetValueOrDefault(id.Value);
 

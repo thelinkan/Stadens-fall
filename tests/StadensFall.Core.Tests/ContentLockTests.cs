@@ -14,6 +14,9 @@ public sealed class ContentLockTests
     private static readonly string D1 = new('a', 64);
     private static readonly string D2 = new('b', 64);
 
+    private static LockedArchiveEntry Arch(string name, string digest = "a", ArchiveAdmission admission = ArchiveAdmission.LaterCaseRule) =>
+        new(A("x:archive/" + name), new string(digest[0], 64), admission);
+
     private static LockedMystery Mystery(string package = "a", int revision = 1) => new(A("x:mystery/m"), A(PackageId(package)), revision);
 
     private static AppliedDependency Edge(string from, string target, int targetRevision, bool optional) => new(A(PackageId(from)), A(PackageId(target)), targetRevision, optional);
@@ -25,10 +28,22 @@ public sealed class ContentLockTests
         IEnumerable<AppliedDependency>? edges = null,
         string? generator = null,
         IEnumerable<GenerationInput>? inputs = null,
-        IEnumerable<string>? archive = null,
+        IEnumerable<LockedArchiveEntry>? archive = null,
         int policy = 2,
         string tzdb = "2026f") =>
-        ContentLock.Create(packages, catalogues, mystery ?? Mystery(), edges, generator, inputs, archive, policy, tzdb);
+        ContentLock.Create(packages, catalogues, mystery ?? Mystery(), edges, generator, inputs, archive is null ? null : new ResolvedArchiveSet((mystery ?? Mystery()).Mystery, archive), policy, tzdb);
+
+    [Fact]
+    public void An_archive_set_that_was_resolved_for_another_Case_is_rejected_because_the_lock_mystery_is_the_Case_identity()
+    {
+        var other = new ResolvedArchiveSet(A("x:mystery/other"), [Arch("y")]);
+        var thrown = Assert.Throws<ArgumentException>(() => ContentLock.Create([Lock("a", 1, D1)], null, Mystery(), null, null, null, other, 2, "2026f"));
+        Assert.Equal("archiveEntries", thrown.ParamName);
+
+        // the same entries for the lock's own Case are accepted, and the case identity is not part of what the lock records
+        var own = ContentLock.Create([Lock("a", 1, D1)], null, Mystery(), null, null, null, new ResolvedArchiveSet(Mystery().Mystery, [Arch("y")]), 2, "2026f");
+        Assert.Equal([Arch("y")], own.ArchiveEntries);
+    }
 
     [Fact]
     public void A_lock_records_exact_revisions_digests_the_active_mystery_the_applied_edges_and_the_temporal_policy_and_sorts_them_canonically()
@@ -50,20 +65,25 @@ public sealed class ContentLockTests
     [Fact]
     public void Locks_are_equal_by_value_and_independent_of_the_order_of_their_input()
     {
-        var one = Make([Lock("a", 1, D1), Lock("b", 2, D2)], archive: ["z", "y", "y"], inputs: [new("n2", "2"), new("n1", "1")], edges: [Edge("a", "b", 2, true), Edge("b", "a", 1, false)]);
-        var two = Make([Lock("b", 2, D2), Lock("a", 1, D1)], archive: ["y", "z"], inputs: [new("n1", "1"), new("n2", "2")], edges: [Edge("b", "a", 1, false), Edge("a", "b", 2, true)]);
+        var one = Make([Lock("a", 1, D1), Lock("b", 2, D2)], archive: [Arch("z"), Arch("y"), Arch("y")], inputs: [new("n2", "2"), new("n1", "1")], edges: [Edge("a", "b", 2, true), Edge("b", "a", 1, false)]);
+        var two = Make([Lock("b", 2, D2), Lock("a", 1, D1)], archive: [Arch("y"), Arch("z")], inputs: [new("n1", "1"), new("n2", "2")], edges: [Edge("b", "a", 1, false), Edge("a", "b", 2, true)]);
         Assert.Equal(one, two);
         Assert.Equal(one.GetHashCode(), two.GetHashCode());
-        Assert.Equal(["y", "z"], one.ArchiveEntries);
+        Assert.Equal([Arch("y"), Arch("z")], one.ArchiveEntries);
 
         ContentLock Variant(string digest = "a", int policy = 2, LockedMystery? mystery = null, bool optional = true) =>
-            Make([Lock("a", 1, digest == "a" ? D1 : D2), Lock("b", 2, D2)], archive: ["y", "z"], inputs: [new("n1", "1"), new("n2", "2")], policy: policy, mystery: mystery, edges: [Edge("a", "b", 2, optional), Edge("b", "a", 1, false)]);
+            Make([Lock("a", 1, digest == "a" ? D1 : D2), Lock("b", 2, D2)], archive: [Arch("y"), Arch("z")], inputs: [new("n1", "1"), new("n2", "2")], policy: policy, mystery: mystery, edges: [Edge("a", "b", 2, optional), Edge("b", "a", 1, false)]);
         Assert.Equal(one, Variant());
         Assert.NotEqual(one, Variant(digest: "b"));
         Assert.NotEqual(one, Variant(policy: 3));
         Assert.NotEqual(one, Variant(mystery: Mystery("b", 2)));
         Assert.NotEqual(one, Variant(optional: false));
-        Assert.NotEqual(one, Make([Lock("a", 1, D1), Lock("b", 2, D2)], archive: ["y", "z"], inputs: [new("n1", "1"), new("n2", "2")]));
+        Assert.NotEqual(one, Make([Lock("a", 1, D1), Lock("b", 2, D2)], archive: [Arch("y"), Arch("z")], inputs: [new("n1", "1"), new("n2", "2")]));
+
+        // the archive set is part of the lock: another digest (a correction), another admission basis or another entry makes another lock
+        Assert.NotEqual(Make([Lock("a", 1, D1)], archive: [Arch("y")]), Make([Lock("a", 1, D1)], archive: [Arch("y", "b")]));
+        Assert.NotEqual(Make([Lock("a", 1, D1)], archive: [Arch("y")]), Make([Lock("a", 1, D1)], archive: [Arch("y", admission: ArchiveAdmission.EarlierCasePermission)]));
+        Assert.NotEqual(Make([Lock("a", 1, D1)], archive: [Arch("y")]), Make([Lock("a", 1, D1)]));
         Assert.NotEqual(Make([Lock("a", 1, D1)]), Make([Lock("a", 1, D1)], generator: "g1"));
     }
 
@@ -77,6 +97,12 @@ public sealed class ContentLockTests
         Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], [Lock("a", 1, D2)]));
         Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], policy: 0));
         Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], inputs: [new("n", "1"), new("n", "2")]));
+
+        // an archive entry has a digest, a known admission basis and one revision per lock
+        Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], archive: [new(A("x:archive/y"), "ABC", ArchiveAdmission.LaterCaseRule)]));
+        Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], archive: [new(A("x:archive/y"), D1, (ArchiveAdmission)9)]));
+        Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], archive: [Arch("y"), Arch("y", "b")]));
+        Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], archive: [null!]));
 
         // the active mystery is defined by a locked package at the locked revision (Owner decision 4 of round 2)
         Assert.Throws<ArgumentException>(() => Make([Lock("a", 1, D1)], mystery: Mystery("zz", 1)));

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using StadensFall.Core.Archive;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Time;
@@ -36,7 +37,8 @@ public sealed record AcquiredRecord
         WorldInstant acquiredAt,
         Reference<PersonKind> acquiredBy,
         RecordPayload payload,
-        string? contextText = null)
+        string? contextText = null,
+        ArchiveEntryId? archiveEntry = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(locatedAt);
@@ -55,7 +57,14 @@ public sealed record AcquiredRecord
         AcquiredBy = acquiredBy;
         Payload = payload;
         ContextText = contextText;
+        ArchiveEntry = archiveEntry;
     }
+
+    /// <summary>
+    /// The original archive identity when the record was made from a police archive entry (R28.3, R28.16), otherwise <c>null</c>. It is part of the immutable snapshot, so it
+    /// stays after the entry is no longer permitted, corrected or gone.
+    /// </summary>
+    public ArchiveEntryId? ArchiveEntry { get; }
 
     public RecordId Id { get; }
 
