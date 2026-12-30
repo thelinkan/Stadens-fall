@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\StadensFall.Application\StadensFall.Application.csproj" />
+    <ProjectReference Include="..\StadensFall.TestSupport\StadensFall.TestSupport.csproj" />
   </ItemGroup>
 </Project>

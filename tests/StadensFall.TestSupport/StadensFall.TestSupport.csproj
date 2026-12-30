@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared test doubles (task 2.21): scripted awaited jobs, a virtual technical clock and a recording game-time sink. Not shipped. References Application only. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\StadensFall.Application\StadensFall.Application.csproj" />
+  </ItemGroup>
+</Project>

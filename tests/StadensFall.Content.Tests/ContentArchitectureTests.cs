@@ -49,6 +49,32 @@ public class ContentArchitectureTests
             a => forbidden.Any(p => a.Name!.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>
+    /// Test support (scripted jobs, virtual time sources, recording sinks) must never ship in the game: no project under <c>src</c> or any other
+    /// non-test project may reference <c>StadensFall.TestSupport</c> (Owner decision, 2.21 follow-up), and no production assembly may reference it.
+    /// </summary>
+    [Fact]
+    public void No_production_project_references_the_test_support_project()
+    {
+        var root = TestSupport.RepositoryRoot();
+        var testsFolder = $"{Path.DirectorySeparatorChar}tests{Path.DirectorySeparatorChar}";
+        var offenders = Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                     && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                     && !f.Contains($"{Path.DirectorySeparatorChar}exports{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                     && !f.Contains(testsFolder, StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains("StadensFall.TestSupport", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.Empty(offenders);
+        Assert.True(Directory.EnumerateFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories).Any(), "The src projects were not found.");
+
+        foreach (var assembly in new[] { typeof(CoreMarker).Assembly, typeof(ApplicationMarker).Assembly, ContentAssembly })
+        {
+            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => a.Name == "StadensFall.TestSupport");
+        }
+    }
+
     [Fact]
     public void Only_the_content_project_has_a_schema_library_package_reference_and_it_is_pinned_exactly()
     {

@@ -18,6 +18,7 @@
     <Project Path="tests/StadensFall.Core.Tests/StadensFall.Core.Tests.csproj" />
     <Project Path="tests/StadensFall.Dialogue.Tests/StadensFall.Dialogue.Tests.csproj" />
     <Project Path="tests/StadensFall.Persistence.Tests/StadensFall.Persistence.Tests.csproj" />
+    <Project Path="tests/StadensFall.TestSupport/StadensFall.TestSupport.csproj" />
     <Project Path="tests/StadensFall.Time.Tests/StadensFall.Time.Tests.csproj" />
     <Project Path="tests/StadensFall.Traceability.Tests/StadensFall.Traceability.Tests.csproj" />
   </Folder>
