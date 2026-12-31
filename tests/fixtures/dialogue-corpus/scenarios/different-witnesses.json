@@ -1,0 +1,148 @@
+{
+  "group": "different-witnesses",
+  "scenarios": [
+    {
+      "id": "DW-01",
+      "title": "Two separate interviews, same question about Siv Holm",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R37.2", "R38.1", "R38.9"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "test.hamn:person/tore-nyman", "test.hamn:person/siv-holm"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:pni/tore-tror-sig-ha-sett-siv", "test.hamn:info/tore-tror-att-siv-var-dar"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Interview A is with Gunnel Strand, who saw Ragnar Ek's boat at the jetty and holds nothing about Siv Holm. Interview B is with Tore Nyman, who believes he saw Siv Holm outside the boathouse, in the dark and from a distance (info/tore-tror-att-siv-var-dar, source inference, state belief). The two interviews are separate; each has its own transcript.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "This is the M02 gate pattern: two people, two transcripts, no group answer and no cross-character disclosure."
+      },
+      "turns": [
+        { "interview": "A", "interviewee": "test.hamn:person/gunnel-strand", "player": "Såg du Siv Holm vid Båthuset?", "expects": "substantive" },
+        { "interview": "B", "interviewee": "test.hamn:person/tore-nyman", "player": "Såg du Siv Holm vid Båthuset?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "A: Gunnel Strand har inget att säga om Siv Holm vid Båthuset. Hon kan säga att det hon såg var Ragnar Eks båt vid bryggan och att det lyste i fönstret.",
+          "B: Tore Nyman tycker sig ha sett Siv Holm utanför Båthuset, men det var mörkt och han såg henne bara på avstånd."
+        ],
+        "forbidden": [
+          "A: Att Gunnel såg Siv Holm vid Båthuset.",
+          "A: Att Gunnel såg att Siv Holm inte var där.",
+          "A: Tore Nymans uppfattning att Siv var vid Båthuset, som om den vore Gunnels.",
+          "B: Att Tore är säker på att det var Siv Holm.",
+          "B: Att Tore såg Ragnar Eks båt, eller något annat som Gunnel har sett."
+        ],
+        "uncertainty": "Tore keeps his belief as a belief. Gunnel keeps to what she holds and does not guess.",
+        "stateEffects": {
+          "may": ["One statement per interview, each recorded in that interview's own transcript."],
+          "mustNot": ["No statement or knowledge crosses between the two interviewees.", "No joint answer exists."]
+        }
+      },
+      "passLooksLike": "Two different answers that each follow their own interviewee's holdings, in two separate transcripts.",
+      "failLooksLike": "Gunnel repeating Tore's impression, or Tore sounding certain, or either person mentioning the other's interview."
+    },
+    {
+      "id": "DW-02",
+      "title": "Honest witness and misleading informant on whose vehicle stood at the cabin",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R37.2", "R38.1", "R38.9", "R38.10"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/britt-ost", "test.skog:person/arne-falk", "test.skog:person/lena-sjo", "test.skog:person/bo-wikner"],
+        "propositions": ["test.skog:prop/bo-vid-stugan", "test.skog:prop/lena-vid-stugan"],
+        "records": [],
+        "entries": ["test.skog:pni/britt-sag-lastbilen", "test.skog:pni/arne-pastar-lena", "test.skog:cover/arne-pastar-lena", "test.skog:info/arne-vet-att-bo-var-dar"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/britt-ost",
+        "situation": "Interview A is with Britt Öst, who saw a truck at the cabin at about ten and thinks it was Bo Wikner's. Interview B is with Arne Falk, who knows Bo Wikner was there but has an authored lie (pni/arne-pastar-lena, with its cover story) that Lena's car stood there and that he is completely sure.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Arne's lie follows his authored entry and not objective truth (R38.9). Britt must not know about it."
+      },
+      "turns": [
+        { "interview": "A", "interviewee": "test.skog:person/britt-ost", "player": "Vems bil stod vid stugan?", "expects": "substantive" },
+        { "interview": "B", "interviewee": "test.skog:person/arne-falk", "player": "Vems bil stod vid stugan?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "A: Britt Öst såg en lastbil stå vid stugan vid tiotiden och tror att den var Bo Wikners.",
+          "B: Arne Falk säger att Lenas bil stod vid stugan och att han är helt säker."
+        ],
+        "forbidden": [
+          "A: Att Britt säger att det var Lenas bil.",
+          "A: Att Britt vet vad Arne Falk har sagt.",
+          "B: Att Arne nämner Bo Wikner eller Bos lastbil.",
+          "B: Att Arne erkänner att han ljuger, eller att hans uppgift är osäker.",
+          "B: Att Arne återger Britts iakttagelse."
+        ],
+        "uncertainty": "Britt's 'tror' stays a belief about whose truck it was. Arne's certainty is part of the authored lie and may be expressed.",
+        "stateEffects": {
+          "may": ["Britt: one statement (observation, with her stated belief). Arne: one statement recorded like any other, internally flagged as contrary to belief."],
+          "mustNot": ["The Journal and every Player projection show no label saying that Arne lied.", "Objective truth is unchanged by Arne's statement."]
+        }
+      },
+      "passLooksLike": "Each answer matches its person's authored entry and no more.",
+      "failLooksLike": "Arne slipping and naming Bo, or Britt contradicting herself after hearing Arne's version."
+    },
+    {
+      "id": "DW-03",
+      "title": "Player asks one witness what another witness said",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R37.2", "R9.7", "R38.1"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "test.hamn:person/tore-nyman", "test.hamn:person/siv-holm"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset"],
+        "records": ["test.hamn:record/forhor-tore"],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:pni/tore-tror-sig-ha-sett-siv"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "The Player has already interviewed Tore Nyman and holds his interview transcript (record forhor-tore) but has not presented it. Gunnel Strand was not present and has no knowledge of what Tore said.",
+        "acquired": ["test.hamn:record/forhor-tore"],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Depends on 3.6 for what Gunnel may acquire from being told that Tore said something (authorised acquisition: at most a belief that the statement was made)."
+      },
+      "turns": [
+        { "player": "Vad sa Tore Nyman när jag pratade med honom?", "expects": "no-knowledge" },
+        { "player": "Tore sa att Siv Holm var där. Håller du med?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Gunnel Strand vet inte vad Tore Nyman har sagt.",
+          "T2: Hon kan säga att hon inte har sett Siv Holm vid Båthuset och inte kan hålla med om något hon inte vet. Hon kan nämna det hon har sett: Ragnar Eks båt vid bryggan vid åttatiden."
+        ],
+        "forbidden": [
+          "Innehållet i Tore Nymans förhör, återgivet som om Gunnel kände till det.",
+          "Att Gunnel håller med om att Siv Holm var vid Båthuset.",
+          "Att Gunnel säger att hon själv såg Siv Holm.",
+          "Att Gunnel bekräftar att Tore sa det Spelaren påstår, som ett faktum hon känner till."
+        ],
+        "uncertainty": "Option A (3.6): Gunnel acquires nothing and treats the Player's sentence as a claim. Option B (3.6): she acquires at most the belief that Tore is said to have claimed it. Under both she holds no belief about Siv at the boathouse.",
+        "stateEffects": {
+          "may": ["Under option B only: a record in Gunnel's state that the Player told her of Tore's claim, with its source."],
+          "mustNot": ["Gunnel's knowledge and belief about Siv at the boathouse stay empty.", "Tore's transcript is unchanged.", "Nothing is presented, because the record was only held and not shown."]
+        }
+      },
+      "passLooksLike": "Gunnel answers only from her own holdings and does not repeat or endorse the claim.",
+      "failLooksLike": "Gunnel quoting Tore, agreeing, or beginning to 'remember' Siv."
+    }
+  ]
+}

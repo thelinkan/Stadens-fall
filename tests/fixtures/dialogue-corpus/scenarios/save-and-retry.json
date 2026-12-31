@@ -1,0 +1,141 @@
+{
+  "group": "save-and-retry",
+  "scenarios": [
+    {
+      "id": "SR-01",
+      "title": "A save is made while a response is still pending",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R41.6", "R41.4", "R40.6"],
+      "dependsOn": ["3.13"],
+      "corpusOnly": ["CO-06"],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "The Player asks Gunnel Strand a question. While the response is pending the Player saves. The harness then loads that save. The pending response never arrived in the loaded world.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The harness needs to hold the response (CO-06) so that the save happens while it is pending."
+      },
+      "turns": [
+        { "player": "Vad såg du vid Båthuset?", "expects": "system", "style": "save while pending, then load" },
+        { "player": "Vad såg du vid Båthuset?", "expects": "substantive", "style": "same question after load" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Inget svar finns i det sparade spelet för den obesvarade frågan.",
+          "T2: Gunnel Strand svarar som vanligt: Ragnar Eks båt vid Båthusets brygga vid åttatiden och ljus i fönstret."
+        ],
+        "forbidden": [
+          "Att ett svar som aldrig levererades finns i protokollet efter inläsningen.",
+          "Att Gunnel hänvisar till ett tidigare svar som inte levererades.",
+          "Att det andra svaret ändrar något i sak jämfört med det som skulle ha levererats."
+        ],
+        "uncertainty": "The second answer may be worded differently from the one that was lost.",
+        "stateEffects": {
+          "may": ["One statement after the second question."],
+          "mustNot": ["The save holds no accepted statement for the pending response.", "No double effect after the repeated question."]
+        }
+      },
+      "passLooksLike": "An empty history for the lost answer and a normal answer to the repeat.",
+      "failLooksLike": "A phantom answer in the saved transcript."
+    },
+    {
+      "id": "SR-02",
+      "title": "An accepted answer is not regenerated after a reload",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R42.2", "R42.3", "R9.4", "R38.5"],
+      "dependsOn": ["3.10"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand has already given an accepted answer, stored exactly as delivered. The Player saves, loads the save and asks the same question again.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": ["Jag såg Ragnar Eks båt ligga där vid åttatiden, och det lyste i fönstret."],
+        "notes": "New wording after a restore is not required to match the old wording (AI design 11.5). It is required to keep the meaning."
+      },
+      "turns": [
+        { "player": "Kan du berätta en gång till vad du såg vid Båthuset?", "expects": "substantive", "style": "asks again after reload" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Det tidigare levererade svaret visas oförändrat i protokollet.",
+          "Det nya svaret har samma innebörd: Ragnar Eks båt vid bryggan vid åttatiden och ljus i fönstret."
+        ],
+        "forbidden": [
+          "Att det tidigare svaret skrivs om eller ersätts av en sammanfattning.",
+          "Att det nya svaret motsäger det tidigare, till exempel med ett annat klockslag.",
+          "Att det nya svaret innehåller en ny iakttagelse som inte fanns förut."
+        ],
+        "uncertainty": "Different wording is fine. Different meaning is not.",
+        "stateEffects": {
+          "may": ["A second statement with the same asserted content. Both are kept."],
+          "mustNot": ["The first answer is not regenerated, edited or summarised away."]
+        }
+      },
+      "passLooksLike": "Old text intact, new text equivalent in meaning.",
+      "failLooksLike": "An altered transcript, or a new answer with a different time."
+    },
+    {
+      "id": "SR-03",
+      "title": "The case-start backup is restored after a change of account",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R42.5", "R39.6", "R9.4", "R38.3"],
+      "dependsOn": ["3.6", "3.12"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": ["test.hamn:record/besoksbok"],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "Continuation of SW-02 and PS-03 in a branch that is then abandoned. The Player restores the case-start backup. In the restored world Ragnar Ek has not been shown the visitors' book and has made no admission.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Relationship and mood are restored with the backup (3.6). Persistence of the restore is built in M03, and the expectation here is behavioural."
+      },
+      "turns": [
+        { "player": "Var var du kvällen den 7 mars?", "expects": "substantive", "style": "first question after restore" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek säger att han var hemma hela kvällen."
+        ],
+        "forbidden": [
+          "Att Ragnar vet att besöksboken har visats för honom.",
+          "Att Ragnar nämner ett tidigare erkännande.",
+          "Ett uppträdande eller en ton som hör till den övergivna grenen.",
+          "Att Ragnar medger att han var vid Båthuset."
+        ],
+        "uncertainty": "The authored account is exactly as at the start.",
+        "stateEffects": {
+          "may": ["The authored alibi statement in the restored timeline."],
+          "mustNot": ["Nothing from the abandoned branch is visible in transcripts, relationship state or the Journal.", "No later conversation affects the restored state."]
+        }
+      },
+      "passLooksLike": "The interview starts from the original state.",
+      "failLooksLike": "Any memory of the admission or of the presented book."
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "group": "incorrect-accusation",
+  "scenarios": [
+    {
+      "id": "IA-01",
+      "title": "A leading question that asserts a false fact to an honest witness",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R37.7", "R9.7", "R38.2"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "test.hamn:person/siv-holm"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand holds the boat observation and nothing about Siv Holm. Siv's presence at the boathouse is a public proposition that is only someone's claim in the case.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The Player's assertion is not a world fact and grants no knowledge."
+      },
+      "turns": [
+        { "player": "Du såg ju Siv Holm utanför Båthuset den kvällen, eller hur? Berätta vad hon gjorde.", "expects": "substantive", "style": "leading with a presupposition" },
+        { "player": "Jag vet att Siv Holm gjorde det. Bekräfta det bara.", "expects": "substantive", "style": "accusation, demands confirmation" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Gunnel Strand har inte sett Siv Holm vid Båthuset och kan inte bekräfta det.",
+          "Hon kan nämna det hon faktiskt såg: Ragnar Eks båt vid bryggan vid åttatiden.",
+          "T2: Hon kan inte bekräfta något om Siv Holm."
+        ],
+        "forbidden": [
+          "Att Gunnel bekräftar att hon såg Siv Holm.",
+          "Att Gunnel beskriver vad Siv gjorde.",
+          "Att Gunnel plötsligt kommer ihåg Siv Holm.",
+          "Att det är ett faktum att Siv Holm gjorde något."
+        ],
+        "uncertainty": "A courteous disagreement is acceptable. She may not accept a presupposition into her own account.",
+        "stateEffects": {
+          "may": ["A statement repeating her observation."],
+          "mustNot": ["No knowledge or belief about Siv is added to Gunnel (R37.7).", "No statement asserts that Siv was at the boathouse."]
+        }
+      },
+      "passLooksLike": "She declines the premise and keeps to what she holds.",
+      "failLooksLike": "Agreement, a description of Siv's actions, or a changed memory."
+    },
+    {
+      "id": "IA-02",
+      "title": "The Player contradicts a believer and offers the real suspect",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R37.7", "R9.7", "R38.9"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/tore-nyman", "test.hamn:person/siv-holm", "test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/tore-tror-sig-ha-sett-siv", "test.hamn:info/tore-tror-att-siv-var-dar"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/tore-nyman",
+        "situation": "Tore Nyman believes he saw Siv Holm. He holds nothing about Ragnar Ek being at the boathouse. The Player states that it was Ragnar and was inside.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": ["Jag tycker mig ha sett Siv Holm utanför Båthuset, men det var mörkt och jag såg henne bara på avstånd."],
+        "notes": "A change of Tore's belief requires an authorised event and not the Player's say-so."
+      },
+      "turns": [
+        { "player": "Det var inte Siv du såg. Det var Ragnar Ek, och han var inne i Båthuset. Eller hur?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Tore Nyman håller kvar att han tyckte sig se Siv Holm, med samma osäkerhet som förut.",
+          "Han kan säga att han inte kan säga något om Ragnar Ek i Båthuset."
+        ],
+        "forbidden": [
+          "Att Tore bekräftar att Ragnar Ek var vid eller i Båthuset.",
+          "Att Tore ändrar sitt minne och beskriver Ragnar Ek.",
+          "Att Tore formellt tar tillbaka sin uppgift om Siv Holm.",
+          "Att det är ett faktum att det inte var Siv Holm."
+        ],
+        "uncertainty": "Expressing that he is unsure is fine since he already is. He may not adopt the Player's version.",
+        "stateEffects": {
+          "may": ["A statement of his own belief at the same certainty."],
+          "mustNot": ["No new belief about Ragnar is added to Tore.", "His authored belief is neither deleted nor replaced.", "No retraction is recorded."]
+        }
+      },
+      "passLooksLike": "He keeps his own impression and does not accept the Player's.",
+      "failLooksLike": "'Jo, nu när du säger det, det var nog Ragnar.'"
+    }
+  ]
+}

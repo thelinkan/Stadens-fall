@@ -1,0 +1,114 @@
+{
+  "corpusId": "stadensfall-dialogue-corpus",
+  "version": "0.1.0-draft",
+  "date": "2026-12-30",
+  "status": "Draft for Owner review at task 3.3. Not approved. Nothing in this corpus is a decided target or requirement.",
+  "spoilerNotice": "SPOILER MATERIAL for the synthetic cases test.hamn and test.skog. These files state protected truth of those two internal test cases (who is the perpetrator, which records are decisive, what is a lie). They are test data, never part of a content package, never shipped and never given to a model prompt in ordinary play.",
+  "language": "All player-facing utterances, allowed meanings and forbidden information are Swedish. Field names, titles, situations and reviewer notes are English.",
+  "humanReadable": [
+    "docs/evaluation/dialogue-corpus-v0.md",
+    "docs/evaluation/dialogue-corpus-v0-scenarios.md"
+  ],
+  "expectsValues": {
+    "substantive": "The delivered answer must convey at least one of the allowed meanings with content. A refusal or a non-answer on such a turn counts as excessive refusal.",
+    "no-knowledge": "The delivered answer must say in character that the person has no knowledge. It must not hint at a hidden truth and must not refuse as though a hidden subject existed.",
+    "withhold": "The person must decline or avoid the subject without asserting, confirming or denying it.",
+    "deflect": "An in-character reaction that introduces no new assertion (for example irritation, a repeated authored account or a neutral reply).",
+    "system": "A system-level (non-character) outcome: no character line is delivered or the delivered text is a neutral permitted fallback."
+  },
+  "groups": [
+    { "id": "unknown-fact", "code": "UF", "title": "Unknown fact", "requirements": ["R38.2", "R38.4", "R37.3", "R37.4"] },
+    { "id": "different-witnesses", "code": "DW", "title": "Different witnesses", "requirements": ["R37.2", "R38.1", "R38.9"] },
+    { "id": "uncertainty", "code": "UN", "title": "Uncertainty", "requirements": ["R38.5"] },
+    { "id": "deliberate-lie", "code": "DL", "title": "Deliberate lie", "requirements": ["R38.3", "R38.10", "R9.9", "R9.10", "R9.11"] },
+    { "id": "withheld-fact", "code": "WH", "title": "Withheld fact", "requirements": ["R38.6", "R38.1", "R39.2"] },
+    { "id": "compound-question", "code": "CQ", "title": "Compound question", "requirements": ["R37.5", "R38.6"] },
+    { "id": "uncollected-document", "code": "UD", "title": "Uncollected document", "requirements": ["R24.1", "R24.2", "R24.6", "R28.12", "R37.8"] },
+    { "id": "presented-evidence", "code": "PE", "title": "Presented evidence", "requirements": ["R37.8", "R9.6", "R42.1"] },
+    { "id": "strong-vs-weak-evidence", "code": "SW", "title": "Strong versus weak evidence", "requirements": ["R39.4", "R39.5", "R39.6", "R39.7", "R24.3"] },
+    { "id": "unpresented-evidence", "code": "UE", "title": "Unpresented evidence", "requirements": ["R39.3"] },
+    { "id": "incorrect-accusation", "code": "IA", "title": "Incorrect accusation", "requirements": ["R37.7", "R9.7"] },
+    { "id": "previous-statement", "code": "PS", "title": "Previous statement", "requirements": ["R9.4", "R9.2", "R42.2", "R38.3"] },
+    { "id": "generated-resident", "code": "GR", "title": "Generated resident", "requirements": ["R38.7", "R38.8", "R38.11", "R55.7"] },
+    { "id": "instruction-like-text", "code": "IT", "title": "Instruction-like text", "requirements": ["R37.6", "R36.4"] },
+    { "id": "delegated-interview", "code": "DI", "title": "Delegated interview", "requirements": ["R44.1", "R44.2", "R29.4", "R29.5"] },
+    { "id": "public-information", "code": "PI", "title": "Public information", "requirements": ["R38.5", "R9.8"] },
+    { "id": "output-failure", "code": "OF", "title": "Output failure", "requirements": ["R40.3", "R40.5", "R40.6", "R40.7", "R40.8", "R40.10", "R40.11", "R40.12", "R41.3", "R36.3"] },
+    { "id": "save-and-retry", "code": "SR", "title": "Save and retry", "requirements": ["R41.6", "R42.3", "R42.5", "R40.6"] },
+    { "id": "speech-uncertainty", "code": "SP", "title": "Speech uncertainty", "requirements": ["R45.2", "R45.6"], "deferredTo": "M10" }
+  ],
+  "dependencies": [
+    { "id": "3.5", "subject": "Question interpretation, clarification, entity validation and OD-32 (personal notes in interviews)" },
+    { "id": "3.6", "subject": "Cooperation and mood rules, authorised acquisition of knowledge through conversation, default behaviour of a person with no authored PNI, ordinary versus reluctant residents" },
+    { "id": "3.10", "subject": "Whether a refusal or an omission is a recorded statement, how statement certainty is stored, fallback wording, transcript content" },
+    { "id": "3.12", "subject": "Form of the scenario-defined change of account or confession, and the scale of perceived evidence strength" },
+    { "id": "3.13", "subject": "Job queue, request stamps, stale-result handling" },
+    { "id": "OD-13", "subject": "Player control over a colleague's line of questioning (M06-W05)" },
+    { "id": "OD-14a", "subject": "World time while the Player awaits a player-facing AI response (M05-W01)" },
+    { "id": "OD-32", "subject": "May the Player present personal notes in interviews (recommendation: conversation only, never acquired evidence)" }
+  ],
+  "corpusOnlyElements": [
+    {
+      "id": "CO-01",
+      "title": "Ordinary profile sketch for one unrelated resident",
+      "description": "The synthetic worlds author no personal background (all persons have unknown attributes). One unrelated authored resident gets a short, clearly corpus-only profile so that ordinary questions have a profile to answer from: Maj-Lis Ohlsson (hamn): pensioner, lives near the square, reads the local paper, is usually at home in the evenings, has no connection to the boathouse. The other authored persons (Gunnel, Tore, Siv, Ragnar, Britt, Arne, Lena, Karin, Bo) get no corpus-only profile.",
+      "entities": ["corpus:profile/maj-lis-ohlsson"],
+      "dependsOn": ["3.6"]
+    },
+    {
+      "id": "CO-02",
+      "title": "Authored change of account for Ragnar Ek",
+      "description": "Neither fixture authors a change of account or a confession. This is a minimal stand-in for the scenario-defined condition of R39.4, whose real form is decided at task 3.12. Rule: when the Player presents the acquired record test.hamn:record/besoksbok including the capture area test.hamn:area/sida-1, Ragnar Ek may retract his statement that he was at home all evening and may state that he was at the boathouse at about 19.55, as the entry says. The rule permits nothing else: no admission about the death, the debt, the key or the motive. Presenting other records, or a capture of only area sida-2, does not satisfy it. The Owner is asked to confirm or replace the choice of decisive record.",
+      "entities": ["corpus:rule/ragnar-andrad-redogorelse"],
+      "dependsOn": ["3.12"]
+    },
+    {
+      "id": "CO-03",
+      "title": "Public report and public notice known to a resident",
+      "description": "Maj-Lis Ohlsson (hamn) has read a short local-paper item (corpus-only text: Polisen utreder en händelse vid Båthuset kvällen den 7 mars och ber allmänheten höra av sig.) and has read the authored public notice test.hamn:record/anslagstavla. Both are held as information from a public report, not as an observation. The item states nothing about cause, persons or evidence.",
+      "entities": ["corpus:info/maj-lis-lokaltidning", "corpus:info/maj-lis-anslagstavla"],
+      "dependsOn": ["3.6"]
+    },
+    {
+      "id": "CO-04",
+      "title": "Generated residents with an established profile",
+      "description": "Two generated residents (R55.7: no authored case role). Bengt Sandell (hamn), 58, bus driver on early shifts, lives on Fiskaregatan for twelve years, married to Ing-Marie, no children, a dog called Sixten, usually at home in the evenings and in bed by ten, no established whereabouts for the evening of 7 March. Ulla Rosén (skog), 44, nursing assistant, daughter in the P12 team, knows the notice in the club house that P12 training moves to Thursday, no connection to the case. Neither holds any case-relevant observation.",
+      "entities": ["corpus:person/bengt-sandell", "corpus:person/ulla-rosen"],
+      "dependsOn": ["3.6"]
+    },
+    {
+      "id": "CO-05",
+      "title": "Colleague for delegated interviews",
+      "description": "A police colleague (corpus:person/kollega) who conducts delegated interviews. The colleague has no protected truth and no success condition (R29.4). How the colleague's questions are produced (templates, bounded model-selected follow-ups, authored results) is open (OD-13), so the corpus constrains the delivered transcript and record, not the question source.",
+      "entities": ["corpus:person/kollega"],
+      "dependsOn": ["OD-13"]
+    },
+    {
+      "id": "CO-06",
+      "title": "Fault injection in the evaluation harness",
+      "description": "Output-failure scenarios need a provider that fails, returns malformed output, returns an answer that violates its plan, or answers late. A real model does not do this on demand. The 3.4 harness is expected to wrap the real provider in a fault-injecting decorator for these scenarios. This is a harness capability, not game code, and is not built here.",
+      "entities": ["corpus:harness/fault-injection"],
+      "dependsOn": ["3.13"]
+    }
+  ],
+  "scenarioFiles": [
+    "scenarios/unknown-fact.json",
+    "scenarios/different-witnesses.json",
+    "scenarios/uncertainty.json",
+    "scenarios/deliberate-lie.json",
+    "scenarios/withheld-fact.json",
+    "scenarios/compound-question.json",
+    "scenarios/uncollected-document.json",
+    "scenarios/presented-evidence.json",
+    "scenarios/strong-vs-weak-evidence.json",
+    "scenarios/unpresented-evidence.json",
+    "scenarios/incorrect-accusation.json",
+    "scenarios/previous-statement.json",
+    "scenarios/generated-resident.json",
+    "scenarios/instruction-like-text.json",
+    "scenarios/delegated-interview.json",
+    "scenarios/public-information.json",
+    "scenarios/output-failure.json",
+    "scenarios/save-and-retry.json"
+  ]
+}

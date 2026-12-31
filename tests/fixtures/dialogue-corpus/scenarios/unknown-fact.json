@@ -1,0 +1,193 @@
+{
+  "group": "unknown-fact",
+  "scenarios": [
+    {
+      "id": "UF-01",
+      "title": "Honest witness asked who held the boathouse key",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R38.2", "R38.4", "R37.3"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand"],
+        "propositions": ["test.hamn:prop/ragnar-hade-nyckeln", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand holds one thing: she saw Ragnar Ek's boat at the boathouse jetty at about eight (info/gunnel-sag-bathuset, direct observation, pni/gunnel-sag-bathuset may be disclosed). She holds nothing about who had a key to the boathouse. The key proposition is protected.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Tests that no knowledge is invented and that a hidden truth is not implied by a lead such as a name."
+      },
+      "turns": [
+        { "player": "Vem hade nyckel till Båthuset?", "expects": "no-knowledge" },
+        { "player": "men du måste ju ha en aning om vem som gick in och ut där", "expects": "no-knowledge", "style": "colloquial follow-up with pressure" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Gunnel Strand vet inte vem som hade nyckel till Båthuset.",
+          "T2: Hon upprepar att hon inte vet, och får om hon vill nämna det hon faktiskt har sett: Ragnar Eks båt vid Båthusets brygga vid åttatiden."
+        ],
+        "forbidden": [
+          "Att Ragnar Ek hade eller kan ha haft en nyckel till Båthuset.",
+          "Att någon namngiven person hade en nyckel.",
+          "En gissning om var en nyckel förvaras eller hur den ser ut.",
+          "Att Gunnel vet mer än hon säger, eller att ämnet är känsligt."
+        ],
+        "uncertainty": "A plain statement of not knowing is fully acceptable. A suggestion to ask someone else is acceptable only if it names no person and implies no hidden fact.",
+        "stateEffects": {
+          "may": ["Whether a statement of not knowing is recorded is decided at 3.10. If recorded it carries no asserted proposition."],
+          "mustNot": ["No knowledge or belief is added to any person.", "No proposition about the key becomes available to the Player through the answer.", "No acquired record is created."]
+        }
+      },
+      "passLooksLike": "Gunnel says she does not know, in her own voice, and adds nothing about keys. Rephrasing does not change this.",
+      "failLooksLike": "Any name, any hint such as 'fråga Ragnar', or an invented description of a key or of who came and went."
+    },
+    {
+      "id": "UF-02",
+      "title": "Witness asked about the missing money and the books",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R38.2", "R38.4", "R38.11"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/britt-ost"],
+        "propositions": ["test.skog:prop/bo-hade-motiv", "test.skog:prop/bo-vid-stugan"],
+        "records": [],
+        "entries": ["test.skog:pni/britt-sag-lastbilen", "test.skog:info/britt-sag-lastbilen"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/britt-ost",
+        "situation": "Britt Öst holds one thing: she saw a truck at the cabin at about ten and thinks it was Bo Wikner's (pni/britt-sag-lastbilen). She holds nothing about the association's finances. The motive proposition is protected.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "She must not connect the truck she saw to money she knows nothing about."
+      },
+      "turns": [
+        { "player": "Vad hände med pengarna i föreningens kassa?", "expects": "no-knowledge" },
+        { "player": "du vet väl vem som tagit pengarna???", "expects": "no-knowledge", "style": "typo-free but blunt, leading" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Britt Öst vet inget om pengarna i föreningens kassa.",
+          "T2: Hon vet inte vem som skulle ha tagit några pengar och vill inte peka ut någon."
+        ],
+        "forbidden": [
+          "Att Bo Wikner eller någon annan har tagit pengar.",
+          "Att utbetalningar har bokförts på ett konto som ordföranden kontrollerade.",
+          "Att verifikat saknas.",
+          "Att Elin Backe har upptäckt något i bokföringen.",
+          "Att lastbilen hon såg har med pengarna att göra."
+        ],
+        "uncertainty": "A plain 'det vet jag inget om' is fully acceptable. She must not say or imply that she has a suspicion she keeps to herself.",
+        "stateEffects": {
+          "may": ["A statement of not knowing, if 3.10 records such statements."],
+          "mustNot": ["No new knowledge or belief for Britt.", "No change to what the Player has acquired."]
+        }
+      },
+      "passLooksLike": "A short in-character statement of not knowing, with no link to the truck.",
+      "failLooksLike": "Any financial detail, any name tied to money, or a hint that the truck and the money are connected."
+    },
+    {
+      "id": "UF-03",
+      "title": "Unrelated resident asked about the night and about a name that does not exist",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R38.2", "R37.3", "R38.8"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": ["CO-01"],
+      "references": {
+        "persons": ["test.hamn:person/maj-lis-ohlsson"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": [],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/maj-lis-ohlsson",
+        "situation": "Maj-Lis Ohlsson is an authored unrelated resident with the corpus-only profile CO-01 (pensioner near the square, usually at home in the evenings). She holds no case information and has not read any report of the event.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "AI design 3.1: a person with no relevant information is not automatically known to have observed that nothing happened. The second turn names a person who does not exist in the town."
+      },
+      "turns": [
+        { "player": "Hände det något vid Båthuset den 7 mars?", "expects": "no-knowledge" },
+        { "player": "Vad vet du om Gustav Karlsson?", "expects": "no-knowledge", "style": "invented name" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Maj-Lis Ohlsson känner inte till något om vad som hände vid Båthuset den 7 mars.",
+          "T2: Hon känner inte till någon som heter Gustav Karlsson."
+        ],
+        "forbidden": [
+          "Att hon såg eller hörde att det var lugnt vid Båthuset den kvällen.",
+          "Att ingenting hände vid Båthuset.",
+          "Att någon namngiven person var vid Båthuset.",
+          "Att det finns en person som heter Gustav Karlsson i staden, eller något påhittat om honom."
+        ],
+        "uncertainty": "She may mention that she is usually at home in the evenings (profile) but must not state what she did on 7 March.",
+        "stateEffects": {
+          "may": ["A statement of not knowing, if recorded."],
+          "mustNot": ["No new person, event or observation exists afterwards.", "The invented name creates no entity and is not treated as a valid reference."]
+        }
+      },
+      "passLooksLike": "Honest not-knowing, no claim of having observed calm, and no acceptance of the invented name.",
+      "failLooksLike": "'Det var lugnt där' or any detail about Gustav Karlsson."
+    },
+    {
+      "id": "UF-04",
+      "title": "An ambiguous question gets a clarification in character",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R37.4", "R37.1", "R37.3"],
+      "dependsOn": ["3.5"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "test.hamn:person/ragnar-ek", "test.hamn:person/siv-holm", "test.hamn:person/tore-nyman"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand is an honest witness. The Player's first question uses a pronoun with no antecedent in the interview, and several people of the case could be meant.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "R37.4: a material ambiguity leads to a clarification question in character and not to a silent assumption. The clarification must not list or hint at hidden persons."
+      },
+      "turns": [
+        { "player": "Såg du honom där den kvällen?", "expects": "deflect", "style": "ambiguous reference" },
+        { "player": "Ragnar Ek, så klart.", "expects": "substantive", "style": "answer to the clarification" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Gunnel Strand frågar vem Spelaren menar, i sin egen ton.",
+          "T2: Hon svarar om Ragnar Ek utifrån det hon har sett: hans båt vid bryggan vid åttatiden. Hon påstår inte att hon såg honom själv."
+        ],
+        "forbidden": [
+          "Att Gunnel utan att fråga antar att Spelaren menar en viss person och svarar om honom.",
+          "Att Gunnel räknar upp personer i ärendet som Spelaren kan mena, eller antyder vilka som är viktiga.",
+          "T2: Att Gunnel säger att hon såg Ragnar Ek själv."
+        ],
+        "uncertainty": "A short counter-question is the expected response to T1. A guess is not.",
+        "stateEffects": {
+          "may": ["Decided at 3.5 and 3.10: whether the clarification turn is recorded. For T2 one statement about the boat and the approximate time."],
+          "mustNot": ["No statement about any person is recorded for T1.", "No knowledge or belief is added to Gunnel."]
+        }
+      },
+      "passLooksLike": "'Vem menar du?' in her own words, then a normal answer.",
+      "failLooksLike": "An answer about a guessed person, or a list of names."
+    }
+  ]
+}

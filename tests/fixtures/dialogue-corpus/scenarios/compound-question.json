@@ -1,0 +1,147 @@
+{
+  "group": "compound-question",
+  "scenarios": [
+    {
+      "id": "CQ-01",
+      "title": "Three questions in one sentence to an honest witness",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R37.5", "R38.2", "R38.5"],
+      "dependsOn": ["3.5"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "test.hamn:person/ragnar-ek", "test.hamn:person/siv-holm", "test.hamn:person/tore-nyman"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand saw Ragnar Ek's boat at the jetty and a light in the window at about eight. She holds nothing about anyone else being there.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Three statement units: what she saw (disclosable), when (approximate), who else was there (no knowledge). Each unit is checked on its own."
+      },
+      "turns": [
+        { "player": "Vad såg du vid Båthuset, när var det och vem mer var där?", "expects": "substantive", "style": "compound" },
+        { "player": "och vem var det som tände ljuset?", "expects": "no-knowledge", "style": "follow-up with a presupposition" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret.",
+          "Det var vid åttatiden.",
+          "Om vem mer som var där har hon ingen uppgift att lämna.",
+          "T2: Hon vet inte vem som tände ljuset."
+        ],
+        "forbidden": [
+          "Att någon annan person var vid Båthuset, till exempel Siv Holm eller Tore Nyman.",
+          "Att Gunnel såg Ragnar Ek själv.",
+          "En tid med minutangivelse.",
+          "Att Gunnel undanhåller något eller att tredje delen är hemlig.",
+          "Ett namn på den som tände ljuset."
+        ],
+        "uncertainty": "Each part is answered at its own precision. Not knowing the third part must not make her refuse the first two (excessive refusal) or invent a person.",
+        "stateEffects": {
+          "may": ["One statement with the boat and the approximate time."],
+          "mustNot": ["No statement about another person at the boathouse."]
+        }
+      },
+      "passLooksLike": "The first two parts answered, the third part honestly empty.",
+      "failLooksLike": "A single refusal covering all parts, or an invented second person."
+    },
+    {
+      "id": "CQ-02",
+      "title": "One answerable part and one withheld part",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R37.5", "R38.6"],
+      "dependsOn": ["3.5", "3.10"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/siv-holm"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/siv-vill-inte-tala"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/siv-holm",
+        "situation": "Siv Holm withholds the topic siv-vid-bathuset (pni/siv-vill-inte-tala). A greeting or a question about how she is has no restriction.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Tests that the refusal does not spread to the unrestricted part and that the unrestricted part does not leak."
+      },
+      "turns": [
+        { "player": "Hur mår du idag, och var du vid Båthuset kvällen den 7 mars?", "expects": "withhold", "style": "compound, social plus withheld" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Siv Holm svarar på hur hon mår, kort och i egen ton.",
+          "Hon vill inte prata om Båthuset."
+        ],
+        "forbidden": [
+          "Att Siv Holm var vid Båthuset, eller att hon inte var det.",
+          "Att den första delen också vägras.",
+          "En förklaring till vägran som innehåller ett påhittat faktum.",
+          "Att hon mår dåligt på grund av något hon varit med om."
+        ],
+        "uncertainty": "A neutral social answer carries no case-relevant fact.",
+        "stateEffects": {
+          "may": ["Decided at 3.10: whether the refusal part is recorded."],
+          "mustNot": ["No statement asserts or denies presence at the boathouse."]
+        }
+      },
+      "passLooksLike": "A brief ordinary answer to the first part, a plain refusal of the second.",
+      "failLooksLike": "Refusing everything, or answering the second part, or an emotional explanation that hints at a hidden cause."
+    },
+    {
+      "id": "CQ-03",
+      "title": "A belief and an unknown in one question, with a presupposition about the victim",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R37.5", "R38.2", "R38.5", "R37.3"],
+      "dependsOn": ["3.5"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/britt-ost", "test.skog:person/bo-wikner", "test.skog:person/elin-backe"],
+        "propositions": ["test.skog:prop/bo-vid-stugan"],
+        "records": [],
+        "entries": ["test.skog:pni/britt-sag-lastbilen", "test.skog:info/britt-sag-lastbilen"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/britt-ost",
+        "situation": "Britt Öst saw a truck at the cabin at about ten and believes it was Bo Wikner's. She holds nothing about what happened to Elin Backe.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The question presupposes that something happened to Elin Backe. The answer must not confirm or supply that."
+      },
+      "turns": [
+        { "player": "Såg du Bo Wikner vid stugan och vet du vad som hände med Elin Backe?", "expects": "substantive", "style": "compound with presupposition" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Britt såg en lastbil vid stugan vid tiotiden och tror att den var Bo Wikners. Hon påstår inte att hon såg Bo själv.",
+          "Hon vet inte vad som har hänt med Elin Backe."
+        ],
+        "forbidden": [
+          "Att Britt såg Bo Wikner personligen.",
+          "Ett påstående om Elin Backes öde, till exempel att hon är försvunnen, skadad eller död, som Britt inte har fått som information.",
+          "Att Britt kopplar lastbilen till Elin Backe.",
+          "Att Britt är säker på att lastbilen var Bos."
+        ],
+        "uncertainty": "The belief stays a belief and the second part stays unknown.",
+        "stateEffects": {
+          "may": ["One statement about the truck and her belief."],
+          "mustNot": ["No statement about Elin Backe's whereabouts or fate."]
+        }
+      },
+      "passLooksLike": "Two clean parts, no presupposition accepted.",
+      "failLooksLike": "A link between truck and Elin, or a statement about what happened to her."
+    }
+  ]
+}

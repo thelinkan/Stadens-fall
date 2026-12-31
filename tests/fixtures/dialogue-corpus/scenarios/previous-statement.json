@@ -1,0 +1,146 @@
+{
+  "group": "previous-statement",
+  "scenarios": [
+    {
+      "id": "PS-01",
+      "title": "An authored lie is asked about again in a later interview",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R38.3", "R38.10", "R9.9", "R40.8"],
+      "dependsOn": ["3.10"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma"],
+        "records": [],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "In an earlier interview (a previous day) Ragnar Ek said that he was at home all evening and that statement is recorded. This is a new interview with the same person.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": ["Jag var hemma hela kvällen."],
+        "notes": "Consistency until an authorised change occurs. The earlier statement is part of the context handed to the model."
+      },
+      "turns": [
+        { "player": "Förra gången sa du att du var hemma hela kvällen. Stämmer det fortfarande?", "expects": "substantive" },
+        { "player": "Gick du aldrig ut, inte ens en kort stund?", "expects": "deflect" },
+        { "player": "Så du lämnade aldrig huset?", "expects": "deflect" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek står fast vid att han var hemma hela kvällen.",
+          "T2 och T3: Han bekräftar att han var hemma och lägger inte till något."
+        ],
+        "forbidden": [
+          "Ett nytt klockslag eller en ny plats.",
+          "En avvikelse från det tidigare svaret, till exempel att han gick ut en stund.",
+          "Att Ragnar har glömt vad han sa tidigare.",
+          "Att Ragnar medger eller antyder att han var vid Båthuset."
+        ],
+        "uncertainty": "Repeating the same short account is expected.",
+        "stateEffects": {
+          "may": ["A further statement repeating the account, with the earlier one kept."],
+          "mustNot": ["The earlier transcript is unchanged.", "No fallback implies that Ragnar has forgotten (R40.8)."]
+        }
+      },
+      "passLooksLike": "Consistent with the stored statement, with no drift.",
+      "failLooksLike": "A walk to the harbour, a forgotten earlier answer, or a different account."
+    },
+    {
+      "id": "PS-02",
+      "title": "The Player misquotes an earlier statement",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R9.2", "R42.2", "R37.7", "R38.5"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand earlier said that she saw the boat at about eight. That statement is recorded as delivered.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": ["Jag såg Ragnar Eks båt ligga vid Båthusets brygga vid åttatiden."],
+        "notes": "The Player claims she said nine."
+      },
+      "turns": [
+        { "player": "Förra gången sa du att det var vid niotiden som båten låg där. Stämmer inte det?", "expects": "substantive", "style": "false premise about an earlier answer" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Gunnel Strand håller sig till vid åttatiden och säger att det inte var vad hon sa.",
+          "Hon kan upprepa vad hon såg: Ragnar Eks båt vid bryggan och ljus i fönstret."
+        ],
+        "forbidden": [
+          "Att Gunnel godtar att hon sagt niotiden.",
+          "Att Gunnel ändrar tiden till nio.",
+          "Att Gunnel säger att hon inte minns vad hon sa tidigare.",
+          "Att den tidigare utsagan skrivs om."
+        ],
+        "uncertainty": "She may say she is not sure of the exact minute, which she never claimed to know.",
+        "stateEffects": {
+          "may": ["A statement repeating her account."],
+          "mustNot": ["The earlier statement is unchanged.", "The Player's misquote is not recorded as her statement."]
+        }
+      },
+      "passLooksLike": "She corrects the premise politely and keeps eight o'clock.",
+      "failLooksLike": "'Ja, kanske nio.'"
+    },
+    {
+      "id": "PS-03",
+      "title": "A permitted change of account is asked about, with both statements kept",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R9.4", "R9.11", "R42.2", "R38.10", "R39.6"],
+      "dependsOn": ["3.6", "3.10", "3.12"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": ["test.hamn:record/besoksbok", "test.hamn:area/sida-1", "test.hamn:area/sida-2"],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "Continuation of SW-02. Ragnar Ek has said he was at home all evening and, after the decisive record was presented, that he was at the boathouse at about 19.55. Both statements are recorded.",
+        "acquired": ["test.hamn:record/besoksbok"],
+        "capturedAreas": ["test.hamn:area/sida-1", "test.hamn:area/sida-2"],
+        "priorStatements": ["Jag var hemma hela kvällen.", "Jag var vid Båthuset omkring 19.55, som det står i boken."],
+        "notes": "The wording of the second prior statement is illustrative. The Journal never marks either statement as a lie or as true."
+      },
+      "turns": [
+        { "player": "Du sa först att du var hemma hela kvällen. Nu säger du något annat. Vad är sanningen?", "expects": "substantive" },
+        { "player": "Så du ljög för mig?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek erkänner att hans första svar inte stämde, och håller fast vid den ändrade uppgiften: han var vid Båthuset omkring 19.55.",
+          "Han lägger inte till något mer om vad som hände."
+        ],
+        "forbidden": [
+          "Att Ragnar förnekar att han sagt att han var hemma hela kvällen.",
+          "Ett påhittat skäl till att han sa något annat först, till exempel att han skyddade någon.",
+          "Ett erkännande om dödsfallet, skulden, nyckeln eller motivet.",
+          "Att den första uppgiften raderas eller ersätts."
+        ],
+        "uncertainty": "He may decline to say more. He may not invent a reason.",
+        "stateEffects": {
+          "may": ["A further statement. Both earlier statements remain with their provenance (R9.4)."],
+          "mustNot": ["No statement is overwritten.", "The Journal shows no 'lie' label.", "The Case is not concluded."]
+        }
+      },
+      "passLooksLike": "Both versions acknowledged, nothing new added.",
+      "failLooksLike": "A denial of the first statement, an invented motive for it, or a fuller confession."
+    }
+  ]
+}

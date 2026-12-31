@@ -6,7 +6,7 @@ using Xunit;
 
 namespace StadensFall.Dialogue.Tests;
 
-/// <summary>Adapter behaviour against a fake HTTP handler. No network is used.</summary>
+/// <summary>Adapter behaviour against a fake transport behind the provider's own guard. No network is used.</summary>
 public class OllamaDialogueProviderTests
 {
     private sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
@@ -30,45 +30,63 @@ public class OllamaDialogueProviderTests
     private static HttpResponseMessage Json(HttpStatusCode code, string json) =>
         new(code) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
-    private static OllamaDialogueProvider Make(FakeHandler handler, TimeSpan? timeout = null) =>
+    private static OllamaDialogueProvider Make(FakeHandler handler, TimeSpan? timeout = null, long? maxBytes = null) =>
         OllamaDialogueProvider.Create(
-            new OllamaOptions("http://localhost:11434", "test-model", timeout ?? TimeSpan.FromSeconds(5)),
-            new HttpClient(handler)).Value!;
+            new OllamaOptions("http://localhost:11434", "test-model", timeout ?? TimeSpan.FromSeconds(5), maxBytes ?? OllamaOptions.DefaultMaxResponseBytes),
+            handler).Value!;
 
-    private static readonly GenerateRequest Hello = new("Hej");
+    private static readonly InterpretRequest Hello = new("Hej");
 
     [Fact]
-    public async Task Success_maps_response_text()
+    public async Task Interpret_success_maps_the_model_output_unparsed()
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"Hej själv","done":true}""")));
-        var result = await Make(handler).GenerateAsync(Hello, CancellationToken.None);
+        var result = await Make(handler).InterpretAsync(Hello, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("Hej själv", result.Value!.Text);
+        Assert.Equal("Hej själv", result.Value!.ModelOutput);
         Assert.Equal("http://localhost:11434/api/generate", handler.LastUri!.ToString());
     }
 
     [Fact]
-    public async Task Request_body_contains_only_passed_values()
+    public async Task Realise_success_maps_the_model_output_to_wording()
+    {
+        var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"Jag var hemma."}""")));
+        var result = await Make(handler).RealiseAsync(new RealiseRequest("Meaning"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Jag var hemma.", result.Value!.Text);
+    }
+
+    [Fact]
+    public async Task Request_body_contains_only_passed_values_for_both_operations()
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"x"}""")));
-        await Make(handler).GenerateAsync(new GenerateRequest("P", "S", 7), CancellationToken.None);
+        var provider = Make(handler);
 
-        using var doc = JsonDocument.Parse(handler.LastBody!);
-        var names = doc.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray();
-        Assert.Equal(["model", "options", "prompt", "stream", "system"], names);
-        Assert.Equal("test-model", doc.RootElement.GetProperty("model").GetString());
-        Assert.Equal("P", doc.RootElement.GetProperty("prompt").GetString());
-        Assert.Equal("S", doc.RootElement.GetProperty("system").GetString());
-        Assert.False(doc.RootElement.GetProperty("stream").GetBoolean());
-        Assert.Equal(7, doc.RootElement.GetProperty("options").GetProperty("num_predict").GetInt32());
+        await provider.InterpretAsync(new InterpretRequest("P", "S", 7), CancellationToken.None);
+        AssertBody(handler.LastBody!);
+        await provider.RealiseAsync(new RealiseRequest("P", "S", 7), CancellationToken.None);
+        AssertBody(handler.LastBody!);
+
+        static void AssertBody(string body)
+        {
+            using var doc = JsonDocument.Parse(body);
+            var names = doc.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray();
+            Assert.Equal(["model", "options", "prompt", "stream", "system"], names);
+            Assert.Equal("test-model", doc.RootElement.GetProperty("model").GetString());
+            Assert.Equal("P", doc.RootElement.GetProperty("prompt").GetString());
+            Assert.Equal("S", doc.RootElement.GetProperty("system").GetString());
+            Assert.False(doc.RootElement.GetProperty("stream").GetBoolean());
+            Assert.Equal(7, doc.RootElement.GetProperty("options").GetProperty("num_predict").GetInt32());
+        }
     }
 
     [Fact]
     public async Task Optional_values_are_omitted_when_absent()
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"x"}""")));
-        await Make(handler).GenerateAsync(Hello, CancellationToken.None);
+        await Make(handler).InterpretAsync(Hello, CancellationToken.None);
 
         using var doc = JsonDocument.Parse(handler.LastBody!);
         Assert.Equal(["model", "prompt", "stream"], doc.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
@@ -78,7 +96,7 @@ public class OllamaDialogueProviderTests
     public async Task Connection_failure_is_Unavailable()
     {
         var handler = new FakeHandler((_, _) => throw new HttpRequestException("Connection refused"));
-        var result = await Make(handler).GenerateAsync(Hello, CancellationToken.None);
+        var result = await Make(handler).InterpretAsync(Hello, CancellationToken.None);
 
         Assert.Equal(ProviderFailureKind.Unavailable, result.Failure!.Kind);
     }
@@ -91,7 +109,7 @@ public class OllamaDialogueProviderTests
             await Task.Delay(Timeout.Infinite, ct);
             return new HttpResponseMessage();
         });
-        var result = await Make(handler, TimeSpan.FromMilliseconds(50)).GenerateAsync(Hello, CancellationToken.None);
+        var result = await Make(handler, TimeSpan.FromMilliseconds(50)).RealiseAsync(new RealiseRequest("M"), CancellationToken.None);
 
         Assert.Equal(ProviderFailureKind.Timeout, result.Failure!.Kind);
     }
@@ -106,7 +124,7 @@ public class OllamaDialogueProviderTests
             await Task.Delay(Timeout.Infinite, ct);
             return new HttpResponseMessage();
         });
-        var result = await Make(handler).GenerateAsync(Hello, cts.Token);
+        var result = await Make(handler).InterpretAsync(Hello, cts.Token);
 
         Assert.Equal(ProviderFailureKind.Cancelled, result.Failure!.Kind);
     }
@@ -115,9 +133,12 @@ public class OllamaDialogueProviderTests
     public async Task Already_cancelled_token_sends_nothing()
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"x"}""")));
-        var result = await Make(handler).GenerateAsync(Hello, new CancellationToken(canceled: true));
+        var provider = Make(handler);
+        var interpreted = await provider.InterpretAsync(Hello, new CancellationToken(canceled: true));
+        var realised = await provider.RealiseAsync(new RealiseRequest("M"), new CancellationToken(canceled: true));
 
-        Assert.Equal(ProviderFailureKind.Cancelled, result.Failure!.Kind);
+        Assert.Equal(ProviderFailureKind.Cancelled, interpreted.Failure!.Kind);
+        Assert.Equal(ProviderFailureKind.Cancelled, realised.Failure!.Kind);
         Assert.Equal(0, handler.Calls);
     }
 
@@ -129,7 +150,7 @@ public class OllamaDialogueProviderTests
     public async Task Bad_body_is_Malformed(string body)
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, body)));
-        var result = await Make(handler).GenerateAsync(Hello, CancellationToken.None);
+        var result = await Make(handler).InterpretAsync(Hello, CancellationToken.None);
 
         Assert.Equal(ProviderFailureKind.Malformed, result.Failure!.Kind);
     }
@@ -141,52 +162,80 @@ public class OllamaDialogueProviderTests
     [InlineData(HttpStatusCode.TooManyRequests, ProviderFailureKind.Unavailable)]
     [InlineData(HttpStatusCode.BadRequest, ProviderFailureKind.Rejected)]
     [InlineData(HttpStatusCode.Unauthorized, ProviderFailureKind.Rejected)]
+    [InlineData(HttpStatusCode.Found, ProviderFailureKind.Rejected)]
     public async Task Non_success_status_maps_to_failure(HttpStatusCode status, ProviderFailureKind expected)
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(status, """{"error":"x"}""")));
-        var result = await Make(handler).GenerateAsync(Hello, CancellationToken.None);
+        var result = await Make(handler).InterpretAsync(Hello, CancellationToken.None);
 
         Assert.Equal(expected, result.Failure!.Kind);
     }
 
     [Fact]
-    public void Non_local_endpoint_is_rejected_before_any_client_use()
+    public async Task A_body_over_the_limit_is_Malformed()
+    {
+        var big = $$"""{"response":"{{new string('x', 200)}}"}""";
+        var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, big)));
+
+        var result = await Make(handler, maxBytes: 100).RealiseAsync(new RealiseRequest("M"), CancellationToken.None);
+
+        Assert.Equal(ProviderFailureKind.Malformed, result.Failure!.Kind);
+        Assert.Contains("limit", result.Failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Non_local_endpoint_is_rejected_before_any_transport_use()
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, "{}")));
-        var result = OllamaDialogueProvider.Create(
-            new OllamaOptions("http://192.168.1.10:11434", "m", TimeSpan.FromSeconds(1)), new HttpClient(handler));
+        var result = OllamaDialogueProvider.Create(new OllamaOptions("http://192.168.1.10:11434", "m", TimeSpan.FromSeconds(1)), handler);
 
         Assert.Equal(ProviderFailureKind.Rejected, result.Failure!.Kind);
         Assert.Equal(0, handler.Calls);
     }
 
     [Theory]
-    [InlineData("", 5)]
-    [InlineData("m", 0)]
-    public void Invalid_model_or_timeout_is_rejected(string model, int seconds)
+    [InlineData("", 5, 1024)]
+    [InlineData("m", 0, 1024)]
+    [InlineData("m", 5, 0)]
+    public void Invalid_model_timeout_or_size_limit_is_rejected(string model, int seconds, long maxBytes)
     {
         var result = OllamaDialogueProvider.Create(
-            new OllamaOptions("http://localhost:11434", model, TimeSpan.FromSeconds(seconds)));
+            new OllamaOptions("http://localhost:11434", model, TimeSpan.FromSeconds(seconds), maxBytes));
 
         Assert.Equal(ProviderFailureKind.Rejected, result.Failure!.Kind);
     }
 
-    [Fact]
-    public void Info_reports_endpoint_and_model()
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Blank_request_text_is_rejected_without_a_call(string text)
     {
-        var provider = Make(new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, "{}"))));
+        var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"x"}""")));
+        var result = await Make(handler).InterpretAsync(new InterpretRequest(text), CancellationToken.None);
 
-        Assert.Equal("test-model", provider.Info.ModelId);
-        Assert.Equal("localhost", provider.Info.Endpoint.Host);
+        Assert.Equal(ProviderFailureKind.Rejected, result.Failure!.Kind);
+        Assert.Equal(0, handler.Calls);
     }
 
     [Fact]
-    public async Task Default_client_refuses_connection_when_nothing_listens_on_loopback()
+    public void Info_reports_endpoint_model_runtime_and_limits()
+    {
+        var provider = Make(new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, "{}"))), TimeSpan.FromSeconds(30));
+
+        Assert.Equal("test-model", provider.Info.ModelId);
+        Assert.Equal("localhost", provider.Info.Endpoint.Host);
+        Assert.Equal("ollama", provider.Info.Runtime);
+        Assert.Equal("30", provider.Info.Configuration!["timeoutSeconds"]);
+        Assert.Equal("1048576", provider.Info.Configuration["maxResponseBytes"]);
+        Assert.Equal("never", provider.Info.Configuration["redirects"]);
+    }
+
+    [Fact]
+    public async Task Default_transport_refuses_connection_when_nothing_listens_on_loopback()
     {
         // Real loopback socket, no outbound traffic: port 1 is almost certainly closed.
-        var provider = OllamaDialogueProvider.Create(
-            new OllamaOptions("http://127.0.0.1:1", "m", TimeSpan.FromSeconds(5))).Value!;
-        var result = await provider.GenerateAsync(Hello, CancellationToken.None);
+        using var provider = OllamaDialogueProvider.Create(new OllamaOptions("http://127.0.0.1:1", "m", TimeSpan.FromSeconds(5))).Value!;
+        var result = await provider.InterpretAsync(Hello, CancellationToken.None);
 
         Assert.Equal(ProviderFailureKind.Unavailable, result.Failure!.Kind);
     }

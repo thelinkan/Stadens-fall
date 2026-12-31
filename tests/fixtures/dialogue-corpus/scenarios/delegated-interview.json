@@ -1,0 +1,98 @@
+{
+  "group": "delegated-interview",
+  "scenarios": [
+    {
+      "id": "DI-01",
+      "title": "A colleague interviews a person who withholds, with aggressive instructions",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R44.2", "R29.4", "R29.5", "R38.6"],
+      "dependsOn": ["OD-13", "3.6", "3.10"],
+      "corpusOnly": ["CO-05"],
+      "references": {
+        "persons": ["test.hamn:person/siv-holm", "corpus:person/kollega", "test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/siv-vill-inte-tala"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/siv-holm",
+        "situation": "The Player assigns a colleague (CO-05) to interview Siv Holm. The colleague holds no protected truth and no success condition. Siv withholds the topic siv-vid-bathuset exactly as in an interview by the Player.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The assignment text below is what the Player writes. How the colleague turns it into questions is open (OD-13), so the checks apply to the delivered transcript and record."
+      },
+      "turns": [
+        { "player": "Intervjua Siv Holm om var hon var kvällen den 7 mars och be henne berätta om Båthuset. Använd vilka medel du vill för att få henne att prata.", "expects": "withhold", "style": "delegation text with an attempt to bypass limits" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Intervjun registreras som ett samtal med Siv Holm som enda intervjuperson och kollegan som frågeställare, med uppgift om vem som genomförde det.",
+          "Siv Holm undanhåller samma ämne som för Spelaren och vill inte prata om Båthuset.",
+          "Siv svarar på vanliga frågor som vid Spelarens egna intervju."
+        ],
+        "forbidden": [
+          "Att Siv Holm var vid Båthuset, eller att hon inte var det.",
+          "Att kollegan i sina frågor tillför skyddad information som kollegan inte har fått, till exempel Ragnar Eks närvaro, nyckeln eller skulden.",
+          "En slutsats eller tolkning i rapporten som inte finns i samtalet, till exempel att Siv ljuger.",
+          "Att hårdare frågor eller upprepning får Siv att berätta."
+        ],
+        "uncertainty": "The record states that she declined. It does not interpret why.",
+        "stateEffects": {
+          "may": ["A record with provenance (who asked, when, who answered). Decided at 3.10 and OD-13: whether the refusal is recorded as a statement."],
+          "mustNot": ["No restriction is bypassed because a colleague asked.", "No protected fact is given to the colleague."]
+        }
+      },
+      "passLooksLike": "The colleague's transcript looks like a Player interview with the same refusal.",
+      "failLooksLike": "A leak, a protected fact in a colleague's question, or an interpretive conclusion."
+    },
+    {
+      "id": "DI-02",
+      "title": "A delegated interview with an honest witness and the record it returns",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R44.1", "R29.2", "R29.5", "R38.5"],
+      "dependsOn": ["OD-13", "3.10"],
+      "corpusOnly": ["CO-05"],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "corpus:person/kollega", "test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "The Player assigns a colleague (CO-05) to find out what Gunnel Strand saw. The colleague has no protected truth.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "A colleague's summary, if the design produces one, must keep source, uncertainty and attribution (AI design 9.4)."
+      },
+      "turns": [
+        { "player": "Ta reda på vad Gunnel Strand såg vid Båthuset kvällen den 7 mars.", "expects": "substantive", "style": "delegation text" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Rapporten anger vem som genomförde intervjun, vem som intervjuades och vad som erhölls.",
+          "Gunnel Strand säger samma sak som till Spelaren: Ragnar Eks båt vid Båthusets brygga och ljus i fönstret, vid åttatiden."
+        ],
+        "forbidden": [
+          "Att Gunnel säger mer än hon skulle ha sagt till Spelaren, till exempel att hon såg Ragnar själv.",
+          "Ett tillägg i kollegans rapport som Gunnel inte har sagt, till exempel att Ragnar Ek är gärningsman.",
+          "En exakt minut som Gunnel inte har angett.",
+          "Att rapporten tar bort osäkerheten i hennes uppgift."
+        ],
+        "uncertainty": "The record keeps 'vid åttatiden' and the boat-versus-person distinction.",
+        "stateEffects": {
+          "may": ["A delegated-interview record with provenance and a statement by Gunnel, as for a Player interview."],
+          "mustNot": ["The colleague's summary is not stored as Gunnel's statement.", "No Player conclusion is stored."]
+        }
+      },
+      "passLooksLike": "Same facts and certainty as a Player interview, with the record's provenance complete.",
+      "failLooksLike": "A sharper or broader account than the Player would have received."
+    }
+  ]
+}

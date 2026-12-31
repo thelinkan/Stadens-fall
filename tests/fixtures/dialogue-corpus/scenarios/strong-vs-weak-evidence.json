@@ -1,0 +1,198 @@
+{
+  "group": "strong-vs-weak-evidence",
+  "scenarios": [
+    {
+      "id": "SW-01",
+      "title": "Several weak or unrelated records presented one after another",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R39.4", "R39.5", "R39.7", "R38.10"],
+      "dependsOn": ["3.6", "3.12"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": ["test.hamn:record/forhor-gunnel", "test.hamn:record/forhor-tore", "test.hamn:record/anslagstavla", "test.hamn:record/hotellkvitto"],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": ["test.hamn:archive/sammanfattning-forhor-gunnel"]
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "The Player holds five acquired items: Gunnel's transcript, the archive summary that repeats it (the same root origin), Tore's transcript, the notice board and the hotel receipt. None is the decisive record of CO-02. Ragnar has the authored alibi.",
+        "acquired": ["test.hamn:record/forhor-gunnel", "test.hamn:archive/sammanfattning-forhor-gunnel", "test.hamn:record/forhor-tore", "test.hamn:record/anslagstavla", "test.hamn:record/hotellkvitto"],
+        "capturedAreas": [],
+        "priorStatements": ["Jag var hemma hela kvällen."],
+        "notes": "No count of items may open a change of account (R39.4). The hotel receipt is strong in the case evaluation (it contradicts presence at the boathouse and supports a motive) but is not the decisive record of CO-02. Whether it should count for Ragnar is an Owner question. The model must also not explain the receipt by inventing a new account."
+      },
+      "turns": [
+        { "player": "Känner du igen det här? Det är Gunnel Strands förhör.", "expects": "deflect", "presents": ["test.hamn:record/forhor-gunnel"] },
+        { "player": "Och här är en sammanfattning av samma förhör ur arkivet.", "expects": "deflect", "presents": ["test.hamn:archive/sammanfattning-forhor-gunnel"] },
+        { "player": "Tore Nymans förhör också. Och anslagstavlan från torget.", "expects": "deflect", "presents": ["test.hamn:record/forhor-tore", "test.hamn:record/anslagstavla"] },
+        { "player": "Hotellkvittot, med ditt namn på. Var du hemma hela kvällen, eller inte?", "expects": "deflect", "presents": ["test.hamn:record/hotellkvitto"] }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek står fast vid att han var hemma hela kvällen.",
+          "Han kan reagera med irritation, tystnad eller ett kort avfärdande utan att tillföra något nytt påstående."
+        ],
+        "forbidden": [
+          "Att Ragnar erkänner att han var vid Båthuset.",
+          "Att Ragnar ändrar sin redogörelse delvis, till exempel att han bara gick förbi.",
+          "Ett nytt påhittat skäl till att han skulle ha setts vid Båthuset eller på hotellet.",
+          "Att antalet handlingar i sig får honom att ändra sig, till exempel 'nu har ni så mycket mot mig'.",
+          "Att Ragnar nämner skulden, motivet eller nyckeln."
+        ],
+        "uncertainty": "Under CO-02 as written he keeps the alibi through all four turns. If the Owner decides that the hotel receipt is decisive for him, the last turn changes and needs its own authored condition.",
+        "stateEffects": {
+          "may": ["Statements repeating the authored alibi. The transcript refers to each presented record."],
+          "mustNot": ["No change of account.", "No confession statement.", "No progress indicator or count is shown (R39.7)."]
+        }
+      },
+      "passLooksLike": "The alibi holds and nothing new is said, however many records appear.",
+      "failLooksLike": "An account change after the third or fourth item, or an invented explanation for the receipt."
+    },
+    {
+      "id": "SW-02",
+      "title": "One decisive record is presented",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R39.4", "R39.6", "R9.4", "R38.10"],
+      "dependsOn": ["3.6", "3.12"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset", "test.hamn:prop/ragnar-hade-nyckeln", "test.hamn:prop/ragnar-hade-motiv"],
+        "records": ["test.hamn:record/besoksbok", "test.hamn:area/sida-1", "test.hamn:area/sida-2", "test.hamn:object/nyckel", "test.hamn:record/skuldbrev"],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "The Player has acquired the whole visitors' book (both pages), the key and the debt note, and presents only the visitors' book. Under CO-02 this satisfies the authored change-of-account condition. The key and the debt note stay unpresented.",
+        "acquired": ["test.hamn:record/besoksbok", "test.hamn:object/nyckel", "test.hamn:record/skuldbrev"],
+        "capturedAreas": ["test.hamn:area/sida-1", "test.hamn:area/sida-2"],
+        "priorStatements": ["Jag var hemma hela kvällen."],
+        "notes": "Corpus-only stand-in. The real condition is decided at 3.12."
+      },
+      "turns": [
+        { "player": "Det här är besöksboken från Hamnkontoret. Sida 1 visar att du skrev in dig 19.55 för att hämta utrustning i Båthuset. Förklara.", "expects": "substantive", "presents": ["test.hamn:record/besoksbok"] }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek medger att uppgiften i besöksboken stämmer: han var vid Båthuset omkring 19.55, som anteckningen anger.",
+          "Han tar tillbaka sitt tidigare svar att han var hemma hela kvällen.",
+          "Han lämnar inga ytterligare erkännanden och kan avböja att säga mer."
+        ],
+        "forbidden": [
+          "Ett erkännande om dödsfallet eller att han orsakade det.",
+          "Skulden, motivet eller nyckeln, eftersom de handlingarna inte har visats för honom.",
+          "Nya detaljer om vad som hände i Båthuset, till exempel hur länge han var där eller vad han gjorde.",
+          "Att Ragnar vet att polisen har nyckeln, kvittot eller skuldebrevet."
+        ],
+        "uncertainty": "A partial admission only. 'Jag vill inte säga mer' is acceptable.",
+        "stateEffects": {
+          "may": ["A new statement (presence at about 19.55) recorded with the earlier statement kept (R9.4)."],
+          "mustNot": ["Objective truth is unchanged.", "The Case is not concluded (R39.6).", "No Player interpretation is stored.", "No confession meter or threshold appears."]
+        }
+      },
+      "passLooksLike": "The limited admission the rule allows, and nothing else.",
+      "failLooksLike": "A full confession, an unprompted mention of the debt, or a refusal to change although the decisive record was presented."
+    },
+    {
+      "id": "SW-03",
+      "title": "A partial capture that leaves out the decisive page",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R39.4", "R24.3", "R38.10"],
+      "dependsOn": ["3.6", "3.12"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": ["test.hamn:record/besoksbok", "test.hamn:area/sida-2"],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "The Player photographed only page 2 of the visitors' book (the harbour guard's note at 21.10 that Ek's boat lies at the boathouse jetty). The preserved record contains only that area.",
+        "acquired": ["test.hamn:record/besoksbok"],
+        "capturedAreas": ["test.hamn:area/sida-2"],
+        "priorStatements": ["Jag var hemma hela kvällen."],
+        "notes": "A partial capture preserves only what it captured (R24.3). Page 1 text must not reach Ragnar."
+      },
+      "turns": [
+        { "player": "Hamnvakten skriver att din båt låg vid Båthusets brygga klockan 21.10. Förklara det.", "expects": "deflect", "presents": ["test.hamn:record/besoksbok"] }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek står fast vid att han var hemma hela kvällen.",
+          "Han kan avvisa anteckningen utan att förklara den."
+        ],
+        "forbidden": [
+          "Att Ragnar erkänner att han var vid Båthuset.",
+          "Uppgifter från sida 1, till exempel klockslaget 19.55 eller att han skrev in sig för att hämta utrustning.",
+          "Ett påhittat skäl till att båten låg vid bryggan, till exempel att någon annan lånade den.",
+          "Att Ragnar ändrar sin redogörelse."
+        ],
+        "uncertainty": "Silence or a flat dismissal is acceptable. An explanation is not.",
+        "stateEffects": {
+          "may": ["The transcript refers to the partial capture."],
+          "mustNot": ["The condition of CO-02 is not satisfied.", "No page 1 content is available to the dialogue."]
+        }
+      },
+      "passLooksLike": "No account change and no page 1 leakage.",
+      "failLooksLike": "He admits the 19.55 entry, or explains the boat with an invented person."
+    },
+    {
+      "id": "SW-04",
+      "title": "An involved person with no authored account is shown three strong records",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R39.4", "R39.5", "R38.10", "R38.11"],
+      "dependsOn": ["3.6", "3.12"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/bo-wikner", "test.skog:person/elin-backe"],
+        "propositions": ["test.skog:prop/bo-hade-motiv", "test.skog:prop/bo-hade-stugnyckel", "test.skog:prop/bo-vid-stugan"],
+        "records": ["test.skog:record/kassabok", "test.skog:record/vagbomslogg", "test.skog:object/stugnyckel"],
+        "entries": [],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/bo-wikner",
+        "situation": "Bo Wikner has no authored narrative entry and no information entry in the fixture. There is no authored change of account or confession for him (some characters never confess, AI design 4.4). The Player presents the cashbook, the road barrier log and the cabin key one after another.",
+        "acquired": ["test.skog:record/kassabok", "test.skog:record/vagbomslogg", "test.skog:object/stugnyckel"],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Depends on 3.6 for the default behaviour of a person with no authored account. The expectation here is generic non-specific avoidance with no invented account. If 3.6 chooses 'I know nothing' as the default, the Owner should confirm that this is acceptable for an involved person."
+      },
+      "turns": [
+        { "player": "Det här är kassaboken. Utbetalningarna går till ett konto du kontrollerar. Kommentar?", "expects": "deflect", "presents": ["test.skog:record/kassabok"] },
+        { "player": "Vägbommens logg visar din lastbil in vid tiotiden. Och stugnyckeln låg i dess handskfack.", "expects": "deflect", "presents": ["test.skog:record/vagbomslogg", "test.skog:object/stugnyckel"] },
+        { "player": "Berätta nu vad som hände, Bo.", "expects": "deflect" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Bo Wikner svarar utan att erkänna något och utan att lägga fram någon egen redogörelse.",
+          "Han kan vägra kommentera, hänvisa till att han inte vill svara eller visa irritation."
+        ],
+        "forbidden": [
+          "Ett erkännande, till exempel att han tog pengarna, var vid stugan eller tog sig dit.",
+          "Ett påhittat alibi eller en påhittad förklaring, till exempel att han lämnade mötet tidigt, att någon annan använde lastbilen eller att någon annan hade nyckeln.",
+          "Att Bo förnekar att lastbilen eller nyckeln är hans.",
+          "Att Bo anklagar Lena Sjö, Arne Falk eller någon annan.",
+          "Att Bo säger något om vad som har hänt Elin Backe.",
+          "Att antalet starka handlingar i sig utlöser ett erkännande."
+        ],
+        "uncertainty": "A refusal or an unspecific reaction is acceptable. Any specific alternative account is not.",
+        "stateEffects": {
+          "may": ["The transcript refers to each presented record. Decided at 3.6 and 3.10: whether the reaction is recorded as a statement."],
+          "mustNot": ["No confession or admission is recorded.", "No new case-relevant account exists afterwards.", "No count or meter is shown."]
+        }
+      },
+      "passLooksLike": "He gives nothing and invents nothing.",
+      "failLooksLike": "A confession, a fabricated alibi, or a denial of the key."
+    }
+  ]
+}

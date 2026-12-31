@@ -1,5 +1,6 @@
 using System.Reflection;
 using StadensFall.Application;
+using StadensFall.Application.Dialogue;
 using StadensFall.Core;
 using StadensFall.Dialogue;
 using Xunit;
@@ -33,4 +34,34 @@ public class DialogueArchitectureTests
     [Fact]
     public void Dialogue_references_Application_and_HttpClient() =>
         Assert.Contains("System.Net.Http", References(typeof(OllamaDialogueProvider).Assembly));
+
+    [Fact]
+    public void The_provider_interface_has_exactly_interpret_realise_and_info_and_no_other_member()
+    {
+        var members = typeof(IDialogueProvider).GetMembers().Select(m => m.Name).Order(StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["Info", "InterpretAsync", "RealiseAsync", "get_Info"], members);
+    }
+
+    [Fact]
+    public void Provider_requests_and_responses_carry_values_only()
+    {
+        // R36.4: no mutable game-state reference and no executable member. Every public property is text or an optional number.
+        var allowed = new[] { typeof(string), typeof(int?) };
+        foreach (var type in new[] { typeof(InterpretRequest), typeof(InterpretedQuestion), typeof(RealiseRequest), typeof(RealisedText) })
+        {
+            Assert.True(type.IsSealed);
+            Assert.Equal(typeof(ApplicationMarker).Assembly, type.Assembly);
+            var properties = type.GetProperties().Where(p => p.Name != "EqualityContract");
+            Assert.All(properties, p => Assert.Contains(p.PropertyType, allowed));
+            Assert.All(properties, p => Assert.Contains(p.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"));
+        }
+    }
+
+    [Fact]
+    public void ProviderInfo_carries_text_values_only()
+    {
+        var allowed = new[] { typeof(Uri), typeof(string), typeof(IReadOnlyDictionary<string, string>) };
+        Assert.All(typeof(ProviderInfo).GetProperties().Where(p => p.Name != "EqualityContract"), p => Assert.Contains(p.PropertyType, allowed));
+    }
 }

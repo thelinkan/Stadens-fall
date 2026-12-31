@@ -22,21 +22,29 @@ public class LocalInferenceIntegrationTests
 
         var endpoint = Environment.GetEnvironmentVariable("STADENSFALL_OLLAMA_ENDPOINT") ?? "http://localhost:11434";
         var model = Environment.GetEnvironmentVariable("STADENSFALL_OLLAMA_MODEL") ?? "qwen2.5:0.5b";
-        var provider = OllamaDialogueProvider.Create(new OllamaOptions(endpoint, model, TimeSpan.FromSeconds(120))).Value!;
+        using var provider = OllamaDialogueProvider.Create(new OllamaOptions(endpoint, model, TimeSpan.FromSeconds(120))).Value!;
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(150));
         var watch = Stopwatch.StartNew();
-        var result = await provider.GenerateAsync(new GenerateRequest("Say hello in one short sentence.", MaxTokens: 32), cts.Token);
+        var realised = await provider.RealiseAsync(new RealiseRequest("Say hello in one short sentence.", MaxTokens: 32), cts.Token);
+        watch.Stop();
+        var realiseMs = watch.ElapsedMilliseconds;
+
+        watch.Restart();
+        var interpreted = await provider.InterpretAsync(new InterpretRequest("Say hello in one short sentence.", MaxTokens: 32), cts.Token);
         watch.Stop();
 
-        var report = result.IsSuccess
-            ? $"model={model} latency_ms={watch.ElapsedMilliseconds} (indicative, one machine) text={result.Value!.Text}"
-            : $"model={model} latency_ms={watch.ElapsedMilliseconds} failure={result.Failure}";
+        // Plumbing check only (task 3.1): both operations reach the real local runtime and return text. No dialogue quality is assessed.
+        var report = $"model={model} realise_ms={realiseMs} interpret_ms={watch.ElapsedMilliseconds} (indicative, one machine) "
+            + (realised.IsSuccess ? $"realise_text={realised.Value!.Text} " : $"realise_failure={realised.Failure} ")
+            + (interpreted.IsSuccess ? $"interpret_text={interpreted.Value!.ModelOutput}" : $"interpret_failure={interpreted.Failure}");
         var path = Path.Combine(AppContext.BaseDirectory, "local-inference-result.txt");
         await File.WriteAllTextAsync(path, report, cts.Token);
         TestContext.Current.SendDiagnosticMessage(report);
 
-        Assert.True(result.IsSuccess, report);
-        Assert.False(string.IsNullOrWhiteSpace(result.Value!.Text), report);
+        Assert.True(realised.IsSuccess, report);
+        Assert.False(string.IsNullOrWhiteSpace(realised.Value!.Text), report);
+        Assert.True(interpreted.IsSuccess, report);
+        Assert.False(string.IsNullOrWhiteSpace(interpreted.Value!.ModelOutput), report);
     }
 }

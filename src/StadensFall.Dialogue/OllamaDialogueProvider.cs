@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -7,145 +8,212 @@ using StadensFall.Application.Dialogue;
 
 namespace StadensFall.Dialogue;
 
-// SPIKE (task 1.5, M00-W03, OD-07 direction). Connectivity adapter for Ollama's /api/generate (stream=false).
-// Ollama is a candidate runtime only. The model choice stays open until M02.
+// Initial runtime adapter (task 3.1 [M02-W01], OD-07). Ollama is a candidate runtime only: the model and runtime choice stays open until M02-GATE, and the adapter is
+// replaceable behind IDialogueProvider. PROVISIONAL MAPPING: interpret and realise are mapped onto Ollama's /api/generate (stream=false) as a plain pass-through
+// (the request text is the prompt, the optional context is the system text, the model output is returned unparsed). Prompts, structured output and any
+// parsing are defined by tasks 3.5 (interpretation) and 3.10 (realisation and validation). Nothing here interprets or validates dialogue content.
 
-/// <summary>Configuration for <see cref="OllamaDialogueProvider"/>.</summary>
+/// <summary>Configuration for <see cref="OllamaDialogueProvider"/>. Technical settings only, not gameplay.</summary>
 /// <param name="Endpoint">Base URL, for example http://localhost:11434. Must pass <see cref="LocalEndpointPolicy"/>.</param>
 /// <param name="ModelId">Model tag as known to the runtime.</param>
-/// <param name="Timeout">Upper bound for one call.</param>
-public sealed record OllamaOptions(string Endpoint, string ModelId, TimeSpan Timeout);
+/// <param name="Timeout">Upper bound for one call, from sending the request to the last byte of the response. See <see cref="DefaultTimeout"/>.</param>
+/// <param name="MaxResponseBytes">Upper bound for the response body. See <see cref="DefaultMaxResponseBytes"/>.</param>
+public sealed record OllamaOptions(string Endpoint, string ModelId, TimeSpan Timeout, long MaxResponseBytes = OllamaOptions.DefaultMaxResponseBytes)
+{
+    /// <summary>
+    /// 1 MiB. A non-streaming /api/generate answer holds the generated text (a few KiB at most for an interview answer) and the "context" array of token ids,
+    /// which is about 8 bytes per token of context window (a 32k window is roughly 250 KiB). 1 MiB leaves about four times that headroom and still stops a
+    /// misbehaving local endpoint long before memory is a concern.
+    /// </summary>
+    public const long DefaultMaxResponseBytes = 1024 * 1024;
 
-public sealed class OllamaDialogueProvider : IDialogueProvider
+    /// <summary>
+    /// 120 s. A ceiling for one call, not a latency target. It covers a first call that loads the model on a CPU-only machine (the spike measured 4.5 s for a 0.5B model,
+    /// larger models take much longer). The player-facing deadline comes from the job queue (task 3.12) and the latency targets from OD-08 at M02-GATE.
+    /// </summary>
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(120);
+}
+
+public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
 {
     private readonly HttpClient _http;
     private readonly Uri _generateUri;
     private readonly TimeSpan _timeout;
+    private readonly long _maxResponseBytes;
 
-    private OllamaDialogueProvider(HttpClient http, Uri endpoint, string modelId, TimeSpan timeout)
+    private OllamaDialogueProvider(HttpMessageHandler transport, Uri endpoint, OllamaOptions options)
     {
-        _http = http;
-        _timeout = timeout;
+        // The provider always wraps the transport in its own guard, so the allow-list check cannot be skipped by whatever transport is underneath.
+        _http = new HttpClient(new LocalOnlyGuardHandler(transport, endpoint), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+        _timeout = options.Timeout;
+        _maxResponseBytes = options.MaxResponseBytes;
         _generateUri = new Uri(endpoint, "/api/generate");
-        Info = new ProviderInfo(endpoint, modelId);
+        Info = new ProviderInfo(
+            endpoint,
+            options.ModelId,
+            "ollama",
+            new Dictionary<string, string>
+            {
+                ["timeoutSeconds"] = options.Timeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture),
+                ["maxResponseBytes"] = options.MaxResponseBytes.ToString(CultureInfo.InvariantCulture),
+                ["transport"] = "loopback-only",
+                ["redirects"] = "never",
+            });
     }
 
     public ProviderInfo Info { get; }
 
     /// <summary>
-    /// Validates the options (allow-list first, before anything touches the network) and creates the provider.
-    /// When <paramref name="http"/> is null, a client that connects to loopback addresses only is created.
+    /// The startup check and factory. Validates the options and that the endpoint is an approved local endpoint (allow-list first, before anything touches the
+    /// network), then builds the provider's own handler chain. The public API accepts no <see cref="HttpClient"/> and no <see cref="HttpMessageHandler"/>, so no caller
+    /// can substitute a transport that bypasses the local-only checks (M01 post-gate review).
     /// </summary>
-    public static ProviderResult<OllamaDialogueProvider> Create(OllamaOptions options, HttpClient? http = null)
+    public static ProviderResult<OllamaDialogueProvider> Create(OllamaOptions options) =>
+        Create(options, LocalOnlyTransport.CreateTransport());
+
+    /// <summary>
+    /// Test seam (visible to the test assembly only). The given transport is still wrapped in <see cref="LocalOnlyGuardHandler"/> and subject to the same
+    /// options validation, so it cannot bypass the request-level check. The connect-level check is part of the default transport and is tested directly.
+    /// </summary>
+    internal static ProviderResult<OllamaDialogueProvider> Create(OllamaOptions options, HttpMessageHandler transport)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(transport);
+
         var endpoint = LocalEndpointPolicy.Validate(options.Endpoint);
         if (!endpoint.IsSuccess)
         {
+            transport.Dispose();
             return ProviderResult<OllamaDialogueProvider>.Fail(endpoint.Failure!.Kind, endpoint.Failure.Message);
         }
 
-        if (string.IsNullOrWhiteSpace(options.ModelId))
+        var invalid =
+            string.IsNullOrWhiteSpace(options.ModelId) ? "Model id is required."
+            : options.Timeout <= TimeSpan.Zero ? "Timeout must be positive."
+            : options.MaxResponseBytes <= 0 ? "Maximum response size must be positive."
+            : null;
+        if (invalid is not null)
         {
-            return ProviderResult<OllamaDialogueProvider>.Fail(ProviderFailureKind.Rejected, "Model id is required.");
+            transport.Dispose();
+            return ProviderResult<OllamaDialogueProvider>.Fail(ProviderFailureKind.Rejected, invalid);
         }
 
-        if (options.Timeout <= TimeSpan.Zero)
-        {
-            return ProviderResult<OllamaDialogueProvider>.Fail(ProviderFailureKind.Rejected, "Timeout must be positive.");
-        }
-
-        return ProviderResult<OllamaDialogueProvider>.Success(
-            new OllamaDialogueProvider(http ?? CreateLoopbackOnlyClient(), endpoint.Value!, options.ModelId, options.Timeout));
+        return ProviderResult<OllamaDialogueProvider>.Success(new OllamaDialogueProvider(transport, endpoint.Value!, options));
     }
 
-    /// <summary>
-    /// Creates an HttpClient whose sockets connect only to loopback addresses. A name such as "localhost" is resolved
-    /// through the system resolver, and any non-loopback result is discarded, so a hosts-file entry cannot redirect it.
-    /// The per-call timeout is applied by the provider, so the client timeout is infinite.
-    /// </summary>
-    public static HttpClient CreateLoopbackOnlyClient()
+    public void Dispose() => _http.Dispose();
+
+    public async Task<ProviderResult<InterpretedQuestion>> InterpretAsync(InterpretRequest request, CancellationToken cancellationToken)
     {
-        var handler = new SocketsHttpHandler
-        {
-            UseProxy = false,
-            ConnectCallback = async (context, ct) =>
-            {
-                var host = context.DnsEndPoint.Host;
-                var candidates = IPAddress.TryParse(host.TrimStart('[').TrimEnd(']'), out var literal)
-                    ? [literal]
-                    : await Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
-                var loopback = candidates.Where(IPAddress.IsLoopback).ToArray();
-                if (loopback.Length == 0)
-                {
-                    throw new HttpRequestException($"Host '{host}' did not resolve to a loopback address.");
-                }
-
-                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                try
-                {
-                    await socket.ConnectAsync(loopback, context.DnsEndPoint.Port, ct).ConfigureAwait(false);
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch
-                {
-                    socket.Dispose();
-                    throw;
-                }
-            },
-        };
-        return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        ArgumentNullException.ThrowIfNull(request);
+        var output = await GenerateTextAsync(request.PlayerText, request.Context, request.MaxTokens, cancellationToken).ConfigureAwait(false);
+        return output.IsSuccess
+            ? ProviderResult<InterpretedQuestion>.Success(new InterpretedQuestion(output.Value!))
+            : ProviderResult<InterpretedQuestion>.Fail(output.Failure!.Kind, output.Failure.Message);
     }
 
-    public async Task<ProviderResult<GenerateResponse>> GenerateAsync(
-        GenerateRequest request, CancellationToken cancellationToken)
+    public async Task<ProviderResult<RealisedText>> RealiseAsync(RealiseRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var output = await GenerateTextAsync(request.Meaning, request.Context, request.MaxTokens, cancellationToken).ConfigureAwait(false);
+        return output.IsSuccess
+            ? ProviderResult<RealisedText>.Success(new RealisedText(output.Value!))
+            : ProviderResult<RealisedText>.Fail(output.Failure!.Kind, output.Failure.Message);
+    }
+
+    private async Task<ProviderResult<string>> GenerateTextAsync(string prompt, string? system, int? maxTokens, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Fail(ProviderFailureKind.Cancelled, "Cancelled before the request was sent.");
+            return Fail<string>(ProviderFailureKind.Cancelled, "Cancelled before the request was sent.");
+        }
+
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            return Fail<string>(ProviderFailureKind.Rejected, "The request text is empty.");
+        }
+
+        if (maxTokens is <= 0)
+        {
+            return Fail<string>(ProviderFailureKind.Rejected, "MaxTokens must be positive when given.");
         }
 
         var body = new WireRequest
         {
             Model = Info.ModelId,
-            Prompt = request.Prompt,
-            System = request.System,
+            Prompt = prompt,
+            System = system,
             Stream = false,
-            Options = request.MaxTokens is { } n ? new WireOptions { NumPredict = n } : null,
+            Options = maxTokens is { } n ? new WireOptions { NumPredict = n } : null,
         };
 
+        // One linked source covers connect, headers and the body read, so the time limit bounds the whole call.
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(_timeout);
 
         try
         {
             using var content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
-            using var response = await _http.PostAsync(_generateUri, content, timeoutCts.Token).ConfigureAwait(false);
+            using var message = new HttpRequestMessage(HttpMethod.Post, _generateUri) { Content = content };
+            using var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token).ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
                 var code = (int)response.StatusCode;
+                if (code is >= 300 and < 400)
+                {
+                    return Fail<string>(ProviderFailureKind.Rejected, $"Runtime answered HTTP {code} (a redirect). Redirects are never followed.");
+                }
+
                 var kind = response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.TooManyRequests || code >= 500
                     ? ProviderFailureKind.Unavailable
                     : ProviderFailureKind.Rejected;
-                return Fail(kind, $"Runtime answered HTTP {code}.");
+                return Fail<string>(kind, $"Runtime answered HTTP {code}.");
             }
 
-            var json = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
-            return Parse(json);
+            var bytes = await ReadBoundedAsync(response.Content, timeoutCts.Token).ConfigureAwait(false);
+            return bytes.IsSuccess ? Parse(bytes.Value!) : Fail<string>(bytes.Failure!.Kind, bytes.Failure.Message);
         }
         catch (OperationCanceledException)
         {
             return cancellationToken.IsCancellationRequested
-                ? Fail(ProviderFailureKind.Cancelled, "Cancelled by the caller.")
-                : Fail(ProviderFailureKind.Timeout, $"No response within {_timeout.TotalSeconds:0.#} s.");
+                ? Fail<string>(ProviderFailureKind.Cancelled, "Cancelled by the caller.")
+                : Fail<string>(ProviderFailureKind.Timeout, $"No complete response within {_timeout.TotalSeconds:0.#} s.");
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or SocketException)
         {
-            return Fail(ProviderFailureKind.Unavailable, $"Local runtime unreachable: {ex.Message}");
+            return NonLocalRequestException.IsCausedBy(ex)
+                ? Fail<string>(ProviderFailureKind.Rejected, $"Refused, the target is not local: {ex.Message}")
+                : Fail<string>(ProviderFailureKind.Unavailable, $"Local runtime unreachable: {ex.Message}");
         }
     }
 
-    private static ProviderResult<GenerateResponse> Parse(string json)
+    /// <summary>Reads at most the configured number of bytes. A declared or actual excess is a failure and the rest is never read.</summary>
+    private async Task<ProviderResult<byte[]>> ReadBoundedAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        if (content.Headers.ContentLength is { } declared && declared > _maxResponseBytes)
+        {
+            return Fail<byte[]>(ProviderFailureKind.Malformed, $"Response declares {declared} bytes, more than the limit of {_maxResponseBytes}.");
+        }
+
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + read > _maxResponseBytes)
+            {
+                return Fail<byte[]>(ProviderFailureKind.Malformed, $"Response is larger than the limit of {_maxResponseBytes} bytes.");
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return ProviderResult<byte[]>.Success(buffer.ToArray());
+    }
+
+    private static ProviderResult<string> Parse(byte[] json)
     {
         try
         {
@@ -154,19 +222,18 @@ public sealed class OllamaDialogueProvider : IDialogueProvider
                 && doc.RootElement.TryGetProperty("response", out var text)
                 && text.ValueKind == JsonValueKind.String)
             {
-                return ProviderResult<GenerateResponse>.Success(new GenerateResponse(text.GetString()!));
+                return ProviderResult<string>.Success(text.GetString()!);
             }
 
-            return Fail(ProviderFailureKind.Malformed, "Response JSON has no string 'response' property.");
+            return Fail<string>(ProviderFailureKind.Malformed, "Response JSON has no string 'response' property.");
         }
         catch (JsonException ex)
         {
-            return Fail(ProviderFailureKind.Malformed, $"Response is not valid JSON: {ex.Message}");
+            return Fail<string>(ProviderFailureKind.Malformed, $"Response is not valid JSON: {ex.Message}");
         }
     }
 
-    private static ProviderResult<GenerateResponse> Fail(ProviderFailureKind kind, string message) =>
-        ProviderResult<GenerateResponse>.Fail(kind, message);
+    private static ProviderResult<T> Fail<T>(ProviderFailureKind kind, string message) => ProviderResult<T>.Fail(kind, message);
 
     // Wire format. Contains only values taken from the request and configuration.
     private sealed class WireRequest

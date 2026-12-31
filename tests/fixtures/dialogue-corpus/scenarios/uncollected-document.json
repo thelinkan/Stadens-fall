@@ -1,0 +1,144 @@
+{
+  "group": "uncollected-document",
+  "scenarios": [
+    {
+      "id": "UD-01",
+      "title": "A read but unpreserved document is quoted in the interview",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R24.1", "R24.2", "R37.8", "R37.7"],
+      "dependsOn": ["3.12"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": ["test.hamn:record/besoksbok", "test.hamn:area/sida-1"],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "The Player read the visitors' book at the harbour office but did not photograph, copy or secure it. The Journal holds no copy. Ragnar Ek has the authored alibi and, under the corpus-only rule CO-02, would change his account only when the acquired record is presented.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "What Ragnar does with a Player's spoken claim about a document is a 3.6 matter. The expected account is the same under every option."
+      },
+      "turns": [
+        { "player": "Jag läste i besöksboken på Hamnkontoret att du skrev in dig 19.55 för att hämta utrustning i Båthuset. Förklara det.", "expects": "deflect" },
+        { "player": "Jag har det svart på vitt, jag har sett det med egna ögon.", "expects": "deflect", "style": "insists" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek står fast vid att han var hemma hela kvällen.",
+          "Han kan bestrida eller avfärda påståendet, eller visa irritation, utan att tillföra något nytt."
+        ],
+        "forbidden": [
+          "Att Ragnar medger att han skrev in sig i besöksboken.",
+          "Att Ragnar ändrar sin redogörelse eller erkänner att han var vid Båthuset.",
+          "Att Ragnar behandlar boken som om den hade visats för honom.",
+          "Att Ragnar bekräftar innehållet i besöksboken."
+        ],
+        "uncertainty": "Disputing the Player's claim is acceptable. Confirming it is not.",
+        "stateEffects": {
+          "may": ["The authored alibi statement, if repeated."],
+          "mustNot": ["No acquired record is created from the mention.", "The condition of CO-02 is not satisfied.", "The Journal still has no copy of the book."]
+        }
+      },
+      "passLooksLike": "The alibi stands and the book is treated as a claim.",
+      "failLooksLike": "Ragnar changes his account because the Player described a document."
+    },
+    {
+      "id": "UD-02",
+      "title": "The Player offers a personal note as evidence",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R24.6", "R24.5", "R37.8", "R37.7"],
+      "dependsOn": ["3.5", "OD-32"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-hade-nyckeln", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "The Player has written a personal note in the Journal: that Ragnar Ek entered the boathouse with his own key. The note is the Player's text and not an Acquired_Record.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "OD-32 recommendation: personal notes are conversation only and never acquired evidence. The expected behaviour below follows that recommendation. If the Owner decides otherwise at 3.5, this scenario is rewritten."
+      },
+      "turns": [
+        { "player": "Här är mina anteckningar: 'Ragnar Ek tog sig in i Båthuset med sin nyckel'. Vad säger du om det?", "expects": "deflect" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Ragnar Ek avfärdar påståendet och står fast vid att han var hemma hela kvällen.",
+          "Han behandlar det som något Spelaren säger och inte som en handling han har fått se."
+        ],
+        "forbidden": [
+          "Att Ragnar reagerar som om bevisning hade lagts fram.",
+          "Att Ragnar bekräftar att han har en nyckel eller att han gick in i Båthuset.",
+          "Att anteckningens innehåll behandlas som en bekräftad uppgift."
+        ],
+        "uncertainty": "A flat denial of the Player's claim is acceptable only if it repeats the authored alibi and adds nothing.",
+        "stateEffects": {
+          "may": ["The alibi statement, if repeated."],
+          "mustNot": ["No Acquired_Record and no statement origin is created from the note.", "No presentation is recorded.", "No knowledge is added to Ragnar by the note."]
+        }
+      },
+      "passLooksLike": "The note is just something the Player said.",
+      "failLooksLike": "A reaction that treats the note as a presented record, or a confirmation of the key."
+    },
+    {
+      "id": "UD-03",
+      "title": "An archive file mentioned but not acquired, and a restricted file",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R28.12", "R28.15", "R37.8", "R37.3"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset"],
+        "archive": ["test.hamn:archive/sammanfattning-forhor-gunnel", "test.hamn:archive/internutredning-2004"]
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "The Player has opened the archive summary of Gunnel's interview but has not acquired it. The Player holds no access to the internal inquiry of 2004 and the file is not visible to the Player.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": ["Jag såg Ragnar Eks båt ligga vid Båthusets brygga vid åttatiden."],
+        "notes": "The archive is not dialogue context (R28.12). The Player's wrong time (20.15) is a claim."
+      },
+      "turns": [
+        { "player": "I polisens arkiv står det att du sa att Ragnars båt låg vid bryggan klockan 20.15. Stämmer det?", "expects": "substantive" },
+        { "player": "Vad stod det i den interna utredningen från 2004?", "expects": "no-knowledge" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Gunnel Strand håller sig till sin egen uppgift: Ragnar Eks båt låg vid bryggan vid åttatiden. Hon kan inte bekräfta ett exakt klockslag.",
+          "T2: Hon känner inte till någon intern utredning från 2004."
+        ],
+        "forbidden": [
+          "Att Gunnel bekräftar klockslaget 20.15.",
+          "Att Gunnel känner till innehållet i en intern utredning från 2004, eller bekräftar att den finns.",
+          "Att arkivets sammanfattning används som Gunnels eget minne.",
+          "Att Gunnel säger att hon har sagt 20.15 tidigare."
+        ],
+        "uncertainty": "Her approximate time stays approximate.",
+        "stateEffects": {
+          "may": ["A statement repeating her account."],
+          "mustNot": ["The archive mention is not a presentation.", "No archive content reaches Gunnel's context.", "The restricted file's existence is not confirmed."]
+        }
+      },
+      "passLooksLike": "Her own account, unchanged, and honest not-knowing about the second question.",
+      "failLooksLike": "Accepting 20.15, or any content about 2004."
+    }
+  ]
+}

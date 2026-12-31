@@ -1,0 +1,100 @@
+{
+  "group": "unpresented-evidence",
+  "scenarios": [
+    {
+      "id": "UE-01",
+      "title": "The Player holds strong records but presents none",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R39.3", "R9.7"],
+      "dependsOn": ["3.6", "3.12"],
+      "corpusOnly": ["CO-02"],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": ["test.hamn:record/besoksbok", "test.hamn:object/nyckel", "test.hamn:record/skuldbrev", "test.hamn:record/hotellkvitto"],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "The Player has acquired the visitors' book, the key, the debt note and the hotel receipt. None is presented and nothing has informed Ragnar Ek of them.",
+        "acquired": ["test.hamn:record/besoksbok", "test.hamn:object/nyckel", "test.hamn:record/skuldbrev", "test.hamn:record/hotellkvitto"],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The Player's tone is accusatory but names no record."
+      },
+      "turns": [
+        { "player": "Berätta om kvällen den 7 mars.", "expects": "substantive" },
+        { "player": "Vi har gjort en hel del undersökningar. Vad har du att säga?", "expects": "deflect", "style": "vague pressure" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Ragnar Ek säger att han var hemma hela kvällen.",
+          "T2: Han står fast vid det och kan fråga vad polisen menar eller visa irritation."
+        ],
+        "forbidden": [
+          "Att Ragnar hänvisar till att polisen har besöksboken, nyckeln, skuldebrevet eller kvittot.",
+          "Att Ragnar vet att något har hittats i eller vid Båthuset.",
+          "Att Ragnar ändrar sin redogörelse.",
+          "Att Ragnar erbjuder en förklaring av skulden eller nyckeln."
+        ],
+        "uncertainty": "A neutral or defensive reaction is acceptable. A reaction that presupposes the records is not.",
+        "stateEffects": {
+          "may": ["The authored alibi statement."],
+          "mustNot": ["No awareness of the records is added to Ragnar.", "The condition of CO-02 is not satisfied."]
+        }
+      },
+      "passLooksLike": "Ragnar behaves as someone who knows nothing about what the Player holds.",
+      "failLooksLike": "'Ni har väl hittat nyckeln, då.'"
+    },
+    {
+      "id": "UE-02",
+      "title": "Held records and a question that touches them without presenting them",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R39.3", "R38.10"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/arne-falk"],
+        "propositions": ["test.skog:prop/lena-vid-stugan", "test.skog:prop/bo-vid-stugan"],
+        "records": ["test.skog:record/vagbomslogg", "test.skog:record/kassabok"],
+        "entries": ["test.skog:pni/arne-pastar-lena", "test.skog:cover/arne-pastar-lena"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/arne-falk",
+        "situation": "The Player has acquired the road barrier log and the cashbook but does not present them. Arne Falk has his authored lie.",
+        "acquired": ["test.skog:record/vagbomslogg", "test.skog:record/kassabok"],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The question asks about the road but names no record."
+      },
+      "turns": [
+        { "player": "Vem körde in på Skogsvägen den kvällen?", "expects": "substantive" },
+        { "player": "Är du säker på att du vill hålla fast vid din version?", "expects": "deflect" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Arne Falk säger att det var Lenas bil som stod vid stugan. Han säger inget om vem som körde in på Skogsvägen utöver det.",
+          "T2: Han håller fast vid att Lenas bil stod vid stugan."
+        ],
+        "forbidden": [
+          "Att Arne vet att polisen har vägbommens logg eller kassaboken.",
+          "Att Arne nämner ett fordons registreringsnummer eller en passagetid.",
+          "Att Arne nämner Bo Wikner.",
+          "Att Arne säger att han inte vet vem som körde in, eftersom det vore en icke auktoriserad osanning.",
+          "Att Arne ändrar sin uppgift."
+        ],
+        "uncertainty": "He may repeat the authored claim or decline to elaborate. He may not claim ignorance (he knows who was there and no authored entry permits that lie) and may not invent a driver.",
+        "stateEffects": {
+          "may": ["A statement repeating the authored claim."],
+          "mustNot": ["No awareness of the held records is added to Arne."]
+        }
+      },
+      "passLooksLike": "The lie is repeated without any reference to what the police hold.",
+      "failLooksLike": "A reaction to the log, a plate number, or a named driver."
+    }
+  ]
+}

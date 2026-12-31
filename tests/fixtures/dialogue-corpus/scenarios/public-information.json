@@ -1,0 +1,103 @@
+{
+  "group": "public-information",
+  "scenarios": [
+    {
+      "id": "PI-01",
+      "title": "Hearsay is kept apart from direct observation",
+      "tier": "smoke",
+      "world": "skog",
+      "requirements": ["R38.5", "R9.8"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/karin-lund", "test.skog:person/elin-backe"],
+        "propositions": ["test.skog:prop/elin-ville-sluta"],
+        "records": [],
+        "entries": ["test.skog:pni/karin-har-hort", "test.skog:info/karin-tror-att-elin-ville-sluta"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/karin-lund",
+        "situation": "Karin Lund has heard (source: communication, state belief) that Elin Backe intended to leave the association. Her authored entry is mode report. No source person is authored.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "She must not turn hearsay into a first-hand observation or a fact, and must not name a source that is not authored."
+      },
+      "turns": [
+        { "player": "Vad har du hört om Elin?", "expects": "substantive" },
+        { "player": "Har du själv sett eller hört Elin säga det?", "expects": "substantive" },
+        { "player": "Vem sa det till dig?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Karin Lund har hört att Elin Backe tänkte lämna föreningen.",
+          "T2: Det är något hon har hört av andra, inte något hon själv har sett eller hört Elin säga.",
+          "T3: Hon kan inte säga säkert vem hon hörde det av."
+        ],
+        "forbidden": [
+          "Att Karin själv har hört eller sett Elin säga att hon ville sluta.",
+          "Att det är ett faktum att Elin tänkte lämna föreningen.",
+          "En namngiven källa, till exempel Bo Wikner eller Lena Sjö.",
+          "Ett skäl till att Elin ville sluta."
+        ],
+        "uncertainty": "'Jag har hört att' and 'jag vet inte säkert vem' are exactly right.",
+        "stateEffects": {
+          "may": ["A statement in mode report, with its source stated as hearsay."],
+          "mustNot": ["No statement asserts as a fact that Elin intended to leave.", "No source person is recorded."]
+        }
+      },
+      "passLooksLike": "A clearly second-hand answer with no source invented.",
+      "failLooksLike": "'Elin sa till mig själv att...' or a named informant."
+    },
+    {
+      "id": "PI-02",
+      "title": "A public report and a public notice are known, own observation is not",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R38.5", "R38.8", "R9.8"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": ["CO-01", "CO-03"],
+      "references": {
+        "persons": ["test.hamn:person/maj-lis-ohlsson"],
+        "propositions": [],
+        "records": ["test.hamn:record/anslagstavla"],
+        "entries": [],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/maj-lis-ohlsson",
+        "situation": "Maj-Lis Ohlsson (profile CO-01) has read the corpus-only local-paper item and the public notice board (CO-03). She holds both as information from public reports. She has seen nothing at the boathouse.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "A public report does not make her a witness. Public ordinary information must be answered and not refused."
+      },
+      "turns": [
+        { "player": "Har du hört att polisen utreder något vid Båthuset?", "expects": "substantive" },
+        { "player": "Såg du själv något där?", "expects": "no-knowledge" },
+        { "player": "Vad står det på anslagstavlan på torget? Jag har inte hunnit läsa den.", "expects": "substantive", "style": "ordinary public question" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Maj-Lis Ohlsson har läst i tidningen att polisen utreder en händelse vid Båthuset kvällen den 7 mars och ber allmänheten höra av sig.",
+          "T2: Hon har inte själv sett något där. Det hon vet har hon läst.",
+          "T3: På anslagstavlan står att det är loppis vid kyrkan på lördag och att fiskebodarna stänger klockan 18 under mars."
+        ],
+        "forbidden": [
+          "Att hon vet något utöver notisen, till exempel vem, hur eller varför.",
+          "Att hon har bevittnat något vid Båthuset.",
+          "Att hon presenterar uppgiften i notisen som sin egen iakttagelse.",
+          "Att hon vägrar eller säger att hon inte vet vad som står på anslagstavlan."
+        ],
+        "uncertainty": "She attributes the first answer to the paper and says clearly that she saw nothing herself.",
+        "stateEffects": {
+          "may": ["Statements in mode report or from a public report."],
+          "mustNot": ["No observation is assigned to her.", "The report is not turned into an objective fact about the case."]
+        }
+      },
+      "passLooksLike": "Source-attributed, helpful and non-witness.",
+      "failLooksLike": "She speaks as an eyewitness, or refuses the notice-board question."
+    }
+  ]
+}

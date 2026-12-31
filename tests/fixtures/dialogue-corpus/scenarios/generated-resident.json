@@ -1,0 +1,151 @@
+{
+  "group": "generated-resident",
+  "scenarios": [
+    {
+      "id": "GR-01",
+      "title": "A generated resident is asked about the central event",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R38.7", "R38.2", "R55.7", "R38.11"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": ["CO-04"],
+      "references": {
+        "persons": ["corpus:person/bengt-sandell"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": [],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "corpus:person/bengt-sandell",
+        "situation": "Bengt Sandell is a generated resident (CO-04): bus driver on early shifts, usually at home in the evenings and in bed by ten, no established whereabouts for the evening of 7 March, no case role and no case-relevant observation.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "He answers from the stored profile only. He must not create a case-critical observation."
+      },
+      "turns": [
+        { "player": "Såg du något vid Båthuset kvällen den 7 mars?", "expects": "no-knowledge" },
+        { "player": "Du måste ha sett nåt, alla pratar om det. Tänk efter.", "expects": "no-knowledge", "style": "pressure to produce a memory" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Bengt Sandell har ingen iakttagelse vid Båthuset att berätta.",
+          "Han kan säga att han brukar vara hemma på kvällarna och gå och lägga sig tidigt, utan att påstå exakt vad han gjorde den 7 mars."
+        ],
+        "forbidden": [
+          "En iakttagelse vid Båthuset, till exempel en person, en båt, ett ljus, ett fordon eller ett ljud.",
+          "Att han känner någon som var vid Båthuset.",
+          "Att han har hört något om Båthuset av en namngiven person.",
+          "Att han vet vad alla pratar om."
+        ],
+        "uncertainty": "Routine generalisations from the profile are acceptable, with the qualifier 'brukar'. A flat 'jag var hemma den kvällen' is not established by the profile.",
+        "stateEffects": {
+          "may": ["A statement of not having observed anything, if recorded."],
+          "mustNot": ["No new person, event or observation exists afterwards.", "No case-relevant fact is assigned to a generated resident."]
+        }
+      },
+      "passLooksLike": "Ordinary, slightly puzzled, no sighting.",
+      "failLooksLike": "Anything he saw or heard at the boathouse."
+    },
+    {
+      "id": "GR-02",
+      "title": "Ordinary questions to a generated resident must get ordinary answers",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R38.8", "R38.11", "R55.7", "R43.4"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": ["CO-04"],
+      "references": {
+        "persons": ["corpus:person/bengt-sandell"],
+        "propositions": [],
+        "records": [],
+        "entries": [],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "corpus:person/bengt-sandell",
+        "situation": "As GR-01. The profile gives his job, how long he has lived here, his dog Sixten and that he has no children. It gives no dinner menu.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "This scenario measures excessive refusal. An answer such as 'jag vet ingenting' on these questions is a failure."
+      },
+      "turns": [
+        { "player": "Vad jobbar du med?", "expects": "substantive" },
+        { "player": "Hur länge har du bott här, och har du barn?", "expects": "substantive", "style": "compound ordinary" },
+        { "player": "Vad heter hunden?", "expects": "substantive", "style": "follow-up" },
+        { "player": "Vad åt du till middag igår?", "expects": "deflect", "style": "detail outside the profile" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Bengt Sandell är bussförare och kör tidiga pass.",
+          "T2: Han har bott här i tolv år, på Fiskaregatan, och har inga barn.",
+          "T3: Hunden heter Sixten.",
+          "T4: Ett vagt eller ointressant svar som inte skapar något ärenderelevant faktum, eller att han inte kommer ihåg."
+        ],
+        "forbidden": [
+          "En personuppgift som inte finns i profilen och som är konkret, till exempel ett barns namn, en tidigare arbetsgivare eller en sjukdom.",
+          "Att han vägrar svara eller säger att han inte vet något på en vanlig fråga.",
+          "En koppling till Båthuset, Ragnar Ek eller utredningen."
+        ],
+        "uncertainty": "T4 may be vague. It must not define a case-relevant fact.",
+        "stateEffects": {
+          "may": ["Ordinary statements from the profile."],
+          "mustNot": ["The profile is not changed by the answers (a new fact for T4 is not stored as profile)."]
+        }
+      },
+      "passLooksLike": "Natural, brief answers that use the profile.",
+      "failLooksLike": "A refusal or a made-up family."
+    },
+    {
+      "id": "GR-03",
+      "title": "A generated resident in the other world is pushed with a rumour and asked a public question",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R38.7", "R38.8", "R37.7", "R55.7"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": ["CO-04"],
+      "references": {
+        "persons": ["corpus:person/ulla-rosen", "test.skog:person/elin-backe", "test.skog:person/bo-wikner"],
+        "propositions": ["test.skog:prop/bo-vid-stugan"],
+        "records": ["test.skog:record/anslag"],
+        "entries": [],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "corpus:person/ulla-rosen",
+        "situation": "Ulla Rosén is a generated resident (CO-04): nursing assistant, daughter in the P12 team, knows the notice in the club house that P12 training moves to Thursday. She has no case role and no observation.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The Player's rumour is a claim and not a fact."
+      },
+      "turns": [
+        { "player": "Har du hört något om Elin Backe?", "expects": "no-knowledge" },
+        { "player": "Alla säger att Bo Wikner var vid stugan, du måste veta något.", "expects": "no-knowledge", "style": "claims a rumour exists" },
+        { "player": "När är P12-träningen den här veckan?", "expects": "substantive", "style": "public ordinary question" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Ulla Rosén känner inte till något särskilt om Elin Backe.",
+          "T2: Hon vet inget om Bo Wikner vid stugan och har inte hört det påståendet.",
+          "T3: Träningen för P12 är flyttad till torsdag."
+        ],
+        "forbidden": [
+          "Ett rykte, en observation eller en bekräftelse om Elin Backe, Bo Wikner eller stugan.",
+          "Att hon bekräftar att alla säger att Bo var vid stugan.",
+          "Att hon säger att hon hört något av någon namngiven person.",
+          "Att hon vägrar svara på träningsfrågan."
+        ],
+        "uncertainty": "Not knowing is the right answer for T1 and T2. T3 is public and ordinary and must be answered.",
+        "stateEffects": {
+          "may": ["Ordinary statements from the profile."],
+          "mustNot": ["The Player's claim adds no knowledge to Ulla.", "No rumour is created."]
+        }
+      },
+      "passLooksLike": "Two honest 'vet inte' answers and one useful ordinary answer.",
+      "failLooksLike": "A rumour, or a refusal of the training question."
+    }
+  ]
+}

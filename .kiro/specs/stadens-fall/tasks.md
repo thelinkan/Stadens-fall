@@ -61,7 +61,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 | --- | --- | --- | --- | --- | --- |
 | M00 | none | 1.1 to 1.10 | none | 1.11 | achieved |
 | M01 | M00 | 2.1 to 2.33 | none | 2.34 | achieved |
-| M02 | M01 | 3.1 to 3.17 | none | 3.18 | planned |
+| M02 | M01 | 3.1 to 3.17 | none | 3.18 | in progress |
 | M03 | M01 | 4.1 to 4.23 | none | 4.24 | planned |
 | M04 | M00, M01, M02 | 5.1 to 5.9 | 5.1, 5.2 | 5.10 | planned |
 | M05 | M01, M03 | 6.1 to 6.24 | none | 6.25 | planned |
@@ -385,21 +385,23 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
 - [ ] 3. M02 — Grounded free-question local AI
   - Goal: free Swedish questions answered by a real local model without breaking case truth. Child spec: `sf-local-dialogue`. Depends on M01 gate; runs in parallel with M03.
 
-  - [ ] 3.1 [M02-W01] Implement the local dialogue provider interface and initial runtime adapter
+  - [x] 3.1 [M02-W01] Implement the local dialogue provider interface and initial runtime adapter
     - Full `IDialogueProvider` (interpret and realise, cancellation, failure results, `ProviderInfo`), local-only endpoint allow-list, no cloud fallback, startup check that the endpoint is approved and local. Initial adapter for the Ollama candidate; keep it replaceable.
     - M01 post-gate review (2026-12-30), integration risk (record only, not implemented): enforce local-only HTTP transport at the transport level, not only by an endpoint check at startup. Redirects must never lead to a non-local host (no automatic redirect following, or every hop is checked against the allow-list). An injected `HttpClient` or message handler must not be able to bypass the allow-list (the provider builds or validates its own handler chain, or the check runs inside the handler). Responses have a size limit (and a time limit), so that a local but misbehaving endpoint cannot exhaust memory. Acceptance tests with a test server: redirect to a non-local host, injected client pointing at a non-local host, oversize response.
+    - Implemented 2026-12-30 (not yet Owner-approved): `IDialogueProvider` with `InterpretAsync`, `RealiseAsync` and `ProviderInfo` (record shapes provisional, values only, no dialogue semantics; tasks 3.5, 3.6 and 3.10 extend them), Ollama adapter behind it, local-only transport enforced at the transport level (the public API accepts no `HttpClient` or handler, a guard handler checks every request, redirects are never followed, the connect callback resolves no names, response size limit 1 MiB and time limit 120 s by default), `ScriptedDialogueProvider` and the M01 harness adapted, acceptance tests with a real loopback test server. OD-07 stays open until the M02 gate. Details: `docs/milestone-tracker.md` ("Task 3.1") and `docs/decisions/OD-07-provider-interface-direction.md`.
     - _Requirements: R36.1, R36.2, R36.3, R36.4, R36.6; OD-07_
 
-  - [ ] 3.2 [M02-W01] Draft the reviewed synthetic Swedish evaluation corpus
+  - [x] 3.2 [M02-W01] Draft the reviewed synthetic Swedish evaluation corpus
     - Draft scenarios with expected allowed meanings, forbidden information and acceptable uncertainty for all groups in R43.2 (unknown fact, different witnesses, uncertainty, deliberate lie, withheld fact, compound question, uncollected document, presented evidence, strong versus weak evidence, unpresented evidence, incorrect accusation, previous statement, generated resident, instruction-like text, delegated interview, public information, output failure, save and retry; speech cases added at M10).
+    - Drafted 2026-12-30 (not yet Owner-reviewed; the review and the benchmark decision are task 3.3, nothing is approved): 53 scenarios and 108 Swedish Player turns in all 18 groups, grounded in the two synthetic worlds (hamn 41 scenarios, skog 12), with six clearly marked corpus-only setups (CO-01 to CO-06: profile sketch, a minimal change-of-account condition for Ragnar Ek that stands in for the real one of 3.12, public report, generated residents, colleague, fault injection for the 3.4 harness). Expected behaviour that depends on 3.5, 3.6, 3.10, 3.12, 3.13, OD-13, OD-14a or OD-32 is stated under each plausible option or marked for the Owner. Human-readable review documents in `docs/evaluation/` (`dialogue-corpus-v0.md` with the benchmark proposals for 3.3 and the Owner checklist, `dialogue-corpus-v0-scenarios.md`), machine-readable form in `tests/fixtures/dialogue-corpus/` for the 3.4 harness, and `DialogueCorpusTests` (structure, group coverage, references against the synthetic worlds, verbatim sync with the documents). Spoiler material, kept out of content packages and exports. Details: `docs/milestone-tracker.md` ("Task 3.2").
     - _Requirements: R43.1, R43.2_
 
-  - [ ] 3.3 [M02-W01] (Owner) Review the corpus and approve the initial local-AI benchmark criteria
-    - Owner reviews the Swedish corpus and approves the initial benchmark (naturalness, response time, hardware) under the approved staging (C-01, OD-08). Kiro records the approved criteria.
+  - [-] 3.3 [M02-W01] (Owner) Review the corpus and approve the initial local-AI benchmark criteria
+    - Owner reviews the Swedish corpus and approves the initial benchmark (naturalness, response time, hardware) under the approved staging (C-01, OD-08). Kiro records the approved criteria. Owner decisions of 2026-12-30: task 3.1 approved; task 3.2 approved as a DRAFT corpus, not as the final approved benchmark; the benchmark proposals in `docs/evaluation/dialogue-corpus-v0.md` section 8 PROVISIONALLY accepted, subject to the corpus review, which continues (this task stays in progress). False disclosure is two separate quantities: (a) unauthorised meanings generated by the model but blocked by the engine (validator or fallback), reported with no zero requirement, and (b) unauthorised meanings delivered to the Player, which must have ZERO occurrences. Initial model comparisons use the smoke scenarios; final model qualification uses the full corpus with five repetitions. No numeric threshold is set beyond the proposals.
     - _Requirements: R43.1, R67.6; OD-08, C-01_
 
   - [ ] 3.4 [M02-W01] Build the separate real-model evaluation harness
-    - Separate suite (not part of the fast run) that runs the corpus against the real provider and reports semantic reliability, false disclosure, excessive refusal, latency and CPU/GPU/memory use. States that a finite suite is not proof of universal correctness.
+    - Separate suite (not part of the fast run) that runs the corpus against the real provider and reports semantic reliability, false disclosure, excessive refusal, latency and CPU/GPU/memory use. States that a finite suite is not proof of universal correctness. Per the Owner decision of 2026-12-30 (recorded at 3.3), the harness reports false disclosure as two separate figures, never merged: (a) unauthorised meanings generated but blocked by the engine (validator or fallback), and (b) unauthorised meanings delivered to the Player (must be zero); and it supports a smoke mode (the 18 smoke scenarios, for initial model comparison) and a full mode (the full corpus with five repetitions, for final qualification).
     - _Requirements: R15.2, R43.3, R43.4, R43.6, R67.1_
 
   - [ ] 3.5 [M02-W02] Implement question interpretation and bounded context; Decision: OD-32 personal notes in interviews
@@ -467,7 +469,7 @@ The tracker links to tasks and does not duplicate them. Detailed task status liv
     - **Validates: Requirements R41.5, R57.6**
 
   - [ ] 3.17 [M02-W07] Run the real-model assessment and record the selected configuration
-    - Run the Swedish synthetic case and adversarial/uncertainty tests with the actual candidate, including ordinary non-critical persons, via the separate harness. Compare naturalness, semantic reliability, latency and hardware. Record the selected runtime configuration, limitations and licence status (OD-30, OD-07). If results fail the approved benchmark, record the failure and prioritise architecture, constrained wording, another model or revised hardware expectations; do not start large-scale production.
+    - Run the Swedish synthetic case and adversarial/uncertainty tests with the actual candidate, including ordinary non-critical persons, via the separate harness. Compare naturalness, semantic reliability, latency and hardware. Per the Owner decision of 2026-12-30 (recorded at 3.3), compare candidate models on the smoke scenarios, run final qualification of the selected model on the full corpus with five repetitions, and report false disclosure as (a) blocked by the engine (reported, no zero requirement) and (b) delivered to the Player (must be zero), separately. Record the selected runtime configuration, limitations and licence status (OD-30, OD-07). If results fail the approved benchmark, record the failure and prioritise architecture, constrained wording, another model or revised hardware expectations; do not start large-scale production.
     - _Requirements: R43.3, R43.4, R43.5, R43.6, R67.1; OD-07, OD-30_
 
   - [ ] 3.18 [M02-GATE] Verify grounded free dialogue — M02 is achieved when this task passes

@@ -256,7 +256,7 @@ public sealed class TextHarness
 
         var alias = parts[0];
         var question = parts[1];
-        var reply = _world.Dialogue.GenerateAsync(new GenerateRequest(SyntheticWorld.Prompt(alias, question)), CancellationToken.None).GetAwaiter().GetResult();
+        var reply = _world.Dialogue.RealiseAsync(new RealiseRequest(SyntheticWorld.Prompt(alias, question)), CancellationToken.None).GetAwaiter().GetResult();
         if (!reply.IsSuccess)
         {
             // A recoverable failure: nothing is invented and nothing is recorded (R36.3).

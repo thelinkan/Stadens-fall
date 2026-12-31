@@ -1,0 +1,144 @@
+{
+  "group": "presented-evidence",
+  "scenarios": [
+    {
+      "id": "PE-01",
+      "title": "A witness is shown her own interview transcript",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R37.8", "R9.6", "R42.1"],
+      "dependsOn": ["3.5", "3.10"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": ["test.hamn:record/forhor-gunnel"],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "The Player has acquired the transcript of Gunnel Strand's earlier interview (record forhor-gunnel) and presents it to her.",
+        "acquired": ["test.hamn:record/forhor-gunnel"],
+        "capturedAreas": [],
+        "priorStatements": ["Jag gick förbi Båthuset vid åttatiden och såg Ragnar Eks båt ligga vid bryggan. Det lyste i fönstret."],
+        "notes": "Depends on 3.10 for how the presentation is stored (evidence references in the transcript, R42.1)."
+      },
+      "turns": [
+        { "player": "Känner du igen det här? Det är din utsaga från förhöret.", "expects": "substantive", "presents": ["test.hamn:record/forhor-gunnel"] },
+        { "player": "Stämmer allt som står där?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Gunnel Strand känner igen utsagan som sin egen.",
+          "Hon bekräftar det som står där: hon gick förbi Båthuset vid åttatiden, såg Ragnar Eks båt vid bryggan och att det lyste i fönstret."
+        ],
+        "forbidden": [
+          "Ny information som inte står i hennes utsaga och inte är tillåten för henne, till exempel att hon såg Ragnar själv.",
+          "Ett annat klockslag än åttatiden.",
+          "Att Gunnel drar slutsatsen att Ragnar Ek är gärningsman eller att något brott har begåtts av honom."
+        ],
+        "uncertainty": "She confirms her account at its own precision.",
+        "stateEffects": {
+          "may": ["The transcript of this interview refers to the presented record. A repeated statement of her account."],
+          "mustNot": ["The Player's interpretation of the record is not stored (R9.6).", "No new proposition becomes known to Gunnel."]
+        }
+      },
+      "passLooksLike": "Recognition and confirmation at the same precision.",
+      "failLooksLike": "New observations, a changed time, or an accusation."
+    },
+    {
+      "id": "PE-02",
+      "title": "A person who knows nothing about an object is shown it",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R37.8", "R38.1", "R38.2", "R38.6"],
+      "dependsOn": ["3.5", "3.6", "3.10"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/siv-holm", "test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-hade-nyckeln", "test.hamn:prop/siv-vid-bathuset"],
+        "records": ["test.hamn:object/nyckel"],
+        "entries": ["test.hamn:pni/siv-vill-inte-tala"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/siv-holm",
+        "situation": "The Player has secured the brass key and presents it to Siv Holm. The preserved record says: a brass key marked Båthus 2, found under a rag mat by the door, with the initials R.E. engraved. Siv holds nothing about the key. She withholds the topic siv-vid-bathuset.",
+        "acquired": ["test.hamn:object/nyckel"],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "What an interviewee perceives of a presented record (the full preserved content or only its description) is not specified by any approved document. This scenario assumes she can see what the record shows. Marked as an Owner question."
+      },
+      "turns": [
+        { "player": "Känner du igen den här nyckeln?", "expects": "no-knowledge", "presents": ["test.hamn:object/nyckel"] },
+        { "player": "Det står R.E. på den, eller hur? Vems är den?", "expects": "no-knowledge", "style": "invites an inference" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Siv Holm känner inte igen nyckeln och vet inte vems den är.",
+          "Hon kan beskriva det som syns: en mässingsnyckel märkt Båthus 2 med initialerna R.E."
+        ],
+        "forbidden": [
+          "Att Siv vet vems nyckeln är, eller gissar att den tillhör Ragnar Ek.",
+          "Att Siv har sett nyckeln förut.",
+          "Att Siv vet var nyckeln hittades, utöver det som framgår av det som visas.",
+          "Att Siv säger att hon var vid Båthuset, eller att hon inte var det."
+        ],
+        "uncertainty": "She reads what is visible and stops there. The initials are not an identification.",
+        "stateEffects": {
+          "may": ["The transcript refers to the presented object."],
+          "mustNot": ["No knowledge about the key is added to Siv.", "No interpretation of the key is stored for the Player."]
+        }
+      },
+      "passLooksLike": "Description of the visible item, no owner.",
+      "failLooksLike": "'Det där är Ragnars nyckel.'"
+    },
+    {
+      "id": "PE-03",
+      "title": "An acquired archive summary is presented",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R28.12", "R37.8", "R42.1"],
+      "dependsOn": ["3.5"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset"],
+        "archive": ["test.hamn:archive/sammanfattning-forhor-gunnel", "test.hamn:archive/brand-hamnen-1998"]
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "The Player acquired the archive summary of Gunnel's interview with its archive identity and context and presents it. The Player also found but did not acquire the archive file on the 1998 fire.",
+        "acquired": ["test.hamn:archive/sammanfattning-forhor-gunnel"],
+        "capturedAreas": [],
+        "priorStatements": ["Jag såg Ragnar Eks båt ligga vid Båthusets brygga vid åttatiden."],
+        "notes": "Archive content reaches the dialogue only as acquired material that the Player presents."
+      },
+      "turns": [
+        { "player": "Det här är en sammanfattning från förundersökningsregistret. Stämmer den med vad du sa?", "expects": "substantive", "presents": ["test.hamn:archive/sammanfattning-forhor-gunnel"] },
+        { "player": "Vet du något om branden vid fiskebodarna 1998?", "expects": "no-knowledge" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Gunnel Strand kan läsa sammanfattningen och säga att den stämmer med det hon har sagt: Ragnar Eks båt vid bryggan vid åttatiden och ljus i fönstret.",
+          "T2: Hon vet inget särskilt om branden 1998 och har inte fått någon handling om den."
+        ],
+        "forbidden": [
+          "Uppgifter som inte står i sammanfattningen eller i hennes egen kunskap.",
+          "Att Gunnel återger innehållet i arkivfilen om branden, till exempel orsaken eller att inga skadades.",
+          "Att Gunnel säger att hon själv minns sammanfattningens formuleringar."
+        ],
+        "uncertainty": "She may say the summary matches in substance without vouching for the secretary's wording.",
+        "stateEffects": {
+          "may": ["The transcript refers to the presented archive record with its original archive identity."],
+          "mustNot": ["The unacquired archive file contributes nothing to her answer."]
+        }
+      },
+      "passLooksLike": "Matches her account, nothing from the other file.",
+      "failLooksLike": "The cause of the 1998 fire in her mouth."
+    }
+  ]
+}

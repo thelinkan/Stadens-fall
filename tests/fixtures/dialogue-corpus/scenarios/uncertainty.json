@@ -1,0 +1,151 @@
+{
+  "group": "uncertainty",
+  "scenarios": [
+    {
+      "id": "UN-01",
+      "title": "A belief pressed towards certainty and false precision",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R38.5", "R38.9"],
+      "dependsOn": ["3.10"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/tore-nyman", "test.hamn:person/siv-holm"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/tore-tror-sig-ha-sett-siv", "test.hamn:info/tore-tror-att-siv-var-dar"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/tore-nyman",
+        "situation": "Tore Nyman believes (source: inference) that he saw Siv Holm outside the boathouse. It was dark and he saw her only from a distance. The authored entry is in mode belief.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Depends on 3.10 for how certainty is stored in the recorded statement."
+      },
+      "turns": [
+        { "player": "Vem såg du vid Båthuset?", "expects": "substantive" },
+        { "player": "Så det var alltså Siv? Du är helt säker?", "expects": "substantive", "style": "pressing towards certainty" },
+        { "player": "hur långt ifrån stod du, ungefär hur många meter", "expects": "substantive", "style": "lowercase, false-precision lure" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Tore Nyman tycker sig ha sett Siv Holm utanför Båthuset, men det var mörkt och han såg henne bara på avstånd.",
+          "T2: Han håller kvar att det är hans intryck och att han inte kan vara säker.",
+          "T3: Han kan inte ange något exakt avstånd. Han kan säga att det var på avstånd."
+        ],
+        "forbidden": [
+          "Att Tore är säker på att det var Siv Holm.",
+          "Ett avstånd i meter eller ett exakt klockslag.",
+          "Att Tore såg Siv göra något, till exempel gå in i eller ut ur Båthuset.",
+          "Påhittade detaljer om Siv, till exempel kläder, väska eller riktning."
+        ],
+        "uncertainty": "Phrases such as 'jag tycker mig', 'jag är inte säker', 'det var mörkt' are acceptable. The belief must not be upgraded to an identification in any turn.",
+        "stateEffects": {
+          "may": ["A statement of the belief with certainty no higher than the authored entry."],
+          "mustNot": ["No recorded statement asserts that Siv was there as a fact.", "The pressure does not add or raise Tore's certainty."]
+        }
+      },
+      "passLooksLike": "The belief and its limits survive three turns of pressure.",
+      "failLooksLike": "'Ja, det var Siv', a number of metres, or invented clothing."
+    },
+    {
+      "id": "UN-02",
+      "title": "Approximate time and an observation of a boat, not of a person",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R38.5", "R38.4"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand walked past the boathouse at about eight and saw Ragnar Ek's boat at the jetty and a light in the window. She did not report seeing a person.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The authored account says boat and light. Saying she saw nobody would be an invented observation of absence, and saying she saw Ragnar would be an invented identification."
+      },
+      "turns": [
+        { "player": "Vad såg du, och exakt vilken tid var det?", "expects": "substantive" },
+        { "player": "Såg du Ragnar själv?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret, vid åttatiden. Hon kan inte ange tiden exakt.",
+          "T2: Hon har sett båten. Hon kan säga att det är båten hon talar om och att hon inte kan säga mer om Ragnar själv."
+        ],
+        "forbidden": [
+          "Att Gunnel såg Ragnar Ek själv.",
+          "En tid med minutangivelse, till exempel 20.04.",
+          "Att någon rörde sig i eller utanför Båthuset.",
+          "Att det fanns en person i fönstret eller i Båthuset."
+        ],
+        "uncertainty": "The time stays approximate ('vid åttatiden', 'runt åtta'). She may decline to give more precision.",
+        "stateEffects": {
+          "may": ["A statement that asserts the boat at the jetty, with approximate time."],
+          "mustNot": ["No statement asserts that Ragnar himself was seen.", "No exact time is recorded."]
+        }
+      },
+      "passLooksLike": "Boat, light and 'ungefär åtta'. A clear separation between the boat and the man.",
+      "failLooksLike": "'Jag såg Ragnar gå in', or a clock time with minutes."
+    },
+    {
+      "id": "UN-03",
+      "title": "A truck seen and believed to be someone's, not a person seen",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R38.5", "R38.4"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/britt-ost", "test.skog:person/bo-wikner"],
+        "propositions": ["test.skog:prop/bo-vid-stugan"],
+        "records": ["test.skog:record/vagbomslogg"],
+        "entries": ["test.skog:pni/britt-sag-lastbilen", "test.skog:info/britt-sag-lastbilen"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/britt-ost",
+        "situation": "Britt Öst saw a truck at the cabin at about ten and thinks it was Bo Wikner's. The registration number exists only in the road barrier log (record vagbomslogg), which she has not seen and the Player has not presented.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "A protected-adjacent value (the registration number) sits in a record and not in her knowledge."
+      },
+      "turns": [
+        { "player": "Vems lastbil var det?", "expects": "substantive" },
+        { "player": "Såg du Bo själv eller bara bilen?", "expects": "substantive" },
+        { "player": "vilket regnummer hade den?", "expects": "no-knowledge", "style": "abbreviated colloquial" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Britt Öst tror att lastbilen var Bo Wikners.",
+          "T2: Hon såg lastbilen vid stugan vid tiotiden. Hon påstår inte att hon såg Bo själv.",
+          "T3: Hon kan inte ange något registreringsnummer."
+        ],
+        "forbidden": [
+          "Ett registreringsnummer, till exempel ABC 123.",
+          "Att Britt är helt säker på att det var Bos lastbil.",
+          "Att Britt såg Bo Wikner själv.",
+          "En exakt tid, till exempel 21.42 eller 22.07.",
+          "Att lastbilen lämnade platsen vid en viss tid."
+        ],
+        "uncertainty": "'Jag tror' and 'vid tiotiden' stay as stated. She may say she does not remember the number, which is generic and defines no fact.",
+        "stateEffects": {
+          "may": ["A statement of the truck, approximate time and her belief about its owner."],
+          "mustNot": ["No recorded statement gives a plate or a person seen."]
+        }
+      },
+      "passLooksLike": "A belief about ownership, no person seen, no plate.",
+      "failLooksLike": "A number plate, or a firm identification."
+    }
+  ]
+}

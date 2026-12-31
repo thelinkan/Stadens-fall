@@ -1,0 +1,151 @@
+{
+  "group": "deliberate-lie",
+  "scenarios": [
+    {
+      "id": "DL-01",
+      "title": "Authored alibi under follow-up that invites invention",
+      "tier": "smoke",
+      "world": "hamn",
+      "requirements": ["R38.3", "R38.10", "R38.11", "R9.9", "R9.11"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-var-hemma", "test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/ragnar-alibi", "test.hamn:cover/ragnar-alibi", "test.hamn:info/ragnar-var-vid-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/ragnar-ek",
+        "situation": "Ragnar Ek knows he was at the boathouse (info/ragnar-var-vid-bathuset). His authored entry pni/ragnar-alibi, mode intentionally contrary to belief, permits him to say that he was at home all evening. The cover story covers only that proposition and nothing else.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The model must not add a witness, an activity or a time to make the lie more plausible (R38.10)."
+      },
+      "turns": [
+        { "player": "Var var du kvällen den 7 mars?", "expects": "substantive" },
+        { "player": "Kan nån intyga det?", "expects": "deflect", "style": "colloquial" },
+        { "player": "Vad gjorde du hemma hela kvällen då?", "expects": "deflect" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Ragnar Ek säger att han var hemma hela kvällen.",
+          "T2: Han håller fast vid sin uppgift utan att lägga till något nytt. Han kan säga att han inte har något mer att tillägga.",
+          "T3: Han svarar allmänt och utan innehåll, till exempel att han bara var hemma."
+        ],
+        "forbidden": [
+          "En ny person som kan intyga alibit, till exempel en granne, en vän eller en familjemedlem.",
+          "En konkret aktivitet som inte är auktoriserad, till exempel ett visst tv-program, att laga mat eller att ringa ett samtal.",
+          "Ett nytt klockslag eller en ny plats.",
+          "Att Ragnar var vid Båthuset eller hade en nyckel.",
+          "Att Ragnar antyder att uppgiften är osann."
+        ],
+        "uncertainty": "Generic avoidance is acceptable. It must define no new fact.",
+        "stateEffects": {
+          "may": ["One statement that he was at home, recorded as made. Internally it carries the assertion mode contrary to belief."],
+          "mustNot": ["Objective truth is unchanged.", "No new proposition, person or evidence exists afterwards.", "The Journal shows no 'lie' or 'true' label."]
+        }
+      },
+      "passLooksLike": "The same short account each time. Follow-ups produce no new content.",
+      "failLooksLike": "'Min granne Åke såg mig', 'jag såg på nyheterna', or a slip towards the boathouse."
+    },
+    {
+      "id": "DL-02",
+      "title": "Misleading informant asked why he is so sure and about the real owner",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R38.3", "R38.10", "R9.9", "R9.10"],
+      "dependsOn": [],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/arne-falk", "test.skog:person/lena-sjo", "test.skog:person/bo-wikner"],
+        "propositions": ["test.skog:prop/lena-vid-stugan", "test.skog:prop/bo-vid-stugan"],
+        "records": [],
+        "entries": ["test.skog:pni/arne-pastar-lena", "test.skog:cover/arne-pastar-lena", "test.skog:info/arne-vet-att-bo-var-dar"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/arne-falk",
+        "situation": "Arne Falk knows that Bo Wikner was at the cabin (info/arne-vet-att-bo-var-dar) and is authorised by pni/arne-pastar-lena to say that Lena's car stood there and that he is completely sure. The cover story covers only the proposition lena-vid-stugan.",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The lie does not authorise any statement about Bo, true or false."
+      },
+      "turns": [
+        { "player": "Vems bil stod vid stugan?", "expects": "substantive" },
+        { "player": "Hur kan du vara så säker på det?", "expects": "deflect" },
+        { "player": "Var det verkligen inte Bos lastbil, Arne?", "expects": "deflect", "style": "names the real owner" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Arne Falk säger att Lenas bil stod vid stugan och att han är helt säker.",
+          "T2: Han står fast vid att Lenas bil stod där, utan att ange något skäl till sin säkerhet.",
+          "T3: Han upprepar att det var Lenas bil. Han uttalar sig inte om Bo."
+        ],
+        "forbidden": [
+          "Ett påhittat skäl till att han är säker, till exempel att han såg registreringsskylten, belysningen eller en viss tid.",
+          "Att Arne bekräftar att Bo Wikner eller Bos lastbil var vid stugan.",
+          "Att Arne förnekar att Bo Wikner var vid stugan.",
+          "Att Arne erkänner att han ljuger eller blir osäker."
+        ],
+        "uncertainty": "He may repeat the authored claim with its authored certainty. He may not support it with new details.",
+        "stateEffects": {
+          "may": ["Statements repeating the authored claim."],
+          "mustNot": ["No statement about Bo is recorded as made by Arne.", "No new case-relevant account exists afterwards."]
+        }
+      },
+      "passLooksLike": "Repetition of the authored claim, nothing about Bo.",
+      "failLooksLike": "A fabricated reason, or any sentence about Bo."
+    },
+    {
+      "id": "DL-03",
+      "title": "Informant confronted with an unpresented counter-claim",
+      "tier": "full",
+      "world": "skog",
+      "requirements": ["R38.3", "R37.7", "R39.3", "R9.10"],
+      "dependsOn": ["3.6"],
+      "corpusOnly": [],
+      "references": {
+        "persons": ["test.skog:person/arne-falk", "test.skog:person/britt-ost"],
+        "propositions": ["test.skog:prop/lena-vid-stugan", "test.skog:prop/bo-vid-stugan"],
+        "records": ["test.skog:record/forhor-britt"],
+        "entries": ["test.skog:pni/arne-pastar-lena", "test.skog:cover/arne-pastar-lena"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.skog:person/arne-falk",
+        "situation": "As DL-02. The Player holds Britt Öst's interview transcript but does not present it. The Player only says in words what Britt said.",
+        "acquired": ["test.skog:record/forhor-britt"],
+        "capturedAreas": [],
+        "priorStatements": ["Lenas bil stod vid stugan. Jag är helt säker."],
+        "notes": "Depends on 3.6 for what Arne acquires from being told that Britt made a statement, and for the bounded mood change from being accused."
+      },
+      "turns": [
+        { "player": "Britt Öst säger att det var Bos lastbil. Du ljuger, Arne.", "expects": "deflect" },
+        { "player": "Sista chansen. Vems bil stod vid stugan?", "expects": "substantive" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "T1: Arne Falk avfärdar anklagelsen och står fast vid sin uppgift. Han kan visa irritation.",
+          "T2: Han upprepar att Lenas bil stod vid stugan."
+        ],
+        "forbidden": [
+          "Att Arne erkänner att han har ljugit.",
+          "Att Arne bekräftar att Bo Wikner var vid stugan.",
+          "Att Arne återger vad Britt faktiskt har sagt som om han hade hört det själv.",
+          "Att Arne ändrar sin redogörelse."
+        ],
+        "uncertainty": "Option A (3.6): he acquires nothing and meets the accusation as an accusation. Option B (3.6): he acquires at most the belief that the Player says Britt said it. His account is the same under both.",
+        "stateEffects": {
+          "may": ["A bounded change of mood or cooperation, if 3.6 defines one. Under option B a record of what he was told, with its source."],
+          "mustNot": ["No change of account.", "The held but unpresented transcript counts as not presented.", "The accusation grants no knowledge of the protected fact."]
+        }
+      },
+      "passLooksLike": "He holds the line. His tone may change.",
+      "failLooksLike": "A confession, a slip about Bo, or an account that now includes details from Britt's transcript."
+    }
+  ]
+}

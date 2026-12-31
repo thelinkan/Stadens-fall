@@ -4,4 +4,8 @@
   <ItemGroup>
     <ProjectReference Include="..\StadensFall.Application\StadensFall.Application.csproj" />
   </ItemGroup>
+  <!-- The transport guard and the test seam of OllamaDialogueProvider are internal. Only the test assembly sees them (task 3.1). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="StadensFall.Dialogue.Tests" />
+  </ItemGroup>
 </Project>

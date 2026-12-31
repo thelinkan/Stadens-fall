@@ -1,7 +1,6 @@
 namespace StadensFall.Application.Dialogue;
 
-// Provider boundary (task 1.5, M00-W03, OD-07 direction). Initial shape of the dialogue provider contract, to be
-// extended at task 3.1 (M02-W01) with interpret and realise operations, structured outputs and full ProviderInfo.
+// Provider boundary (task 1.5, M00-W03; extended at task 3.1, M02-W01). Result and failure types shared by every provider operation.
 // See docs/decisions/OD-07-provider-interface-direction.md. Requests and responses carry values only (R36.4).
 
 /// <summary>Category of an expected provider failure. Expected failures are results, not exceptions.</summary>
@@ -13,9 +12,9 @@ public enum ProviderFailureKind
     Timeout,
     /// <summary>The caller cancelled the operation.</summary>
     Cancelled,
-    /// <summary>A response arrived but did not have the expected shape.</summary>
+    /// <summary>A response arrived but did not have the expected shape, or exceeded the response size limit.</summary>
     Malformed,
-    /// <summary>The request or configuration was refused (for example a non-local endpoint, or an HTTP 4xx).</summary>
+    /// <summary>The request or configuration was refused (for example a non-local endpoint or request target, a redirect, or an HTTP 4xx).</summary>
     Rejected,
 }
 
@@ -43,5 +42,16 @@ public sealed record ProviderResult<T>
         new(default, new ProviderFailure(kind, message));
 }
 
-/// <summary>The local endpoint and model a provider is configured with.</summary>
-public sealed record ProviderInfo(Uri Endpoint, string ModelId);
+/// <summary>
+/// The local endpoint, model and configuration a provider runs with (design.md section 9 items 10 and 19). Swapping model or runtime changes this record and the provider
+/// configuration only (R36.6). The configuration is a flat list of technical settings (for example the time and size limits) for diagnostics and save metadata.
+/// </summary>
+/// <param name="Endpoint">The approved local endpoint.</param>
+/// <param name="ModelId">Model tag as known to the runtime.</param>
+/// <param name="Runtime">Short runtime name, for example "ollama". Diagnostic only.</param>
+/// <param name="Configuration">Technical settings as name and value text, or null when none are reported. Never contains conversation content.</param>
+public sealed record ProviderInfo(
+    Uri Endpoint,
+    string ModelId,
+    string Runtime = "unspecified",
+    IReadOnlyDictionary<string, string>? Configuration = null);
