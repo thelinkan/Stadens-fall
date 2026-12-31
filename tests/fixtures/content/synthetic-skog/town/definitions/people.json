@@ -1,0 +1,74 @@
+{
+  "definitions": [
+    {
+      "attributes_unknown": true,
+      "display_name": "Arne Falk",
+      "id": "test.skog:person/arne-falk",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attributes_unknown": true,
+      "display_name": "Bo Wikner",
+      "id": "test.skog:person/bo-wikner",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attributes_unknown": true,
+      "display_name": "Britt Öst",
+      "id": "test.skog:person/britt-ost",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attributes_unknown": true,
+      "display_name": "Elin Backe",
+      "id": "test.skog:person/elin-backe",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attributes_unknown": true,
+      "display_name": "Karin Lund",
+      "id": "test.skog:person/karin-lund",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attributes_unknown": true,
+      "display_name": "Lena Sjö",
+      "id": "test.skog:person/lena-sjo",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    },
+    {
+      "attributes_unknown": true,
+      "display_name": "Stig Åberg",
+      "id": "test.skog:person/stig-aberg",
+      "kind": "person",
+      "presence": "permanent_resident",
+      "provenance": "authored",
+      "recurrence": "newly_introduced",
+      "relevance": "background"
+    }
+  ]
+}

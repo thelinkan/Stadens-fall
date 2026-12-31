@@ -1,0 +1,12 @@
+{
+  "definitions": [
+    {
+      "id": "test.hamn:object/fiskenat",
+      "kind": "object"
+    },
+    {
+      "id": "test.hamn:record/anslagstavla",
+      "kind": "record"
+    }
+  ]
+}

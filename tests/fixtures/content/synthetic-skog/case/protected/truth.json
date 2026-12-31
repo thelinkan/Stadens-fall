@@ -1,0 +1,19 @@
+{
+  "definitions": [
+    {
+      "id": "test.skog:prop/bo-hade-motiv",
+      "kind": "proposition",
+      "visibility": "protected"
+    },
+    {
+      "id": "test.skog:prop/bo-hade-stugnyckel",
+      "kind": "proposition",
+      "visibility": "protected"
+    },
+    {
+      "id": "test.skog:prop/bo-vid-stugan",
+      "kind": "proposition",
+      "visibility": "protected"
+    }
+  ]
+}

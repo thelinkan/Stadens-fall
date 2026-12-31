@@ -67,6 +67,9 @@ public abstract record DomainEvent
 
     public sealed record StatementPresented(StatementId Statement, Reference<PersonKind> To) : DomainEvent;
 
+    /// <summary>An authored, disclosed statement was heard and recorded (task 2.34). Carries the statement and its speaker only, never the assertion mode, the authored entry or what it asserts.</summary>
+    public sealed record StatementRecorded(StatementId Statement, Reference<PersonKind> Speaker) : DomainEvent;
+
     /// <summary>A valid submission was evaluated (task 2.28). Only the closed feedback category is carried, never the suspect, a rule or a record selection.</summary>
     public sealed record CaseSubmitted(FeedbackCategory Category) : DomainEvent;
 }
@@ -80,6 +83,9 @@ public abstract record CommandOutput
 
     /// <summary>The text of a source as the reader sees it. For the UI only: it is not added to the Journal (R24.1, R24.2).</summary>
     public sealed record SourceReading(EntityId Source, string Text) : CommandOutput;
+
+    /// <summary>The statement that <see cref="RecordAuthoredStatement"/> recorded, or that it had already recorded (task 2.34). Identity and speaker only.</summary>
+    public sealed record StatementHeard(StatementId Statement, Reference<PersonKind> Speaker) : CommandOutput;
 
     /// <summary>The qualitative feedback of an evaluated submission (task 2.28, R32.2): a closed category and authored notes. Nothing else of the evaluation.</summary>
     public sealed record CaseFeedback(FeedbackMeaning Meaning) : CommandOutput;
@@ -185,8 +191,9 @@ public sealed class SequentialGeneratedIdSource(CareerId career, long lastUsed =
 
 /// <summary>
 /// The context that a command handler runs in. It exists only inside <see cref="GameSession.Execute{TCommand}"/>, which is the single serialised
-/// mutation path of one session (R16.6, D2). It deliberately has no access to the objective <see cref="WorldFacts"/> and only read access to statements, so no
-/// command in this milestone can change either (R9.2, R9.9).
+/// mutation path of one session (R16.6, D2). It deliberately has no access to the objective <see cref="WorldFacts"/>, and its only way to add a statement is
+/// <see cref="RecordHeardStatement"/> (an append of an authored, disclosed statement that never changes or removes one), so no command in this milestone can change a fact or
+/// rewrite a statement (R9.2, R9.9).
 /// </summary>
 public interface ISessionMutator
 {
@@ -208,9 +215,20 @@ public interface ISessionMutator
     /// <summary>The case evaluation of this session (task 2.28), or null when the session has none. The handler never reaches the objective facts or other acquired records through it.</summary>
     CaseEvaluationAccess? CaseEvaluation { get; }
 
+    /// <summary>The authored narratives of this session (task 2.34), or null when the session has none. Read-only values.</summary>
+    AuthoredNarrativeAccess? AuthoredNarratives { get; }
+
+    /// <summary>The statement already recorded from the authored entry, or null. A read.</summary>
+    Statement? FindRecordedStatement(PniEntryId entry);
+
+    /// <summary>Appends a statement that the Player has heard to the statement log and lets the Player learn it, together (task 2.34). Nothing is learned when the log refuses it.</summary>
+    StatementAppendOutcome RecordHeardStatement(Statement statement);
+
     RecordId NewRecordId();
 
     NoteId NewNoteId();
+
+    StatementId NewStatementId();
 
     void Reject(CommandId command, string commandName, string detail);
 }

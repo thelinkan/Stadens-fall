@@ -1,0 +1,43 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 178,
+        "path": "definitions/objects.json",
+        "sha256": "f3814912f349495b20bcbb58b541bfd9a257b8b2ddcdb204212db14155eb3409"
+      },
+      {
+        "bytes": 2077,
+        "path": "definitions/people.json",
+        "sha256": "4980b61e90c3a5f678e5efdd2b22565c823fc4c61835dd8188bd10c07a7aadef"
+      },
+      {
+        "bytes": 358,
+        "path": "definitions/places.json",
+        "sha256": "d63ae394b9e9254e6f5a5a1cd11ae0ccf007628d9104256eb5a47d998d427aad"
+      }
+    ],
+    "package_digest": "6d6def0558b9ac4438bc470930eb2b1f3107d43d028f1ae253a8bed6f71cb19a"
+  },
+  "package_id": "test.skog:pkg/town",
+  "package_type": "town_base",
+  "public_metadata": {
+    "description": "Syntetisk liten skogsby: platser, invånare och vardagliga föremål. Endast för automatiska prov.",
+    "title": "Skogsbyn (syntetisk)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

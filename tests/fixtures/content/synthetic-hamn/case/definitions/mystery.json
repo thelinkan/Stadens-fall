@@ -1,0 +1,34 @@
+{
+  "definitions": [
+    {
+      "deadline": "2031-04-09T08:00:00+02:00",
+      "id": "test.hamn:mystery/bathuset",
+      "kind": "mystery",
+      "start": "2031-03-10T08:00:00+01:00"
+    },
+    {
+      "id": "test.hamn:object/nyckel",
+      "kind": "object"
+    },
+    {
+      "id": "test.hamn:record/besoksbok",
+      "kind": "record"
+    },
+    {
+      "id": "test.hamn:record/forhor-gunnel",
+      "kind": "record"
+    },
+    {
+      "id": "test.hamn:record/forhor-tore",
+      "kind": "record"
+    },
+    {
+      "id": "test.hamn:record/hotellkvitto",
+      "kind": "record"
+    },
+    {
+      "id": "test.hamn:record/skuldbrev",
+      "kind": "record"
+    }
+  ]
+}

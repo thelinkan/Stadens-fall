@@ -1,0 +1,43 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 184,
+        "path": "definitions/objects.json",
+        "sha256": "e0a527eab53694cb265e49f737d458483125237af35e837203b3666d1bd469c3"
+      },
+      {
+        "bytes": 2094,
+        "path": "definitions/people.json",
+        "sha256": "4d488f9e79170d5f41341e07ef360710cfeee7d8f719bbb6c8c5d6ba65026b51"
+      },
+      {
+        "bytes": 358,
+        "path": "definitions/places.json",
+        "sha256": "4cba223666c609bf75f6ced3209b2d40e6b68d0d5dd3605fadbc51ff109baf54"
+      }
+    ],
+    "package_digest": "1b975ef5ed90da1c96a045b5cd933b7e4e6ddf4c9bcc849fd557132018ce1a73"
+  },
+  "package_id": "test.hamn:pkg/town",
+  "package_type": "town_base",
+  "public_metadata": {
+    "description": "Syntetisk liten hamnstad: platser, invånare och vardagliga föremål. Endast för automatiska prov.",
+    "title": "Hamnstaden (syntetisk)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

@@ -1,0 +1,31 @@
+{
+  "definitions": [
+    {
+      "id": "test.skog:info/arne-vet-att-bo-var-dar",
+      "kind": "information_entry",
+      "person": "test.skog:person/arne-falk",
+      "polarity": "affirms",
+      "proposition": "test.skog:prop/bo-vid-stugan",
+      "source": "direct_observation",
+      "state": "knowledge"
+    },
+    {
+      "id": "test.skog:info/britt-sag-lastbilen",
+      "kind": "information_entry",
+      "person": "test.skog:person/britt-ost",
+      "polarity": "affirms",
+      "proposition": "test.skog:prop/bo-vid-stugan",
+      "source": "direct_observation",
+      "state": "knowledge"
+    },
+    {
+      "id": "test.skog:info/karin-tror-att-elin-ville-sluta",
+      "kind": "information_entry",
+      "person": "test.skog:person/karin-lund",
+      "polarity": "affirms",
+      "proposition": "test.skog:prop/elin-ville-sluta",
+      "source": "communication",
+      "state": "belief"
+    }
+  ]
+}

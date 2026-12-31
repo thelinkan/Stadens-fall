@@ -1,0 +1,59 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [
+    {
+      "min_revision": 1,
+      "package": "test.skog:pkg/town"
+    }
+  ],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/",
+      "protected/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 676,
+        "path": "definitions/mystery.json",
+        "sha256": "bcd4afe93733950aaa0213cb5b1aebb7499614cb8eaf6afa16013988994d3cbf"
+      },
+      {
+        "bytes": 2404,
+        "path": "definitions/narrative.json",
+        "sha256": "d3c12e33620e6173bed6ddf514a9eb55f2c4b49b463b56292ab84b226fd2670f"
+      },
+      {
+        "bytes": 6571,
+        "path": "protected/evaluation.json",
+        "sha256": "3f9c50d286469a7643ea3d7b18efba5fcaa70e1fd1b16f2e832da799ac281e0d"
+      },
+      {
+        "bytes": 911,
+        "path": "protected/knowledge.json",
+        "sha256": "a15c4e74db19e14bb3953b3f123d28148d1066747b15de8fc1c6fc6914d0b46e"
+      },
+      {
+        "bytes": 385,
+        "path": "protected/truth.json",
+        "sha256": "25eb88462db4e07d6c24a54ac877cfaf381daf2e2632c65f8bbafa0f86121d4a"
+      }
+    ],
+    "package_digest": "a71c9fb37fb293766945d0a238a38a2d816c3be637a4372b05980f72c6ce62c2"
+  },
+  "package_id": "test.skog:pkg/case",
+  "package_type": "mystery",
+  "public_metadata": {
+    "description": "Syntetiskt ärende om en försvunnen kassör. Endast för automatiska prov. Inte det officiella första ärendet.",
+    "title": "Den försvunna kassören (syntetiskt)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

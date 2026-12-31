@@ -1,0 +1,33 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 319,
+        "path": "definitions/campaign.json",
+        "sha256": "ea2ca1c9254fa3c740041955dd37b97661ef3eaffb65fe345cfbd12ff92525ff"
+      }
+    ],
+    "package_digest": "4ae7db82dcf3c2bd7e91816bb169f47387d7454e985f0ad75950e4b54ea81e4d"
+  },
+  "package_id": "test.hamn:pkg/campaign",
+  "package_type": "campaign",
+  "public_metadata": {
+    "description": "Syntetisk kampanjföljd med ett enda ärende. Endast för automatiska prov.",
+    "title": "Hamnstaden, kampanj (syntetisk)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

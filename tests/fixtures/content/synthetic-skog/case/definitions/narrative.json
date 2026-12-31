@@ -1,0 +1,85 @@
+{
+  "definitions": [
+    {
+      "covers": [
+        {
+          "polarity": "affirms",
+          "proposition": "test.skog:prop/lena-vid-stugan"
+        }
+      ],
+      "entry": "test.skog:pni/arne-pastar-lena",
+      "id": "test.skog:cover/arne-pastar-lena",
+      "kind": "cover_story"
+    },
+    {
+      "asserts": [
+        {
+          "polarity": "affirms",
+          "proposition": "test.skog:prop/lena-vid-stugan"
+        }
+      ],
+      "authorship": "authored_by_mystery",
+      "contrary_to": [
+        "test.skog:prop/bo-vid-stugan"
+      ],
+      "id": "test.skog:pni/arne-pastar-lena",
+      "kind": "narrative_entry",
+      "knowledge_exemption": "test.skog:cover/arne-pastar-lena",
+      "mode": "intentionally_contrary_to_belief",
+      "permission": "disclose",
+      "person": "test.skog:person/arne-falk",
+      "topic": "test.skog:prop/lena-vid-stugan"
+    },
+    {
+      "asserts": [
+        {
+          "polarity": "affirms",
+          "proposition": "test.skog:prop/bo-vid-stugan"
+        }
+      ],
+      "authorship": "authored_by_mystery",
+      "id": "test.skog:pni/britt-sag-lastbilen",
+      "kind": "narrative_entry",
+      "mode": "observation",
+      "permission": "disclose",
+      "person": "test.skog:person/britt-ost",
+      "topic": "test.skog:prop/bo-vid-stugan"
+    },
+    {
+      "asserts": [
+        {
+          "polarity": "affirms",
+          "proposition": "test.skog:prop/elin-ville-sluta"
+        }
+      ],
+      "authorship": "authored_by_mystery",
+      "id": "test.skog:pni/karin-har-hort",
+      "kind": "narrative_entry",
+      "mode": "report",
+      "permission": "disclose",
+      "person": "test.skog:person/karin-lund",
+      "topic": "test.skog:prop/elin-ville-sluta"
+    },
+    {
+      "authorship": "authored_by_mystery",
+      "id": "test.skog:pni/lena-vill-inte-tala",
+      "kind": "narrative_entry",
+      "mode": "omission",
+      "permission": "withhold",
+      "person": "test.skog:person/lena-sjo",
+      "topic": "test.skog:prop/lena-vid-stugan"
+    },
+    {
+      "id": "test.skog:prop/elin-ville-sluta",
+      "kind": "proposition",
+      "note": "Karin Lund har hört att Elin tänkte lämna föreningen.",
+      "visibility": "public"
+    },
+    {
+      "id": "test.skog:prop/lena-vid-stugan",
+      "kind": "proposition",
+      "note": "Någon påstår att Lenas bil stod vid stugan.",
+      "visibility": "public"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [
+    {
+      "min_revision": 1,
+      "package": "test.hamn:pkg/town"
+    }
+  ],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/",
+      "protected/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 670,
+        "path": "definitions/mystery.json",
+        "sha256": "6c3aa1f941cb9aff7ee04a21b907f0217c563012f673e39467fb2348fd07d6b3"
+      },
+      {
+        "bytes": 2420,
+        "path": "definitions/narrative.json",
+        "sha256": "f3595a5af64d5cb6b0f79b42df0c82e9c98444a557d57ea3bb200e9c07cda738"
+      },
+      {
+        "bytes": 6222,
+        "path": "protected/evaluation.json",
+        "sha256": "68c242d3a3c6029de425140dd18da7d5330dd0ca314b398b78e9282833c6c6f0"
+      },
+      {
+        "bytes": 917,
+        "path": "protected/knowledge.json",
+        "sha256": "9fcd0f75aa847697291bcb17c69f3a0301cd684fe031641ff668ab04c29920f0"
+      },
+      {
+        "bytes": 396,
+        "path": "protected/truth.json",
+        "sha256": "348c4f87e3e7e1bd482709c5410934a4d64c11616cd7042100afe8365367f86b"
+      }
+    ],
+    "package_digest": "41ace57b04c7f23e81117978ab4969864fb32a8b9c48f4b0a0da88f600dd7246"
+  },
+  "package_id": "test.hamn:pkg/case",
+  "package_type": "mystery",
+  "public_metadata": {
+    "description": "Syntetiskt ärende om ett dödsfall vid ett båthus. Endast för automatiska prov. Inte det officiella första ärendet.",
+    "title": "Dödsfallet vid Båthuset (syntetiskt)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

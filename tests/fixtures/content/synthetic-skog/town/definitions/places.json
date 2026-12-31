@@ -1,0 +1,20 @@
+{
+  "definitions": [
+    {
+      "id": "test.skog:location/klubbhuset",
+      "kind": "location"
+    },
+    {
+      "id": "test.skog:location/polisstationen",
+      "kind": "location"
+    },
+    {
+      "id": "test.skog:location/skogsvagen",
+      "kind": "location"
+    },
+    {
+      "id": "test.skog:location/stugan",
+      "kind": "location"
+    }
+  ]
+}

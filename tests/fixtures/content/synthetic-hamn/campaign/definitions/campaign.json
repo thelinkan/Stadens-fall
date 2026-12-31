@@ -1,0 +1,17 @@
+{
+  "definitions": [
+    {
+      "entries": [
+        {
+          "mystery": "test.hamn:mystery/bathuset",
+          "package": "test.hamn:pkg/case",
+          "supported_revisions": [
+            1
+          ]
+        }
+      ],
+      "id": "test.hamn:campaign/official",
+      "kind": "campaign_sequence"
+    }
+  ]
+}

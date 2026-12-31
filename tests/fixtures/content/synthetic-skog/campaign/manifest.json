@@ -1,0 +1,33 @@
+{
+  "backward_compatible_since": 1,
+  "dependencies": [],
+  "engine": {
+    "min_version": "0.1.0"
+  },
+  "entry_points": {
+    "definitions": [
+      "definitions/"
+    ],
+    "resources": []
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": [
+      {
+        "bytes": 319,
+        "path": "definitions/campaign.json",
+        "sha256": "0b31f0e03b6c7c082868c7957355f012cee860ecb1c75525a297d06f1b78e036"
+      }
+    ],
+    "package_digest": "180fceb106e372d1fb88797cd0b04eb996ea03631ee7cb37f77e8d654995a9a7"
+  },
+  "package_id": "test.skog:pkg/campaign",
+  "package_type": "campaign",
+  "public_metadata": {
+    "description": "Syntetisk kampanjföljd med ett enda ärende. Endast för automatiska prov.",
+    "title": "Skogsbyn, kampanj (syntetisk)"
+  },
+  "required_capabilities": [],
+  "revision": 1,
+  "schema_version": 1
+}

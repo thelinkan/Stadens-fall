@@ -1,0 +1,19 @@
+{
+  "definitions": [
+    {
+      "id": "test.hamn:prop/ragnar-hade-motiv",
+      "kind": "proposition",
+      "visibility": "protected"
+    },
+    {
+      "id": "test.hamn:prop/ragnar-hade-nyckeln",
+      "kind": "proposition",
+      "visibility": "protected"
+    },
+    {
+      "id": "test.hamn:prop/ragnar-vid-bathuset",
+      "kind": "proposition",
+      "visibility": "protected"
+    }
+  ]
+}

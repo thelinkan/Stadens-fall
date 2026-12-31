@@ -1,0 +1,31 @@
+{
+  "definitions": [
+    {
+      "id": "test.hamn:info/gunnel-sag-bathuset",
+      "kind": "information_entry",
+      "person": "test.hamn:person/gunnel-strand",
+      "polarity": "affirms",
+      "proposition": "test.hamn:prop/ragnar-vid-bathuset",
+      "source": "direct_observation",
+      "state": "knowledge"
+    },
+    {
+      "id": "test.hamn:info/ragnar-var-vid-bathuset",
+      "kind": "information_entry",
+      "person": "test.hamn:person/ragnar-ek",
+      "polarity": "affirms",
+      "proposition": "test.hamn:prop/ragnar-vid-bathuset",
+      "source": "direct_observation",
+      "state": "knowledge"
+    },
+    {
+      "id": "test.hamn:info/tore-tror-att-siv-var-dar",
+      "kind": "information_entry",
+      "person": "test.hamn:person/tore-nyman",
+      "polarity": "affirms",
+      "proposition": "test.hamn:prop/siv-vid-bathuset",
+      "source": "inference",
+      "state": "belief"
+    }
+  ]
+}

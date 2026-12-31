@@ -1,0 +1,12 @@
+{
+  "definitions": [
+    {
+      "id": "test.skog:object/bollsack",
+      "kind": "object"
+    },
+    {
+      "id": "test.skog:record/anslag",
+      "kind": "record"
+    }
+  ]
+}

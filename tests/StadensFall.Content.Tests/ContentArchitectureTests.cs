@@ -50,28 +50,39 @@ public class ContentArchitectureTests
     }
 
     /// <summary>
-    /// Test support (scripted jobs, virtual time sources, recording sinks) must never ship in the game: no project under <c>src</c> or any other
-    /// non-test project may reference <c>StadensFall.TestSupport</c> (Owner decision, 2.21 follow-up), and no production assembly may reference it.
+    /// Test support must never ship in the game: no project under <c>src</c> or any other non-test project may reference a test-support project or assembly, and no production
+    /// assembly may reference one. The forbidden list is <c>StadensFall.TestSupport</c> (scripted jobs, virtual time sources, recording sinks, Owner decision 2.21 follow-up) and
+    /// <c>StadensFall.SyntheticCase</c> (the synthetic investigation harness and its two synthetic definitions, Owner decision 2026-12-30, task 2.34). Add a future test-support
+    /// project here and not in a second test.
     /// </summary>
     [Fact]
     public void No_production_project_references_the_test_support_project()
     {
+        string[] forbidden = ["StadensFall.TestSupport", "StadensFall.SyntheticCase"];
         var root = TestSupport.RepositoryRoot();
         var testsFolder = $"{Path.DirectorySeparatorChar}tests{Path.DirectorySeparatorChar}";
-        var offenders = Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
+        var productionProjects = Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                      && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                      && !f.Contains($"{Path.DirectorySeparatorChar}exports{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                      && !f.Contains(testsFolder, StringComparison.Ordinal))
-            .Where(f => File.ReadAllText(f).Contains("StadensFall.TestSupport", StringComparison.Ordinal))
+            .ToList();
+        var offenders = productionProjects
+            .Where(f => forbidden.Any(name => File.ReadAllText(f).Contains(name, StringComparison.Ordinal)))
             .Select(Path.GetFileName)
             .ToList();
         Assert.Empty(offenders);
         Assert.True(Directory.EnumerateFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories).Any(), "The src projects were not found.");
 
+        // The forbidden projects exist where expected, so the list cannot silently go stale after a rename.
+        foreach (var name in forbidden)
+        {
+            Assert.True(File.Exists(Path.Combine(root, "tests", name, name + ".csproj")), $"The test-support project {name} was not found, so the list of forbidden names is out of date.");
+        }
+
         foreach (var assembly in new[] { typeof(CoreMarker).Assembly, typeof(ApplicationMarker).Assembly, ContentAssembly })
         {
-            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => a.Name == "StadensFall.TestSupport");
+            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => forbidden.Contains(a.Name));
         }
     }
 

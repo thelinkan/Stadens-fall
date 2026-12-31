@@ -1,0 +1,237 @@
+{
+  "definitions": [
+    {
+      "depends_on": {
+        "source": "test.hamn:record/forhor-gunnel"
+      },
+      "id": "test.hamn:dependency/sammanfattning-av-forhor",
+      "kind": "origin_dependency",
+      "origin": {
+        "archive_entry": "test.hamn:archive/sammanfattning-forhor-gunnel"
+      }
+    },
+    {
+      "combinations": [
+        {
+          "id": "motiv-och-tva-oberoende",
+          "requires": [
+            {
+              "id": "andra",
+              "independent_of": [
+                "forsta"
+              ],
+              "min_strength": "indication",
+              "proposition": "test.hamn:prop/ragnar-vid-bathuset"
+            },
+            {
+              "id": "forsta",
+              "min_strength": "indication",
+              "proposition": "test.hamn:prop/ragnar-vid-bathuset"
+            },
+            {
+              "id": "motiv",
+              "min_strength": "strong",
+              "proposition": "test.hamn:prop/ragnar-hade-motiv"
+            }
+          ]
+        },
+        {
+          "id": "nyckel-och-narvaro",
+          "requires": [
+            {
+              "id": "medel",
+              "min_strength": "strong",
+              "proposition": "test.hamn:prop/ragnar-hade-nyckeln"
+            },
+            {
+              "id": "tillfalle",
+              "min_strength": "indication",
+              "proposition": "test.hamn:prop/ragnar-vid-bathuset"
+            }
+          ]
+        }
+      ],
+      "counter_evidence": [
+        {
+          "effect": "weaken",
+          "id": "kvitto-som-talar-emot",
+          "target": {
+            "combinations": [
+              "nyckel-och-narvaro"
+            ]
+          },
+          "trigger": {
+            "proposition_pattern": {
+              "min_strength": "strong",
+              "polarity": "contradicts",
+              "proposition": "test.hamn:prop/ragnar-vid-bathuset"
+            }
+          }
+        }
+      ],
+      "feedback_notes": [
+        {
+          "id": "enskilt-vittnesmal",
+          "text": "Uppgifter från ett enskilt vittne behöver styrkas av annat material.",
+          "when": {
+            "polarity": "supports",
+            "proposition": "test.hamn:prop/siv-vid-bathuset"
+          }
+        },
+        {
+          "id": "motstridig-handling",
+          "text": "En av handlingarna i underlaget talar emot slutsatsen.",
+          "when": {
+            "polarity": "contradicts",
+            "proposition": "test.hamn:prop/ragnar-vid-bathuset"
+          }
+        }
+      ],
+      "id": "test.hamn:evaluation/bathuset",
+      "kind": "case_evaluation",
+      "mystery": "test.hamn:mystery/bathuset",
+      "supplementation": [
+        {
+          "id": "bara-medel",
+          "requires": [
+            {
+              "id": "medel",
+              "min_strength": "indication",
+              "proposition": "test.hamn:prop/ragnar-hade-nyckeln"
+            }
+          ]
+        },
+        {
+          "id": "bara-motiv",
+          "requires": [
+            {
+              "id": "motiv",
+              "min_strength": "indication",
+              "proposition": "test.hamn:prop/ragnar-hade-motiv"
+            }
+          ]
+        }
+      ],
+      "suspect": "test.hamn:person/ragnar-ek"
+    },
+    {
+      "area": "test.hamn:area/sida-1",
+      "id": "test.hamn:item/besoksbok-sida-1",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.hamn:record/besoksbok"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/ragnar-vid-bathuset",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "area": "test.hamn:area/sida-2",
+      "id": "test.hamn:item/besoksbok-sida-2",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.hamn:record/besoksbok"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/ragnar-vid-bathuset",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.hamn:item/forhor-gunnel",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.hamn:record/forhor-gunnel"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/ragnar-vid-bathuset",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.hamn:item/forhor-tore",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.hamn:record/forhor-tore"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/siv-vid-bathuset",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.hamn:item/hotellkvitto",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.hamn:record/hotellkvitto"
+      },
+      "relations": [
+        {
+          "polarity": "contradicts",
+          "proposition": "test.hamn:prop/ragnar-vid-bathuset",
+          "strength": "strong"
+        },
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/ragnar-hade-motiv",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "id": "test.hamn:item/nyckel",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.hamn:object/nyckel"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/ragnar-hade-nyckeln",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "id": "test.hamn:item/sammanfattning-gunnel",
+      "kind": "evidence_item",
+      "origin": {
+        "archive_entry": "test.hamn:archive/sammanfattning-forhor-gunnel"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/ragnar-vid-bathuset",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.hamn:item/skuldbrev",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.hamn:record/skuldbrev"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.hamn:prop/ragnar-hade-motiv",
+          "strength": "strong"
+        }
+      ]
+    }
+  ]
+}

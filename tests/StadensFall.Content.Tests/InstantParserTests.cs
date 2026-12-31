@@ -17,6 +17,27 @@ public sealed class InstantParserTests
     public void A_valid_instant_is_accepted(string text) => Assert.True(Parse(text).Succeeded, Parse(text).Message);
 
     [Fact]
+    public void The_grammar_patterns_use_the_linear_time_engine_and_no_wall_clock_timeout()
+    {
+        // Regression of the M01 gate: a 1 second match timeout threw RegexMatchTimeoutException on valid input under heavy parallel load.
+        foreach (var name in new[] { "WithOffset", "WithoutOffset" })
+        {
+            var field = typeof(InstantParser).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var regex = Assert.IsType<System.Text.RegularExpressions.Regex>(field!.GetValue(null));
+            Assert.Equal(System.Text.RegularExpressions.Regex.InfiniteMatchTimeout, regex.MatchTimeout);
+            Assert.True(regex.Options.HasFlag(System.Text.RegularExpressions.RegexOptions.NonBacktracking));
+        }
+    }
+
+    [Fact]
+    public void A_very_long_fraction_is_rejected_without_an_exception_and_in_linear_time()
+    {
+        var result = Parse("2031-01-15T08:00:00." + new string('1', 200_000) + "Z");
+        Assert.False(result.Succeeded);
+        Assert.Equal(DiagnosticCodes.SchemaInvalidTime, result.Code);
+    }
+
+    [Fact]
     public void Z_and_the_stockholm_offset_denote_the_same_instant() =>
         Assert.Equal(Parse("2031-01-15T07:00:00Z").Instant, Parse("2031-01-15T08:00:00+01:00").Instant);
 

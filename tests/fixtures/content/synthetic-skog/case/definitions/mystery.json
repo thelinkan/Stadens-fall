@@ -1,0 +1,34 @@
+{
+  "definitions": [
+    {
+      "deadline": "2031-10-15T08:00:00+02:00",
+      "id": "test.skog:mystery/kassoren",
+      "kind": "mystery",
+      "start": "2031-09-15T08:00:00+02:00"
+    },
+    {
+      "id": "test.skog:object/stugnyckel",
+      "kind": "object"
+    },
+    {
+      "id": "test.skog:record/forhor-arne",
+      "kind": "record"
+    },
+    {
+      "id": "test.skog:record/forhor-britt",
+      "kind": "record"
+    },
+    {
+      "id": "test.skog:record/kassabok",
+      "kind": "record"
+    },
+    {
+      "id": "test.skog:record/motesprotokoll",
+      "kind": "record"
+    },
+    {
+      "id": "test.skog:record/vagbomslogg",
+      "kind": "record"
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "definitions": [
+    {
+      "depends_on": {
+        "source": "test.skog:record/forhor-britt"
+      },
+      "id": "test.skog:dependency/sammanfattning-av-forhor",
+      "kind": "origin_dependency",
+      "origin": {
+        "archive_entry": "test.skog:archive/sammanfattning-forhor-britt"
+      }
+    },
+    {
+      "combinations": [
+        {
+          "id": "pengarna",
+          "requires": [
+            {
+              "id": "motiv",
+              "min_strength": "strong",
+              "proposition": "test.skog:prop/bo-hade-motiv"
+            },
+            {
+              "id": "tillfalle",
+              "min_strength": "indication",
+              "proposition": "test.skog:prop/bo-vid-stugan"
+            },
+            {
+              "id": "vittne",
+              "independent_of": [
+                "tillfalle"
+              ],
+              "min_strength": "indication",
+              "proposition": "test.skog:prop/bo-vid-stugan"
+            }
+          ]
+        },
+        {
+          "id": "stugan",
+          "requires": [
+            {
+              "id": "medel",
+              "min_strength": "strong",
+              "proposition": "test.skog:prop/bo-hade-stugnyckel"
+            },
+            {
+              "id": "tillfalle",
+              "min_strength": "strong",
+              "proposition": "test.skog:prop/bo-vid-stugan"
+            }
+          ]
+        }
+      ],
+      "counter_evidence": [
+        {
+          "effect": "weaken",
+          "id": "motesprotokollet",
+          "target": {
+            "requirement": {
+              "combination": "stugan",
+              "requirement": "tillfalle"
+            }
+          },
+          "trigger": {
+            "origin_pattern": {
+              "origin": {
+                "source": "test.skog:record/motesprotokoll"
+              },
+              "polarity": "contradicts",
+              "proposition": "test.skog:prop/bo-vid-stugan"
+            }
+          }
+        }
+      ],
+      "feedback_notes": [
+        {
+          "id": "enskilt-vittnesmal",
+          "text": "Ett vittnesmål som står ensamt behöver styrkas av annat material.",
+          "when": {
+            "polarity": "supports",
+            "proposition": "test.skog:prop/lena-vid-stugan"
+          }
+        },
+        {
+          "id": "motstridig-handling",
+          "text": "En handling i underlaget pekar åt ett annat håll än slutsatsen.",
+          "when": {
+            "polarity": "contradicts",
+            "proposition": "test.skog:prop/bo-vid-stugan"
+          }
+        }
+      ],
+      "id": "test.skog:evaluation/kassoren",
+      "kind": "case_evaluation",
+      "mystery": "test.skog:mystery/kassoren",
+      "supplementation": [
+        {
+          "id": "bara-medel",
+          "requires": [
+            {
+              "id": "medel",
+              "min_strength": "indication",
+              "proposition": "test.skog:prop/bo-hade-stugnyckel"
+            }
+          ]
+        },
+        {
+          "id": "bara-motiv",
+          "requires": [
+            {
+              "id": "motiv",
+              "min_strength": "indication",
+              "proposition": "test.skog:prop/bo-hade-motiv"
+            }
+          ],
+          "suspects": [
+            "test.skog:person/bo-wikner",
+            "test.skog:person/lena-sjo"
+          ]
+        }
+      ],
+      "suspect": "test.skog:person/bo-wikner"
+    },
+    {
+      "id": "test.skog:item/forhor-arne",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:record/forhor-arne"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/lena-vid-stugan",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.skog:item/forhor-britt",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:record/forhor-britt"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/bo-vid-stugan",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "area": "test.skog:area/kvartal-1",
+      "id": "test.skog:item/kassabok-kvartal-1",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:record/kassabok"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/bo-hade-motiv",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "area": "test.skog:area/kvartal-2",
+      "id": "test.skog:item/kassabok-kvartal-2",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:record/kassabok"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/bo-hade-motiv",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.skog:item/motesprotokoll",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:record/motesprotokoll"
+      },
+      "relations": [
+        {
+          "polarity": "contradicts",
+          "proposition": "test.skog:prop/bo-vid-stugan",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.skog:item/motesprotokoll-verifikat",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:record/motesprotokoll"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/bo-hade-motiv",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "id": "test.skog:item/sammanfattning-britt",
+      "kind": "evidence_item",
+      "origin": {
+        "archive_entry": "test.skog:archive/sammanfattning-forhor-britt"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/bo-vid-stugan",
+          "strength": "indication"
+        }
+      ]
+    },
+    {
+      "id": "test.skog:item/stugnyckel",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:object/stugnyckel"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/bo-hade-stugnyckel",
+          "strength": "strong"
+        }
+      ]
+    },
+    {
+      "id": "test.skog:item/vagbomslogg",
+      "kind": "evidence_item",
+      "origin": {
+        "source": "test.skog:record/vagbomslogg"
+      },
+      "relations": [
+        {
+          "polarity": "supports",
+          "proposition": "test.skog:prop/bo-vid-stugan",
+          "strength": "strong"
+        }
+      ]
+    }
+  ]
+}

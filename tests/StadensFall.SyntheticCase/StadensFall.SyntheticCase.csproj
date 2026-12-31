@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The synthetic investigation (task 2.31, M01-W05; requirements R16.8, R36.5, R79.1, design section 9 item 11 and the synthetic fixtures of the testing strategy).
+    Test support only, not shipped. It runs the real content pipeline (loader, validator, Content_Lock) over the two independent synthetic content definitions under
+    tests/fixtures/content/synthetic-hamn and synthetic-skog, builds a GameSession from the locked content, and drives it through the command boundary with a text harness.
+    No production project may reference it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\StadensFall.Application\StadensFall.Application.csproj" />
+    <ProjectReference Include="..\..\src\StadensFall.Content\StadensFall.Content.csproj" />
+    <ProjectReference Include="..\..\src\StadensFall.Core\StadensFall.Core.csproj" />
+    <ProjectReference Include="..\..\src\StadensFall.Time\StadensFall.Time.csproj" />
+    <ProjectReference Include="..\StadensFall.TestSupport\StadensFall.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

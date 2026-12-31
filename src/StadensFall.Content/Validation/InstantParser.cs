@@ -27,9 +27,11 @@ public static class InstantParser
 {
     private const string DateTimePart = "(?<y>[0-9]{4})-(?<mo>[0-9]{2})-(?<d>[0-9]{2})T(?<h>[0-9]{2}):(?<mi>[0-9]{2}):(?<s>[0-9]{2})(?:\\.(?<f>[0-9]+))?";
 
-    private static readonly Regex WithOffset = new("^" + DateTimePart + "(?<z>Z|(?<sign>[+-])(?<oh>[0-9]{2}):(?<om>[0-9]{2}))$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
+    // Both patterns are anchored, have no nested or ambiguous quantifier and no back-reference. NonBacktracking guarantees time linear in the input length, so a
+    // wall-clock match timeout is neither needed nor safe: under heavy parallel load a 1 second timeout threw RegexMatchTimeoutException on valid input (M01 gate).
+    private static readonly Regex WithOffset = new("^" + DateTimePart + "(?<z>Z|(?<sign>[+-])(?<oh>[0-9]{2}):(?<om>[0-9]{2}))$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
-    private static readonly Regex WithoutOffset = new("^" + DateTimePart + "$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
+    private static readonly Regex WithoutOffset = new("^" + DateTimePart + "$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     public static InstantParseResult Parse(string text, ICivilTimeRules rules)
     {

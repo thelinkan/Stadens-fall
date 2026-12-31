@@ -1,0 +1,17 @@
+{
+  "definitions": [
+    {
+      "entries": [
+        {
+          "mystery": "test.skog:mystery/kassoren",
+          "package": "test.skog:pkg/case",
+          "supported_revisions": [
+            1
+          ]
+        }
+      ],
+      "id": "test.skog:campaign/official",
+      "kind": "campaign_sequence"
+    }
+  ]
+}

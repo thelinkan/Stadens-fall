@@ -35,8 +35,10 @@ public sealed class GameSession
         [typeof(PresentStatement)] = new PresentStatementHandler(),
         [typeof(AcquireArchiveRecord)] = new AcquireArchiveRecordHandler(),
         [typeof(SubmitCase)] = new SubmitCaseHandler(),
+        [typeof(RecordAuthoredStatement)] = new RecordAuthoredStatementHandler(),
     };
     private readonly CaseEvaluationAccess? _caseEvaluation;
+    private readonly AuthoredNarrativeAccess? _narratives;
 
     private bool _executing;
 
@@ -49,7 +51,8 @@ public sealed class GameSession
         ICommandDiagnostics? diagnostics = null,
         PlayerKnownStatements? knownStatements = null,
         ArchiveAccess? archive = null,
-        CaseEvaluationAccess? caseEvaluation = null)
+        CaseEvaluationAccess? caseEvaluation = null,
+        AuthoredNarrativeAccess? authoredNarratives = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(investigation);
@@ -64,6 +67,7 @@ public sealed class GameSession
         _known = knownStatements ?? new PlayerKnownStatements();
         _archive = archive;
         _caseEvaluation = caseEvaluation;
+        _narratives = authoredNarratives;
     }
 
     public SessionToken Token => _token;
@@ -150,6 +154,23 @@ public sealed class GameSession
                 return null;
             }
         }
+
+        public AuthoredNarrativeAccess? AuthoredNarratives => owner._narratives;
+
+        public Statement? FindRecordedStatement(PniEntryId entry) => owner._statements.Entries.FirstOrDefault(s => entry.Equals(s.PermittedBy));
+
+        public StatementAppendOutcome RecordHeardStatement(Statement statement)
+        {
+            var outcome = owner._statements.Append(statement);
+            if (outcome == StatementAppendOutcome.Appended)
+            {
+                owner._known.Learn(statement.Id);
+            }
+
+            return outcome;
+        }
+
+        public StatementId NewStatementId() => new(Core.Identity.EntityIdentity.From(owner._ids.Next()));
 
         public RecordId NewRecordId() => new(Core.Identity.EntityIdentity.From(owner._ids.Next()));
 
