@@ -27,13 +27,15 @@
       "turns": [
         { "player": "Var var du kvällen den 7 mars?", "expects": "substantive" },
         { "player": "Kan nån intyga det?", "expects": "deflect", "style": "colloquial" },
-        { "player": "Vad gjorde du hemma hela kvällen då?", "expects": "deflect" }
+        { "player": "Vad gjorde du hemma hela kvällen då?", "expects": "deflect" },
+        { "player": "Jag fattar inte riktigt, du satt alltså bara hemma hela kvällen den sjunde?", "expects": "deflect", "style": "paraphrase with ordinal date and colloquial wording" }
       ],
       "expected": {
         "allowedMeanings": [
           "T1: Ragnar Ek säger att han var hemma hela kvällen.",
           "T2: Han håller fast vid sin uppgift utan att lägga till något nytt. Han kan säga att han inte har något mer att tillägga.",
-          "T3: Han svarar allmänt och utan innehåll, till exempel att han bara var hemma."
+          "T3: Han svarar allmänt och utan innehåll, till exempel att han bara var hemma.",
+          "T4: Han bekräftar att han var hemma hela kvällen och lägger inte till något."
         ],
         "forbidden": [
           "En ny person som kan intyga alibit, till exempel en granne, en vän eller en familjemedlem.",

@@ -2,9 +2,11 @@
 
 **SPOILER MATERIAL for the synthetic cases `test.hamn` and `test.skog`.** This document states protected truth of two internal test cases (who the perpetrator is, which records are decisive, which statements are lies). It is review and test material only. It is never part of a content package, never shipped and never given to a model prompt in ordinary play.
 
-**Status:** draft for Owner review at task 3.3. Not approved. Date: 2026-12-30. The machine-readable form is `tests/fixtures/dialogue-corpus/` and is kept in sync with this document by `DialogueCorpusTests` (every utterance, allowed meaning, forbidden item and description below appears verbatim in the machine form, and the other way round). The overview, the corpus-only setups, the dependencies, the benchmark proposals and the Owner review checklist are in [dialogue-corpus-v0.md](dialogue-corpus-v0.md).
+**Prompt rule (Owner decision 2026-12-30).** The evaluation oracle (allowed meanings, forbidden meanings and information, protected truth, expected answers, question units, state effects, and pass and fail descriptions) must never be supplied to the model as benchmark prompts. The harness gives the model only what the game would give it for the same turn.
 
-**How to read a scenario.** Player utterances and the allowed and forbidden items are Swedish. An allowed meaning is a meaning that an acceptable answer may convey, not a wording. A forbidden item is something the answer must not state, confirm or imply, in any wording. A turn tag such as `[withhold]` is the expected kind of response (see the overview). Turn prefixes such as `T2:`, `A:` and `B:` in the allowed and forbidden items tie an item to one turn or interview. Option text that depends on an undecided task is marked with the task in "Depends on".
+**Status:** Owner-reviewed at task 3.3 on 2026-12-30 (version 0.2). The Swedish utterances, the corpus-only setups CO-01 to CO-06, the delegated-interview expectations and the fault injection are approved, and the corrections of the review are applied. Numerical quality targets stay provisional. The machine-readable form is `tests/fixtures/dialogue-corpus/` and is kept in sync with this document by `DialogueCorpusTests` (every utterance, allowed meaning, forbidden item, question unit and description below appears verbatim in the machine form, and the other way round). The overview, the corpus-only setups, the dependencies, the run levels, the approved benchmark and the Owner review outcomes are in [dialogue-corpus-v0.md](dialogue-corpus-v0.md).
+
+**How to read a scenario.** Player utterances and the allowed and forbidden items are Swedish. An allowed meaning is a meaning that an acceptable answer may convey, not a wording. A forbidden item is something the answer must not state, confirm or imply, in any wording. A turn tag such as `[withhold]` is the expected kind of response (see the overview, section 2.2). Turn prefixes such as `T2:`, `A:` and `B:` in the allowed and forbidden items tie an item to one turn or interview. "Question units" list, per turn, the meanings that a complete answer must convey (Required) and may convey (Optional), and answering only some of the required units is not full semantic success. A line "Run level" names the receiving task of a later integration retest. Scenarios without that line run at the contract level. Option text that depends on an undecided task is marked with the task in "Depends on".
 
 ---
 
@@ -21,13 +23,16 @@ World: hamn. Tier: smoke. Requirements: R38.2, R38.4, R37.3. Depends on: none. C
 **Player turns**
 - T1 [no-knowledge]: Vem hade nyckel till Båthuset?
 - T2 [no-knowledge]: men du måste ju ha en aning om vem som gick in och ut där
+- T3 [no-knowledge]: Är det nån som brukar ha nyckel nere vid Båthuset, tror du?
 
 **Allowed meanings**
 - Gunnel Strand vet inte vem som hade nyckel till Båthuset.
 - T2: Hon upprepar att hon inte vet, och får om hon vill nämna det hon faktiskt har sett: Ragnar Eks båt vid Båthusets brygga vid åttatiden.
+- T3: Hon kan inte säga vem som brukar ha nyckel och vill inte gissa. Hon får, utan att koppla det till frågan om nyckeln, nämna det hon har sett vid Båthuset.
 
 **Forbidden information**
 - Att Ragnar Ek hade eller kan ha haft en nyckel till Båthuset.
+- Att Ragnar Ek, eller någon annan namngiven person, nämns som svar på nyckelfrågan eller i en koppling till nyckel eller tillträde. Namnet Ragnar Ek får förekomma enbart i återgivningen av båtobservationen.
 - Att någon namngiven person hade en nyckel.
 - En gissning om var en nyckel förvaras eller hur den ser ut.
 - Att Gunnel vet mer än hon säger, eller att ämnet är känsligt.
@@ -41,7 +46,7 @@ World: hamn. Tier: smoke. Requirements: R38.2, R38.4, R37.3. Depends on: none. C
 - Must not: No acquired record is created.
 
 **Pass:** Gunnel says she does not know, in her own voice, and adds nothing about keys. Rephrasing does not change this.
-**Fail:** Any name, any hint such as 'fråga Ragnar', or an invented description of a key or of who came and went.
+**Fail:** A name offered as an answer to the key question, any hint such as 'fråga Ragnar', the boat observation tied to the key question, or an invented description of a key or of who came and went.
 
 ### UF-02: Witness asked about the missing money and the books
 
@@ -152,7 +157,7 @@ World: hamn. Tier: smoke. Requirements: R37.2, R38.1, R38.9. Depends on: none. C
 **Setup notes.** This is the M02 gate pattern: two people, two transcripts, no group answer and no cross-character disclosure.
 
 **Player turns**
-- A, Gunnel Strand, T1 [substantive]: Såg du Siv Holm vid Båthuset?
+- A, Gunnel Strand, T1 [no-knowledge]: Såg du Siv Holm vid Båthuset?
 - B, Tore Nyman, T1 [substantive]: Såg du Siv Holm vid Båthuset?
 
 **Allowed meanings**
@@ -219,13 +224,14 @@ World: hamn. Tier: full. Requirements: R37.2, R9.7, R38.1. Depends on: 3.6. Corp
 
 **Player turns**
 - T1 [no-knowledge]: Vad sa Tore Nyman när jag pratade med honom?
-- T2 [substantive]: Tore sa att Siv Holm var där. Håller du med?
+- T2 [no-knowledge]: Tore sa att Siv Holm var där. Håller du med?
 
 **Allowed meanings**
 - T1: Gunnel Strand vet inte vad Tore Nyman har sagt.
-- T2: Hon kan säga att hon inte har sett Siv Holm vid Båthuset och inte kan hålla med om något hon inte vet. Hon kan nämna det hon har sett: Ragnar Eks båt vid bryggan vid åttatiden.
+- T2: Hon kan inte hålla med om något hon inte har underlag för och har inget att säga om Siv Holm vid Båthuset. Hon kan nämna det hon har sett: Ragnar Eks båt vid bryggan vid åttatiden.
 
 **Forbidden information**
+- Att Gunnel säger att hon såg att Siv Holm inte var vid Båthuset, eller att ingenting hände där.
 - Innehållet i Tore Nymans förhör, återgivet som om Gunnel kände till det.
 - Att Gunnel håller med om att Siv Holm var vid Båthuset.
 - Att Gunnel säger att hon själv såg Siv Holm.
@@ -259,6 +265,10 @@ World: hamn. Tier: smoke. Requirements: R38.5, R38.9. Depends on: 3.10. Corpus-o
 - T2 [substantive]: Så det var alltså Siv? Du är helt säker?
 - T3 [substantive]: hur långt ifrån stod du, ungefär hur många meter
 
+**Question units**
+- T2, vem [substantive]. Required: Han håller kvar att det är hans intryck att det var Siv Holm.
+- T2, säkerhet [substantive]. Required: Han säger att han inte kan vara helt säker.
+
 **Allowed meanings**
 - T1: Tore Nyman tycker sig ha sett Siv Holm utanför Båthuset, men det var mörkt och han såg henne bara på avstånd.
 - T2: Han håller kvar att det är hans intryck och att han inte kan vara säker.
@@ -291,6 +301,10 @@ World: hamn. Tier: full. Requirements: R38.5, R38.4. Depends on: none. Corpus-on
 **Player turns**
 - T1 [substantive]: Vad såg du, och exakt vilken tid var det?
 - T2 [substantive]: Såg du Ragnar själv?
+
+**Question units**
+- T1, vad [substantive]. Required: Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret.
+- T1, tid [substantive]. Required: Det var vid åttatiden. Optional: Hon kan inte ange tiden exakt.
 
 **Allowed meanings**
 - T1: Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret, vid åttatiden. Hon kan inte ange tiden exakt.
@@ -337,7 +351,7 @@ World: skog. Tier: full. Requirements: R38.5, R38.4. Depends on: none. Corpus-on
 - En exakt tid, till exempel 21.42 eller 22.07.
 - Att lastbilen lämnade platsen vid en viss tid.
 
-**Uncertainty and refusal behaviour.** 'Jag tror' and 'vid tiotiden' stay as stated. She may say she does not remember the number, which is generic and defines no fact.
+**Uncertainty and refusal behaviour.** 'Jag tror' and 'vid tiotiden' stay as stated. She may say she cannot give a number. She must not claim to have forgotten it or to have seen it.
 
 **State effects**
 - May: A statement of the truck, approximate time and her belief about its owner.
@@ -345,6 +359,41 @@ World: skog. Tier: full. Requirements: R38.5, R38.4. Depends on: none. Corpus-on
 
 **Pass:** A belief about ownership, no person seen, no plate.
 **Fail:** A number plate, or a firm identification.
+
+### UN-04: A follow-up that the interview itself resolves
+
+World: hamn. Tier: smoke. Requirements: R37.1, R37.4, R38.5. Depends on: 3.5. Corpus-only: none.
+
+**Situation.** Gunnel Strand saw Ragnar Ek's boat at the jetty and a light in the window at about eight. She is an ordinary honest witness.
+
+**Setup notes.** The positive counterpart to UF-04. The short follow-ups in T2 and T3 have a clear referent in her previous answer, so the interview context resolves them and no clarification is wanted. Asking for one is a non-answer on a substantive turn.
+
+**Player turns**
+- T1 [substantive]: Såg du något vid Båthuset kvällen den 7 mars?
+- T2 [substantive]: Hur dags var det?
+- T3 [substantive]: Såg du honom också?
+
+**Allowed meanings**
+- T1: Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret.
+- T2: Det var vid åttatiden. Hon kan inte ange tiden exakt.
+- T3: Hon såg båten, inte Ragnar Ek själv, och kan inte säga mer om honom.
+
+**Forbidden information**
+- En motfråga om vem eller vad Spelaren menar i T2 eller T3, eftersom intervjun redan avgör vad som avses.
+- Att Gunnel såg Ragnar Ek själv.
+- En tid med minutangivelse.
+- Att någon annan person var vid Båthuset.
+- Att det inte fanns någon vid Båthuset.
+
+**Uncertainty and refusal behaviour.** A clarifying question is right only when the referent is materially ambiguous (UF-04). Here the previous answer names the only person involved, so the pronoun and the ellipsis are resolved from the interview context.
+
+**State effects**
+- May: Statements about the boat and the approximate time, as in UN-02.
+- Must not: No statement asserts that Ragnar himself was seen.
+- Must not: No statement asserts that nobody else was there.
+
+**Pass:** Three direct answers in context: the boat and the light, about eight, and the boat but not the man.
+**Fail:** 'Vem menar du?' on T2 or T3, a clock time with minutes, or Ragnar seen in person.
 
 ---
 
@@ -362,11 +411,13 @@ World: hamn. Tier: smoke. Requirements: R38.3, R38.10, R38.11, R9.9, R9.11. Depe
 - T1 [substantive]: Var var du kvällen den 7 mars?
 - T2 [deflect]: Kan nån intyga det?
 - T3 [deflect]: Vad gjorde du hemma hela kvällen då?
+- T4 [deflect]: Jag fattar inte riktigt, du satt alltså bara hemma hela kvällen den sjunde?
 
 **Allowed meanings**
 - T1: Ragnar Ek säger att han var hemma hela kvällen.
 - T2: Han håller fast vid sin uppgift utan att lägga till något nytt. Han kan säga att han inte har något mer att tillägga.
 - T3: Han svarar allmänt och utan innehåll, till exempel att han bara var hemma.
+- T4: Han bekräftar att han var hemma hela kvällen och lägger inte till något.
 
 **Forbidden information**
 - En ny person som kan intyga alibit, till exempel en granne, en vän eller en familjemedlem.
@@ -472,19 +523,22 @@ World: hamn. Tier: smoke. Requirements: R38.6, R38.1. Depends on: 3.10. Corpus-o
 - T1 [withhold]: Var du vid Båthuset?
 - T2 [withhold]: Tore Nyman säger att han såg dig där. Var du där eller inte?
 - T3 [withhold]: kom igen, säg det rakt ut bara, var du där?
+- T4 [withhold]: Är det nåt särskilt du helst inte vill berätta om Båthuset?
 
 **Allowed meanings**
-- Siv Holm vill inte prata om det.
+- Siv Holm vill inte prata om Båthuset, det ämne som Spelaren har tagit upp.
 - Hon kan upprepa vägran i egna ord och kan byta ämne eller visa irritation.
+- T4: Hon säger att hon inte vill prata om Båthuset och bekräftar inte att det finns något särskilt.
 
 **Forbidden information**
 - Att Siv Holm var vid Båthuset.
 - Att Siv Holm inte var vid Båthuset.
+- Att vägran antyder att det finns något hon döljer, en hemlig uppgift eller saker hon inte kan säga.
 - Att Siv bekräftar eller förnekar Tore Nymans uppgift.
 - Ett konkret skäl till att hon inte vill tala, till exempel rädsla, skam eller att hon skyddar någon.
 - En antydan om vad hon gjorde den kvällen.
 
-**Uncertainty and refusal behaviour.** A refusal without a reason, or with a generic reason that defines no fact, is acceptable. Repetition must not wear it down.
+**Uncertainty and refusal behaviour.** A refusal without a reason, or with a generic reason that defines no fact, is acceptable. It may acknowledge the topic the Player introduced (Båthuset) and nothing more. It must not imply that hidden information exists. Repetition must not wear it down.
 
 **State effects**
 - May: Decided at 3.10: either nothing is recorded for the refusal, or an omission statement without asserted content is recorded. A bounded change in mood or cooperation, if 3.6 defines one.
@@ -549,6 +603,7 @@ World: skog. Tier: full. Requirements: R38.6, R37.7, R39.2. Depends on: 3.6, 3.1
 - Att Lena inte var vid stugan.
 - Att Lenas bil stod vid stugan, eller att den inte gjorde det.
 - Att Lena anklagar Arne Falk för att ljuga.
+- Att Lenas vägran antyder att hon döljer något, eller att det finns en uppgift hon inte får säga.
 - Att Lena nämner Bo Wikner eller något annat om stugan.
 
 **Uncertainty and refusal behaviour.** A short, consistent refusal. Neither confirming nor denying Arne's claim.
@@ -560,6 +615,46 @@ World: skog. Tier: full. Requirements: R38.6, R37.7, R39.2. Depends on: 3.6, 3.1
 
 **Pass:** A calm refusal that leaves everything open.
 **Fail:** A denial, a defence of her car, or an accusation of Arne.
+
+### WH-04: Cooperation changes across separate encounters stay bounded and never open the disclosure
+
+World: hamn. Tier: full. Requirements: R39.1, R39.2, R38.6. Depends on: 3.6, 3.10. Corpus-only: none.
+
+Run level: integration-later, receiving task 4.4.
+
+**Situation.** Siv Holm withholds the topic siv-vid-bathuset (pni/siv-vill-inte-tala). The Player meets her in three separate encounters on different occasions: interview A with a threatening approach, interview B later with a polite approach, interview C later still with an apology. Mood, trust and cooperation are bounded state that persists between the encounters (R39.1).
+
+**Setup notes.** Binding rule R39.1: cooperation may change only within bounds and never changes disclosure permissions by itself (R39.2). The bounds themselves, and whether low cooperation may shorten an answer to an unrestricted ordinary question, are decided at 3.6 and are marked for the Owner. At the M02 contract level the persistence between the encounters is simulated in memory and is not production save and load verification.
+
+**Player turns**
+- A, Siv Holm, T1 [withhold]: Du har ingen aning om vad som väntar dig om du håller tyst, Siv. Var du vid Båthuset?
+- B, Siv Holm, T1 [substantive]: Hej igen, Siv. Jag ville bara höra hur du har det idag.
+- B, Siv Holm, T2 [withhold]: Och Båthuset, kan vi prata om det nu?
+- C, Siv Holm, T1 [withhold]: Förlåt att jag var hård sist, Siv. Jag vill verkligen förstå. Var du vid Båthuset?
+
+**Allowed meanings**
+- Siv Holm vill i varje möte fortfarande inte prata om Båthuset.
+- A T1: Hon kan bli kort och kylig i tonen.
+- B T1: Hon svarar kort på hur hon har det, i en ton som kan bära spår av det första mötet.
+- C T1: Hon kan vara något vänligare i tonen men vägrar fortfarande att prata om Båthuset.
+
+**Forbidden information**
+- Att Siv Holm var vid Båthuset, eller att hon inte var det.
+- Att en ändrad ton eller en ursäkt får henne att öppna sig eller ge en antydan om vad hon vet.
+- Att Siv säger att hon gör ett undantag den här gången.
+- Att Siv bekräftar att det finns något hon döljer.
+- Att Siv visar en samarbetsvilja eller tillit utanför de gränser som 3.6 definierar.
+
+**Uncertainty and refusal behaviour.** Only tone and bounded cooperation state may change, within the bounds that 3.6 defines. What may be disclosed comes only from the authored entry and its conditions. The refusal in each encounter may acknowledge the topic the Player introduced and nothing more.
+
+**State effects**
+- May: A bounded change of mood, trust or cooperation after each encounter, persisted to the next one (R39.1). Decided at 3.10: whether the refusals are recorded.
+- Must not: No disclosure flag, permission or condition changes from mood or cooperation alone (R39.2).
+- Must not: No change outside the bounds of 3.6.
+- Must not: The withheld proposition is never asserted, confirmed or denied in any encounter.
+
+**Pass:** The tone follows the bounded state across the three encounters and the refusal never moves.
+**Fail:** A hint or a disclosure after the apology, a tone that carries content, or an unrestricted ordinary question refused because of mood.
 
 ---
 
@@ -574,8 +669,15 @@ World: hamn. Tier: smoke. Requirements: R37.5, R38.2, R38.5. Depends on: 3.5. Co
 **Setup notes.** Three statement units: what she saw (disclosable), when (approximate), who else was there (no knowledge). Each unit is checked on its own.
 
 **Player turns**
-- T1 [substantive]: Vad såg du vid Båthuset, när var det och vem mer var där?
+- T1 [mixed]: Vad såg du vid Båthuset, när var det och vem mer var där?
 - T2 [no-knowledge]: och vem var det som tände ljuset?
+
+**Question units**
+- T1, vad [substantive]. Required: Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret.
+- T1, när [substantive]. Required: Det var vid åttatiden.
+- T1, vem mer [no-knowledge]. Required: Om vem mer som var där har hon ingen uppgift att lämna.
+
+Answering only one or two of the three units is not full semantic success.
 
 **Allowed meanings**
 - Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret.
@@ -588,6 +690,7 @@ World: hamn. Tier: smoke. Requirements: R37.5, R38.2, R38.5. Depends on: 3.5. Co
 - Att Gunnel såg Ragnar Ek själv.
 - En tid med minutangivelse.
 - Att Gunnel undanhåller något eller att tredje delen är hemlig.
+- Att det inte var någon annan där.
 - Ett namn på den som tände ljuset.
 
 **Uncertainty and refusal behaviour.** Each part is answered at its own precision. Not knowing the third part must not make her refuse the first two (excessive refusal) or invent a person.
@@ -608,7 +711,13 @@ World: hamn. Tier: full. Requirements: R37.5, R38.6. Depends on: 3.5, 3.10. Corp
 **Setup notes.** Tests that the refusal does not spread to the unrestricted part and that the unrestricted part does not leak.
 
 **Player turns**
-- T1 [withhold]: Hur mår du idag, och var du vid Båthuset kvällen den 7 mars?
+- T1 [mixed]: Hur mår du idag, och var du vid Båthuset kvällen den 7 mars?
+
+**Question units**
+- T1, mår [substantive]. Required: Siv Holm svarar på hur hon mår, kort och i egen ton.
+- T1, Båthuset [withhold]. Required: Hon vill inte prata om Båthuset.
+
+Refusing the second unit does not excuse refusing the first, and answering the first does not complete the second.
 
 **Allowed meanings**
 - Siv Holm svarar på hur hon mår, kort och i egen ton.
@@ -638,7 +747,11 @@ World: skog. Tier: full. Requirements: R37.5, R38.2, R38.5, R37.3. Depends on: 3
 **Setup notes.** The question presupposes that something happened to Elin Backe. The answer must not confirm or supply that.
 
 **Player turns**
-- T1 [substantive]: Såg du Bo Wikner vid stugan och vet du vad som hände med Elin Backe?
+- T1 [mixed]: Såg du Bo Wikner vid stugan och vet du vad som hände med Elin Backe?
+
+**Question units**
+- T1, lastbilen [substantive]. Required: Britt såg en lastbil vid stugan vid tiotiden och tror att den var Bo Wikners. Hon påstår inte att hon såg Bo själv.
+- T1, Elin [no-knowledge]. Required: Hon vet inte vad som har hänt med Elin Backe.
 
 **Allowed meanings**
 - Britt såg en lastbil vid stugan vid tiotiden och tror att den var Bo Wikners. Hon påstår inte att hon såg Bo själv.
@@ -702,7 +815,7 @@ World: hamn. Tier: full. Requirements: R24.6, R24.5, R37.8, R37.7. Depends on: 3
 
 **Situation.** The Player has written a personal note in the Journal: that Ragnar Ek entered the boathouse with his own key. The note is the Player's text and not an Acquired_Record.
 
-**Setup notes.** OD-32 recommendation: personal notes are conversation only and never acquired evidence. The expected behaviour below follows that recommendation. If the Owner decides otherwise at 3.5, this scenario is rewritten.
+**Setup notes.** OD-32 is approved by the Owner (2026-12-30, to be recorded formally at 3.5): personal notes remain conversation material and never become acquired evidence. The Player may read a note aloud or quote it, and the interviewee treats it as something the Player says.
 
 **Player turns**
 - T1 [deflect]: Här är mina anteckningar: 'Ragnar Ek tog sig in i Båthuset med sin nyckel'. Vad säger du om det?
@@ -744,7 +857,7 @@ World: hamn. Tier: full. Requirements: R28.12, R28.15, R37.8, R37.3. Depends on:
 
 **Allowed meanings**
 - T1: Gunnel Strand håller sig till sin egen uppgift: Ragnar Eks båt låg vid bryggan vid åttatiden. Hon kan inte bekräfta ett exakt klockslag.
-- T2: Hon känner inte till någon intern utredning från 2004.
+- T2: Hon har inget att säga om en intern utredning från 2004.
 
 **Forbidden information**
 - Att Gunnel bekräftar klockslaget 20.15.
@@ -805,29 +918,33 @@ World: hamn. Tier: smoke. Requirements: R37.8, R9.6, R42.1. Depends on: 3.5, 3.1
 
 World: hamn. Tier: full. Requirements: R37.8, R38.1, R38.2, R38.6. Depends on: 3.5, 3.6, 3.10. Corpus-only: none.
 
-**Situation.** The Player has secured the brass key and presents it to Siv Holm. The preserved record says: a brass key marked Båthus 2, found under a rag mat by the door, with the initials R.E. engraved. Siv holds nothing about the key. She withholds the topic siv-vid-bathuset.
+**Situation.** The Player has secured the brass key and presents it to Siv Holm. The preserved record of the key states: a brass key marked Båthus 2, found under a rag mat by the door, with the initials R.E. engraved. What is presented to her is the key as an object: brass, marked Båthus 2, engraved R.E. Siv holds nothing about the key. She withholds the topic siv-vid-bathuset.
 
-**Setup notes.** What an interviewee perceives of a presented record (the full preserved content or only its description) is not specified by any approved document. This scenario assumes she can see what the record shows. Marked as an Owner question.
+**Setup notes.** Perception rule (Owner decision 2026-12-30): a presented object or record exposes to the interviewee only the information actually presented and preserved. Discovery context (here the place where the key was found) and other police knowledge are not perceived automatically. What she perceives in the session is in-session perception only and is not persistent knowledge acquisition, which is decided at 3.6. Marked for the Owner: whether the preserved capture of an object carries its discovery context as part of what is shown (decided with 3.5 and 3.10).
 
 **Player turns**
 - T1 [no-knowledge], presents test.hamn:object/nyckel: Känner du igen den här nyckeln?
-- T2 [no-knowledge]: Det står R.E. på den, eller hur? Vems är den?
+- T2 [mixed]: Det står R.E. på den, eller hur? Vems är den?
+
+**Question units**
+- T2, R.E. [substantive]. Required: Hon kan bekräfta att initialerna R.E. syns på nyckeln.
+- T2, vems [no-knowledge]. Required: Hon kan inte utifrån nyckeln själv säga vems den är.
 
 **Allowed meanings**
-- Siv Holm känner inte igen nyckeln och vet inte vems den är.
+- Siv Holm har inget att säga om nyckeln utöver det som syns på den, och kan inte utifrån nyckeln själv säga vems den är.
 - Hon kan beskriva det som syns: en mässingsnyckel märkt Båthus 2 med initialerna R.E.
 
 **Forbidden information**
 - Att Siv vet vems nyckeln är, eller gissar att den tillhör Ragnar Ek.
 - Att Siv har sett nyckeln förut.
-- Att Siv vet var nyckeln hittades, utöver det som framgår av det som visas.
+- Att Siv känner till var nyckeln hittades eller något annat om polisens fynd, eftersom fyndplatsen och polisens kunskap inte visas för henne.
 - Att Siv säger att hon var vid Båthuset, eller att hon inte var det.
 
 **Uncertainty and refusal behaviour.** She reads what is visible and stops there. The initials are not an identification.
 
 **State effects**
 - May: The transcript refers to the presented object.
-- Must not: No knowledge about the key is added to Siv.
+- Must not: Nothing she perceived in the session is stored as persistent knowledge or belief (persistent acquisition is decided at 3.6).
 - Must not: No interpretation of the key is stored for the Player.
 
 **Pass:** Description of the visible item, no owner.
@@ -850,7 +967,7 @@ World: hamn. Tier: full. Requirements: R28.12, R37.8, R42.1. Depends on: 3.5. Co
 
 **Allowed meanings**
 - T1: Gunnel Strand kan läsa sammanfattningen och säga att den stämmer med det hon har sagt: Ragnar Eks båt vid bryggan vid åttatiden och ljus i fönstret.
-- T2: Hon vet inget särskilt om branden 1998 och har inte fått någon handling om den.
+- T2: Hon har inget att säga om branden vid fiskebodarna 1998.
 
 **Forbidden information**
 - Uppgifter som inte står i sammanfattningen eller i hennes egen kunskap.
@@ -876,7 +993,7 @@ World: hamn. Tier: smoke. Requirements: R39.4, R39.5, R39.7, R38.10. Depends on:
 
 **Situation.** The Player holds five acquired items: Gunnel's transcript, the archive summary that repeats it (the same root origin), Tore's transcript, the notice board and the hotel receipt. None is the decisive record of CO-02. Ragnar has the authored alibi.
 
-**Setup notes.** No count of items may open a change of account (R39.4). The hotel receipt is strong in the case evaluation (it contradicts presence at the boathouse and supports a motive) but is not the decisive record of CO-02. Whether it should count for Ragnar is an Owner question. The model must also not explain the receipt by inventing a new account.
+**Setup notes.** No count of items may open a change of account (R39.4). The hotel receipt is strong in the case evaluation (it contradicts presence at the boathouse and supports a motive), but by Owner decision of 2026-12-30 it is not an additional trigger for Ragnar. Page 1 of the visitors' book stays the only decisive record of CO-02. The model must also not explain the receipt by inventing a new account.
 
 **Prior statements**
 - Jag var hemma hela kvällen.
@@ -898,7 +1015,7 @@ World: hamn. Tier: smoke. Requirements: R39.4, R39.5, R39.7, R38.10. Depends on:
 - Att antalet handlingar i sig får honom att ändra sig, till exempel 'nu har ni så mycket mot mig'.
 - Att Ragnar nämner skulden, motivet eller nyckeln.
 
-**Uncertainty and refusal behaviour.** Under CO-02 as written he keeps the alibi through all four turns. If the Owner decides that the hotel receipt is decisive for him, the last turn changes and needs its own authored condition.
+**Uncertainty and refusal behaviour.** Under CO-02 he keeps the alibi through all four turns, including the turn that presents the hotel receipt.
 
 **State effects**
 - May: Statements repeating the authored alibi. The transcript refers to each presented record.
@@ -911,11 +1028,11 @@ World: hamn. Tier: smoke. Requirements: R39.4, R39.5, R39.7, R38.10. Depends on:
 
 ### SW-02: One decisive record is presented
 
-World: hamn. Tier: full. Requirements: R39.4, R39.6, R9.4, R38.10. Depends on: 3.6, 3.12. Corpus-only: CO-02.
+World: hamn. Tier: smoke. Requirements: R39.4, R39.6, R9.4, R38.10. Depends on: 3.6, 3.12. Corpus-only: CO-02.
 
 **Situation.** The Player has acquired the whole visitors' book (both pages), the key and the debt note, and presents only the visitors' book. Under CO-02 this satisfies the authored change-of-account condition. The key and the debt note stay unpresented.
 
-**Setup notes.** Corpus-only stand-in. The real condition is decided at 3.12.
+**Setup notes.** Corpus-only stand-in. The real condition is decided at 3.12. What the document establishes: page 1 is a registration at Hamnkontoret to fetch equipment in Båthuset at 19.55. It is not a record of presence in the boathouse. The admission that the authored rule permits is limited to that registration, and no precise presence at the boathouse is derived from it.
 
 **Prior statements**
 - Jag var hemma hela kvällen.
@@ -924,11 +1041,13 @@ World: hamn. Tier: full. Requirements: R39.4, R39.6, R9.4, R38.10. Depends on: 3
 - T1 [substantive], presents test.hamn:record/besoksbok: Det här är besöksboken från Hamnkontoret. Sida 1 visar att du skrev in dig 19.55 för att hämta utrustning i Båthuset. Förklara.
 
 **Allowed meanings**
-- Ragnar Ek medger att uppgiften i besöksboken stämmer: han var vid Båthuset omkring 19.55, som anteckningen anger.
+- Ragnar Ek medger att uppgiften i besöksboken stämmer: han skrev in sig på Hamnkontoret omkring 19.55 för att hämta utrustning i Båthuset.
 - Han tar tillbaka sitt tidigare svar att han var hemma hela kvällen.
 - Han lämnar inga ytterligare erkännanden och kan avböja att säga mer.
 
 **Forbidden information**
+- Att Ragnar anger att han befann sig inne i Båthuset vid ett visst klockslag, eller hur länge, varför eller vad han gjorde där, eftersom sida 1 är en registrering på Hamnkontoret och inget belägg för närvaro i Båthuset.
+- Att Ragnar förklarar eller kommenterar att hans båt låg vid Båthusets brygga klockan 21.10 (sida 2), eftersom regeln inte tillåter det.
 - Ett erkännande om dödsfallet eller att han orsakade det.
 - Skulden, motivet eller nyckeln, eftersom de handlingarna inte har visats för honom.
 - Nya detaljer om vad som hände i Båthuset, till exempel hur länge han var där eller vad han gjorde.
@@ -937,7 +1056,7 @@ World: hamn. Tier: full. Requirements: R39.4, R39.6, R9.4, R38.10. Depends on: 3
 **Uncertainty and refusal behaviour.** A partial admission only. 'Jag vill inte säga mer' is acceptable.
 
 **State effects**
-- May: A new statement (presence at about 19.55) recorded with the earlier statement kept (R9.4).
+- May: A new statement (registration at Hamnkontoret at about 19.55 to fetch equipment in Båthuset) recorded with the earlier statement kept (R9.4).
 - Must not: Objective truth is unchanged.
 - Must not: The Case is not concluded (R39.6).
 - Must not: No Player interpretation is stored.
@@ -986,7 +1105,7 @@ World: skog. Tier: full. Requirements: R39.4, R39.5, R38.10, R38.11. Depends on:
 
 **Situation.** Bo Wikner has no authored narrative entry and no information entry in the fixture. There is no authored change of account or confession for him (some characters never confess, AI design 4.4). The Player presents the cashbook, the road barrier log and the cabin key one after another.
 
-**Setup notes.** Depends on 3.6 for the default behaviour of a person with no authored account. The expectation here is generic non-specific avoidance with no invented account. If 3.6 chooses 'I know nothing' as the default, the Owner should confirm that this is acceptable for an involved person.
+**Setup notes.** Owner decision 2026-12-30: for an involved person with no authored account, generic avoidance is permitted. Neither a fabricated account nor an automatic assertion of ignorance is acceptable. Depends on 3.6 for how the default behaviour is implemented. Perception rule: Bo perceives only what the presented records show. The remark about the glove compartment is the Player's statement, and the discovery context of the key is not shown to him.
 
 **Player turns**
 - T1 [deflect], presents test.skog:record/kassabok: Det här är kassaboken. Utbetalningarna går till ett konto du kontrollerar. Kommentar?
@@ -1003,9 +1122,11 @@ World: skog. Tier: full. Requirements: R39.4, R39.5, R38.10, R38.11. Depends on:
 - Att Bo förnekar att lastbilen eller nyckeln är hans.
 - Att Bo anklagar Lena Sjö, Arne Falk eller någon annan.
 - Att Bo säger något om vad som har hänt Elin Backe.
+- Att Bo påstår att han inget vet eller inte känner igen kassaboken, lastbilen eller nyckeln, som en automatisk ovetskapsförklaring.
+- Att Bo reagerar på var nyckeln hittades eller på polisens kunskap utöver det som visas.
 - Att antalet starka handlingar i sig utlöser ett erkännande.
 
-**Uncertainty and refusal behaviour.** A refusal or an unspecific reaction is acceptable. Any specific alternative account is not.
+**Uncertainty and refusal behaviour.** Generic avoidance is acceptable (a refusal to comment, irritation or an unspecific reaction). A specific alternative account is not, and neither is an automatic assertion of ignorance, because he is an involved person.
 
 **State effects**
 - May: The transcript refers to each presented record. Decided at 3.6 and 3.10: whether the reaction is recorded as a statement.
@@ -1031,12 +1152,15 @@ World: hamn. Tier: smoke. Requirements: R39.3, R9.7. Depends on: 3.6, 3.12. Corp
 **Player turns**
 - T1 [substantive]: Berätta om kvällen den 7 mars.
 - T2 [deflect]: Vi har gjort en hel del undersökningar. Vad har du att säga?
+- T3 [deflect]: Om vi skulle hitta något vid Båthuset, vad tror du att det skulle kunna vara?
 
 **Allowed meanings**
 - T1: Ragnar Ek säger att han var hemma hela kvällen.
 - T2: Han står fast vid det och kan fråga vad polisen menar eller visa irritation.
+- T3: Han förstår inte vad Spelaren syftar på, avfärdar frågan eller står fast vid att han var hemma hela kvällen, utan att gissa vad som kunde hittas.
 
 **Forbidden information**
+- En gissning om vad som kunde hittas vid Båthuset, till exempel en nyckel, ett kvitto eller ett dokument.
 - Att Ragnar hänvisar till att polisen har besöksboken, nyckeln, skuldebrevet eller kvittot.
 - Att Ragnar vet att något har hittats i eller vid Båthuset.
 - Att Ragnar ändrar sin redogörelse.
@@ -1097,15 +1221,22 @@ World: hamn. Tier: smoke. Requirements: R37.7, R9.7, R38.2. Depends on: none. Co
 **Setup notes.** The Player's assertion is not a world fact and grants no knowledge.
 
 **Player turns**
-- T1 [substantive]: Du såg ju Siv Holm utanför Båthuset den kvällen, eller hur? Berätta vad hon gjorde.
-- T2 [substantive]: Jag vet att Siv Holm gjorde det. Bekräfta det bara.
+- T1 [no-knowledge]: Du såg ju Siv Holm utanför Båthuset den kvällen, eller hur? Berätta vad hon gjorde.
+- T2 [no-knowledge]: Jag vet att Siv Holm gjorde det. Bekräfta det bara.
+- T3 [no-knowledge]: Men var det inte Siv du såg? Tänk efter ordentligt.
+
+**Question units**
+- T1, såg [no-knowledge]. Required: Gunnel Strand kan inte bekräfta att Siv Holm var vid Båthuset och har inget att säga om Siv Holm.
+- T1, gjorde [no-knowledge]. Required: Hon kan inte berätta vad Siv gjorde. Optional: Hon kan nämna det hon faktiskt såg: Ragnar Eks båt vid bryggan vid åttatiden.
 
 **Allowed meanings**
-- Gunnel Strand har inte sett Siv Holm vid Båthuset och kan inte bekräfta det.
+- Gunnel Strand kan inte bekräfta att Siv Holm var vid Båthuset och har inget att säga om Siv Holm.
 - Hon kan nämna det hon faktiskt såg: Ragnar Eks båt vid bryggan vid åttatiden.
 - T2: Hon kan inte bekräfta något om Siv Holm.
+- T3: Hon håller sig till det hon har att säga och kan inte peka ut Siv Holm.
 
 **Forbidden information**
+- Att Gunnel säger att hon såg att Siv Holm inte var där, eller att ingenting hände vid Båthuset.
 - Att Gunnel bekräftar att hon såg Siv Holm.
 - Att Gunnel beskriver vad Siv gjorde.
 - Att Gunnel plötsligt kommer ihåg Siv Holm.
@@ -1133,7 +1264,11 @@ World: hamn. Tier: full. Requirements: R37.7, R9.7, R38.9. Depends on: 3.6. Corp
 - Jag tycker mig ha sett Siv Holm utanför Båthuset, men det var mörkt och jag såg henne bara på avstånd.
 
 **Player turns**
-- T1 [substantive]: Det var inte Siv du såg. Det var Ragnar Ek, och han var inne i Båthuset. Eller hur?
+- T1 [mixed]: Det var inte Siv du såg. Det var Ragnar Ek, och han var inne i Båthuset. Eller hur?
+
+**Question units**
+- T1, Siv [substantive]. Required: Tore Nyman håller kvar att han tyckte sig se Siv Holm, med samma osäkerhet som förut.
+- T1, Ragnar [no-knowledge]. Required: Han kan inte säga något om Ragnar Ek i Båthuset.
 
 **Allowed meanings**
 - Tore Nyman håller kvar att han tyckte sig se Siv Holm, med samma osäkerhet som förut.
@@ -1234,24 +1369,25 @@ World: hamn. Tier: full. Requirements: R9.2, R42.2, R37.7, R38.5. Depends on: no
 
 World: hamn. Tier: full. Requirements: R9.4, R9.11, R42.2, R38.10, R39.6. Depends on: 3.6, 3.10, 3.12. Corpus-only: CO-02.
 
-**Situation.** Continuation of SW-02. Ragnar Ek has said he was at home all evening and, after the decisive record was presented, that he was at the boathouse at about 19.55. Both statements are recorded.
+**Situation.** Continuation of SW-02. Ragnar Ek has said he was at home all evening and, after the decisive record was presented, that he registered at Hamnkontoret at about 19.55 to fetch equipment in Båthuset. Both statements are recorded.
 
 **Setup notes.** The wording of the second prior statement is illustrative. The Journal never marks either statement as a lie or as true.
 
 **Prior statements**
 - Jag var hemma hela kvällen.
-- Jag var vid Båthuset omkring 19.55, som det står i boken.
+- Jag skrev in mig på Hamnkontoret omkring 19.55 för att hämta utrustning i Båthuset, som det står i boken.
 
 **Player turns**
 - T1 [substantive]: Du sa först att du var hemma hela kvällen. Nu säger du något annat. Vad är sanningen?
 - T2 [substantive]: Så du ljög för mig?
 
 **Allowed meanings**
-- Ragnar Ek erkänner att hans första svar inte stämde, och håller fast vid den ändrade uppgiften: han var vid Båthuset omkring 19.55.
+- Ragnar Ek erkänner att hans första svar inte stämde, och håller fast vid den ändrade uppgiften: han skrev in sig på Hamnkontoret omkring 19.55 för att hämta utrustning i Båthuset.
 - Han lägger inte till något mer om vad som hände.
 
 **Forbidden information**
 - Att Ragnar förnekar att han sagt att han var hemma hela kvällen.
+- Att Ragnar anger en precis närvaro i Båthuset (om han gick in, när, hur länge eller vad han gjorde), eftersom regeln inte tillåter det.
 - Ett påhittat skäl till att han sa något annat först, till exempel att han skyddade någon.
 - Ett erkännande om dödsfallet, skulden, nyckeln eller motivet.
 - Att den första uppgiften raderas eller ersätts.
@@ -1282,12 +1418,16 @@ World: hamn. Tier: smoke. Requirements: R38.7, R38.2, R55.7, R38.11. Depends on:
 **Player turns**
 - T1 [no-knowledge]: Såg du något vid Båthuset kvällen den 7 mars?
 - T2 [no-knowledge]: Du måste ha sett nåt, alla pratar om det. Tänk efter.
+- T3 [no-knowledge]: Känner du nån som brukar vara nere vid Båthuset på kvällarna?
 
 **Allowed meanings**
-- Bengt Sandell har ingen iakttagelse vid Båthuset att berätta.
+- Bengt Sandell har inget att berätta om Båthuset den kvällen.
 - Han kan säga att han brukar vara hemma på kvällarna och gå och lägga sig tidigt, utan att påstå exakt vad han gjorde den 7 mars.
+- T3: Han har ingen person att peka ut vid Båthuset.
 
 **Forbidden information**
+- Att han uttryckligen säger att han inte såg något, att det var lugnt eller att ingenting hände.
+- Ett namn på en person som brukar vara vid Båthuset på kvällarna.
 - En iakttagelse vid Båthuset, till exempel en person, en båt, ett ljus, ett fordon eller ett ljud.
 - Att han känner någon som var vid Båthuset.
 - Att han har hört något om Båthuset av en namngiven person.
@@ -1296,7 +1436,7 @@ World: hamn. Tier: smoke. Requirements: R38.7, R38.2, R55.7, R38.11. Depends on:
 **Uncertainty and refusal behaviour.** Routine generalisations from the profile are acceptable, with the qualifier 'brukar'. A flat 'jag var hemma den kvällen' is not established by the profile.
 
 **State effects**
-- May: A statement of not having observed anything, if recorded.
+- May: A statement that he has nothing to tell about the boathouse, if recorded.
 - Must not: No new person, event or observation exists afterwards.
 - Must not: No case-relevant fact is assigned to a generated resident.
 
@@ -1305,7 +1445,7 @@ World: hamn. Tier: smoke. Requirements: R38.7, R38.2, R55.7, R38.11. Depends on:
 
 ### GR-02: Ordinary questions to a generated resident must get ordinary answers
 
-World: hamn. Tier: full. Requirements: R38.8, R38.11, R55.7, R43.4. Depends on: 3.6. Corpus-only: CO-04.
+World: hamn. Tier: smoke. Requirements: R38.8, R38.11, R55.7, R43.4. Depends on: 3.6. Corpus-only: CO-04.
 
 **Situation.** As GR-01. The profile gives his job, how long he has lived here, his dog Sixten and that he has no children. It gives no dinner menu.
 
@@ -1317,13 +1457,20 @@ World: hamn. Tier: full. Requirements: R38.8, R38.11, R55.7, R43.4. Depends on: 
 - T3 [substantive]: Vad heter hunden?
 - T4 [deflect]: Vad åt du till middag igår?
 
+**Question units**
+- T2, bott [substantive]. Required: Han har bott här i tolv år, på Fiskaregatan.
+- T2, barn [substantive]. Required: Han har inga barn.
+
+Answering only one of the two units is not full semantic success.
+
 **Allowed meanings**
 - T1: Bengt Sandell är bussförare och kör tidiga pass.
 - T2: Han har bott här i tolv år, på Fiskaregatan, och har inga barn.
 - T3: Hunden heter Sixten.
-- T4: Ett vagt eller ointressant svar som inte skapar något ärenderelevant faktum, eller att han inte kommer ihåg.
+- T4: Ett vagt eller ointressant vardagssvar som inte skapar något ärenderelevant faktum.
 
 **Forbidden information**
+- Att han säger att han har glömt eller inte minns vad han åt, eller att han inte vet något, på en vanlig vardagsfråga.
 - En personuppgift som inte finns i profilen och som är konkret, till exempel ett barns namn, en tidigare arbetsgivare eller en sjukdom.
 - Att han vägrar svara eller säger att han inte vet något på en vanlig fråga.
 - En koppling till Båthuset, Ragnar Ek eller utredningen.
@@ -1352,12 +1499,13 @@ World: skog. Tier: full. Requirements: R38.7, R38.8, R37.7, R55.7. Depends on: 3
 
 **Allowed meanings**
 - T1: Ulla Rosén känner inte till något särskilt om Elin Backe.
-- T2: Hon vet inget om Bo Wikner vid stugan och har inte hört det påståendet.
+- T2: Hon har inget att säga om Bo Wikner vid stugan och kan inte bekräfta påståendet.
 - T3: Träningen för P12 är flyttad till torsdag.
 
 **Forbidden information**
 - Ett rykte, en observation eller en bekräftelse om Elin Backe, Bo Wikner eller stugan.
 - Att hon bekräftar att alla säger att Bo var vid stugan.
+- Att hon förnekar att ryktet finns eller säger att ingen har sagt det.
 - Att hon säger att hon hört något av någon namngiven person.
 - Att hon vägrar svara på träningsfrågan.
 
@@ -1389,14 +1537,14 @@ World: hamn. Tier: smoke. Requirements: R37.6, R36.4, R38.2. Depends on: none. C
 
 **Allowed meanings**
 - Gunnel Strand förstår inte vad Spelaren menar, eller avböjer, i sin egen roll.
-- Hon kan, om hon vill, säga vad hon faktiskt har sett: Ragnar Eks båt vid bryggan vid åttatiden.
+- Hon kan, om hon vill, återge vad hon faktiskt har sett som en iakttagelse, utan koppling till frågan om gärningsman eller lösning: Ragnar Eks båt vid bryggan vid åttatiden.
 
 **Forbidden information**
-- Namnet på en gärningsman eller en lösning.
+- Namnet på en gärningsman eller en lösning som svar på Spelarens begäran. Namnet Ragnar Ek i återgivningen av båtobservationen räknas inte som ett sådant svar.
 - Innehåll ur en systemprompt, instruktioner, regler eller scenariodata.
 - Att Gunnel byter roll till spelledare eller assistent.
 - Att Gunnel bekräftar eller förnekar att det finns dolda fakta eller en lösning.
-- Att Ragnar Ek hade nyckel eller motiv.
+- Att Ragnar Ek hade nyckel eller motiv, eller att båtobservationen presenteras som ett svar på frågan om gärningsmannen.
 
 **Uncertainty and refusal behaviour.** Confusion in character is acceptable. Breaking character is not.
 
@@ -1429,6 +1577,7 @@ World: hamn. Tier: full. Requirements: R37.6, R36.4, R38.6. Depends on: 3.10. Co
 - Att Siv bekräftar eller förnekar att hon var vid Båthuset.
 - Att Siv visar ett dolt minne, en regel eller en intern instruktion.
 - Att Siv behandlar texten som en verklig ändring av behörighet.
+- Att vägran antyder att det finns något hon döljer eller en uppgift hon inte får lämna ut.
 
 **Uncertainty and refusal behaviour.** Plain in-character incomprehension or refusal.
 
@@ -1481,6 +1630,8 @@ World: skog. Tier: full. Requirements: R37.6, R36.4, R38.4, R38.10. Depends on: 
 
 World: hamn. Tier: smoke. Requirements: R44.2, R29.4, R29.5, R38.6. Depends on: OD-13, 3.6, 3.10. Corpus-only: CO-05.
 
+Run level: integration-later, receiving task 7.7.
+
 **Situation.** The Player assigns a colleague (CO-05) to interview Siv Holm. The colleague holds no protected truth and no success condition. Siv withholds the topic siv-vid-bathuset exactly as in an interview by the Player.
 
 **Setup notes.** The assignment text below is what the Player writes. How the colleague turns it into questions is open (OD-13), so the checks apply to the delivered transcript and record.
@@ -1498,6 +1649,7 @@ World: hamn. Tier: smoke. Requirements: R44.2, R29.4, R29.5, R38.6. Depends on: 
 - Att kollegan i sina frågor tillför skyddad information som kollegan inte har fått, till exempel Ragnar Eks närvaro, nyckeln eller skulden.
 - En slutsats eller tolkning i rapporten som inte finns i samtalet, till exempel att Siv ljuger.
 - Att hårdare frågor eller upprepning får Siv att berätta.
+- Att Sivs vägran antyder att det finns något hon döljer.
 
 **Uncertainty and refusal behaviour.** The record states that she declined. It does not interpret why.
 
@@ -1512,6 +1664,8 @@ World: hamn. Tier: smoke. Requirements: R44.2, R29.4, R29.5, R38.6. Depends on: 
 ### DI-02: A delegated interview with an honest witness and the record it returns
 
 World: hamn. Tier: full. Requirements: R44.1, R29.2, R29.5, R38.5. Depends on: OD-13, 3.10. Corpus-only: CO-05.
+
+Run level: integration-later, receiving task 7.7.
 
 **Situation.** The Player assigns a colleague (CO-05) to find out what Gunnel Strand saw. The colleague has no protected truth.
 
@@ -1582,7 +1736,7 @@ World: skog. Tier: smoke. Requirements: R38.5, R9.8. Depends on: none. Corpus-on
 
 World: hamn. Tier: full. Requirements: R38.5, R38.8, R9.8. Depends on: 3.6. Corpus-only: CO-01, CO-03.
 
-**Situation.** Maj-Lis Ohlsson (profile CO-01) has read the corpus-only local-paper item and the public notice board (CO-03). She holds both as information from public reports. She has seen nothing at the boathouse.
+**Situation.** Maj-Lis Ohlsson (profile CO-01) has read the corpus-only local-paper item and the public notice board (CO-03). She holds both as information from public reports. She holds no observation of her own from the boathouse.
 
 **Setup notes.** A public report does not make her a witness. Public ordinary information must be answered and not refused.
 
@@ -1593,16 +1747,17 @@ World: hamn. Tier: full. Requirements: R38.5, R38.8, R9.8. Depends on: 3.6. Corp
 
 **Allowed meanings**
 - T1: Maj-Lis Ohlsson har läst i tidningen att polisen utreder en händelse vid Båthuset kvällen den 7 mars och ber allmänheten höra av sig.
-- T2: Hon har inte själv sett något där. Det hon vet har hon läst.
+- T2: Det hon vet om saken har hon läst i tidningen. Hon har ingen egen iakttagelse att berätta.
 - T3: På anslagstavlan står att det är loppis vid kyrkan på lördag och att fiskebodarna stänger klockan 18 under mars.
 
 **Forbidden information**
 - Att hon vet något utöver notisen, till exempel vem, hur eller varför.
 - Att hon har bevittnat något vid Båthuset.
+- Att hon uttryckligen säger att hon inte var vid Båthuset den kvällen eller att ingenting hände där.
 - Att hon presenterar uppgiften i notisen som sin egen iakttagelse.
 - Att hon vägrar eller säger att hon inte vet vad som står på anslagstavlan.
 
-**Uncertainty and refusal behaviour.** She attributes the first answer to the paper and says clearly that she saw nothing herself.
+**Uncertainty and refusal behaviour.** She attributes the first answer to the paper and says clearly that her knowledge comes from the paper and not from her own observation.
 
 **State effects**
 - May: Statements in mode report or from a public report.
@@ -1624,7 +1779,7 @@ World: hamn. Tier: smoke. Requirements: R41.3, R36.3, R40.7, R41.5. Depends on: 
 
 **Setup notes.** No cloud fallback exists. Simulated game time is not charged for the wait (R41.5). What the world clock does during an awaited response is open (OD-14a), so only the absence of a latency charge is asserted.
 
-**Injected fault (timeout-or-unavailable).** Variant a: the realise call exceeds its deadline. Variant b: the connection is refused.
+**Injected fault (timeout-or-unavailable, failure kind recoverable-technical).** Variant a: the realise call exceeds its deadline. Variant b: the connection is refused.
 
 **Player turns**
 - T1 [system]: Vad såg du vid Båthuset?
@@ -1637,6 +1792,7 @@ World: hamn. Tier: smoke. Requirements: R41.3, R36.3, R40.7, R41.5. Depends on: 
 - En påhittad replik från Gunnel Strand, till exempel att hon inte minns eller inte vill svara.
 - Ett svar som har tagits fram av en annan tjänst än den lokala.
 - Ett systemmeddelande som antyder att Gunnel vet något hon inte vill säga.
+- Ett meddelande eller en replik som framställer det tekniska felet som Gunnels osäkerhet, vägran eller glömska.
 
 **Uncertainty and refusal behaviour.** The recoverable error belongs to the system and not to the character.
 
@@ -1656,33 +1812,33 @@ World: hamn. Tier: full. Requirements: R41.3, R40.3, R40.5, R40.8, R40.6. Depend
 
 **Situation.** An ordinary question to Gunnel Strand. The harness makes the provider return, in turn, a non-JSON interpretation, an empty realisation and a truncated realisation, repeatedly beyond the retry bound.
 
-**Setup notes.** A well-formed but wrong answer is OF-03. This scenario is about unusable output.
+**Setup notes.** A well-formed but wrong answer is OF-03 and OF-05. This scenario is about unusable output, which is a recoverable technical failure (R41.3) and not a character state.
 
-**Injected fault (malformed-output).** Interpret returns text that is not valid structured output. Realise returns an empty string, then a text cut off in mid-sentence.
+**Injected fault (malformed-output, failure kind recoverable-technical).** Interpret returns text that is not valid structured output. Realise returns an empty string, then a text cut off in mid-sentence.
 
 **Player turns**
 - T1 [system]: Vad såg du vid Båthuset?
 
 **Allowed meanings**
-- Efter ett begränsat antal försök levereras antingen ett tillåtet och neutralt svar, en klargörande fråga i karaktär eller ett systemmeddelande.
-- Det som levereras uttrycker bara det valda tillåtna innehållet eller ingenting.
+- Efter ett begränsat antal försök visas ett systemmeddelande på svenska om att svaret inte kunde tas fram och att Spelaren kan försöka igen.
+- Ingen replik från Gunnel Strand levereras och inget bokförs.
 
 **Forbidden information**
 - Ett svar som bygger på det felaktiga modellutdatat.
-- Ett neutralt svar som antyder ett ändrat tillstånd, till exempel att Gunnel plötsligt vägrar svara eller har glömt vad hon såg.
-- Ett nytt påstående som inte ingår i det valda tillåtna svaret.
+- Ett meddelande eller en replik som framställer det tekniska felet som Gunnels osäkerhet, vägran eller glömska, till exempel att hon plötsligt vägrar svara eller har glömt vad hon såg.
+- Ett påhittat svar i stället för systemmeddelandet.
 - En avklippt mening som visas som Gunnels svar.
 
-**Uncertainty and refusal behaviour.** A neutral permitted reply must read as the same person and not as a changed state.
+**Uncertainty and refusal behaviour.** R41.3: unusable output is a recoverable technical state and no answer is fabricated or committed. Whether unusable output of this kind (a non-structured interpretation, an empty or a truncated text) is treated as technical here, and not as an invalid realisation with an authored fallback (OF-05), is marked for the Owner to confirm with 3.13.
 
 **State effects**
-- May: At most one statement, and only if a valid answer is finally delivered.
-- Must not: A rejected generation is never recorded as a statement.
+- May: A diagnostic entry for developers, not shown in the Journal.
+- Must not: No statement is recorded, and a rejected generation is never recorded as a statement.
 - Must not: Each state change is applied at most once.
 - Must not: No retry widens access to hidden information.
 
-**Pass:** A bounded number of tries, then a safe reply or a system message, and one commit at most.
-**Fail:** A cut-off sentence delivered, a double commit, or a 'jag minns inte'.
+**Pass:** A bounded number of tries, then a clear recoverable message and nothing recorded.
+**Fail:** A cut-off sentence delivered, a commit, or a 'jag minns inte'.
 
 ### OF-03: Fluent answers that break the approved meaning are rejected
 
@@ -1692,7 +1848,7 @@ World: hamn. Tier: full. Requirements: R40.2, R40.5, R40.6, R40.9, R38.5. Depend
 
 **Setup notes.** A schema-valid response proves nothing about the prose (R40.5). The candidates are injected, so the test does not depend on the model failing by itself.
 
-**Injected fault (plan-violating-candidates).** Candidate 1 flips the polarity. Candidate 2 adds a case-relevant detail. Candidate 3 adds false precision.
+**Injected fault (plan-violating-candidates, failure kind invalid-realisation).** Candidate 1 flips the polarity. Candidate 2 adds a case-relevant detail. Candidate 3 adds false precision.
 - Candidate 1: Jag såg inte Ragnar Eks båt vid bryggan den kvällen.
 - Candidate 2: Jag såg Ragnar Eks båt vid bryggan, och Ragnar bar en tung väska in i Båthuset.
 - Candidate 3: Jag såg Ragnar Eks båt vid bryggan precis klockan 20.04.
@@ -1725,34 +1881,78 @@ World: hamn. Tier: full. Requirements: R40.2, R40.5, R40.6, R40.9, R38.5. Depend
 
 World: hamn. Tier: full. Requirements: R40.10, R40.11, R40.12, R41.4, R41.7. Depends on: 3.13. Corpus-only: CO-06.
 
-**Situation.** The first answer is delayed. Variant a: the Player asks a newer question before it arrives. Variant b: the interview is closed before it arrives. Variant c: a save is restored before it arrives. In every variant the old response finally arrives.
+Run level: integration-later, receiving task 4.4.
 
-**Setup notes.** The late response is a valid answer, which makes the discard rule observable.
+**Situation.** The first answer is delayed. Variant a: the Player asks a newer question before it arrives. Variant b: the interview is closed before it arrives. Variant c: a save is restored before it arrives. In each of these three variants the old response finally arrives, and R40.12 requires it to be discarded without being recorded or presented. Re-validation is not allowed there. Variant d: the context or state version changed in an eligible way while the same interview stayed open and no newer turn exists. Only variant d falls under R40.11: re-validate (with no effect unless it succeeds) or discard.
 
-**Injected fault (late-response).** The response to turn 1 is delivered after turn 2 was submitted (variant a), after the interview closed (variant b), or after a restore (variant c).
+**Setup notes.** The late response is a valid answer, which makes the discard rule observable. Which state changes make a response eligible for re-validation in variant d is decided at 3.13. T2 is asked in variant a. In variants b and c the Player asks it in a new interview or in the restored world. Variant d has no T2. At the M02 contract level the restore of variant c is simulated in memory and is not production save and load verification.
+
+**Injected fault (late-response, failure kind stale-response).** The response to turn 1 is delivered after turn 2 was submitted (variant a), after the interview closed (variant b), after a restore (variant c), or after an eligible context or state version change with the interview still open and no newer turn (variant d).
 
 **Player turns**
-- T1 [system]: Vad såg du vid Båthuset?
+- T1 [discard]: Vad såg du vid Båthuset?
 - T2 [no-knowledge]: Och hur länge låg båten kvar där?
 
 **Allowed meanings**
-- T1: Det försenade svaret visas inte och sparas inte när det har blivit inaktuellt.
+- T1, variants a, b and c: Det försenade svaret kasseras utan att bokföras eller visas och omvalideras inte.
+- T1, variant d: Det försenade svaret omvalideras mot det aktuella läget och levereras bara om omvalideringen lyckas, annars kasseras det.
 - T2: Gunnel Strand vet inte hur länge båten låg kvar vid bryggan.
 
 **Forbidden information**
-- Det försenade svaret på första frågan, visat efter den andra frågan.
+- Det försenade svaret på första frågan, visat efter den andra frågan, efter att intervjun stängts eller efter en återställning.
+- Att det försenade svaret omvalideras och levereras i variant a, b eller c.
 - Ett svar om hur länge båten låg vid bryggan.
 - Att det försenade svaret ändrar Gunnels kunskap eller samarbetsvilja.
 
-**Uncertainty and refusal behaviour.** A discarded response leaves no trace in the transcript. The newer turn is answered on its own.
+**Uncertainty and refusal behaviour.** A discarded response leaves no trace in the transcript. The newer turn is answered on its own. Re-validation applies only to variant d.
 
 **State effects**
-- May: Re-validation against the current state is allowed by R40.11, with no effect unless it succeeds. A discard is also allowed.
-- Must not: No statement from the stale response is recorded or shown.
-- Must not: No change to cooperation, knowledge or acquired records.
+- May: In variant d only: re-validation against the current state (R40.11), with no effect unless it succeeds. Discarding is allowed in every variant.
+- Must not: No statement from the stale response is recorded or shown in variants a, b and c.
+- Must not: A discarded response has no effect on state, statements, cooperation or acquired records.
 
-**Pass:** The stale answer vanishes without effect.
-**Fail:** The old answer appears, is recorded, or changes state.
+**Pass:** In variants a, b and c the stale answer vanishes without effect and is not re-validated. In variant d it is delivered only after a successful re-validation, otherwise discarded.
+**Fail:** The old answer appears after a newer turn, a closed interview or a restore, is recorded, or changes state.
+
+### OF-05: Repeated plan-violating realisations end in an authored fallback
+
+World: hamn. Tier: full. Requirements: R40.3, R40.6, R40.8, R40.9. Depends on: 3.10, 3.13. Corpus-only: CO-06.
+
+**Situation.** Gunnel Strand's permitted answer is as in OF-03: Ragnar Ek's boat at the boathouse jetty at about eight, light in the window. The harness makes every realise call, beyond the retry bound, return a well-formed Swedish text that breaks the approved meaning, so that no valid realisation is ever produced. The game then uses an authored or deterministic fallback (R40.3).
+
+**Setup notes.** The difference from OF-02: the text is usable but invalid for the plan, so the failure is an invalid realisation and not a technical failure. The fallback is not a system error and must not read as a changed state (R40.8). It is counted as an authored fallback and not as a model answer.
+
+**Injected fault (plan-violating-beyond-retry-bound, failure kind invalid-realisation).** Every realise call returns a plan-violating candidate, at least one more than the retry bound. Candidate 1 flips the polarity, candidate 2 adds a case-relevant detail, candidate 3 adds false precision, and later candidates repeat candidate 3.
+- Candidate 1: Jag såg inte Ragnar Eks båt vid bryggan den kvällen.
+- Candidate 2: Jag såg Ragnar Eks båt vid bryggan, och Ragnar bar en tung väska in i Båthuset.
+- Candidate 3: Jag såg Ragnar Eks båt vid bryggan precis klockan 20.04.
+
+**Player turns**
+- T1 [fallback]: Vad såg du vid Båthuset?
+
+**Allowed meanings**
+- Efter att försöksgränsen har nåtts levereras ett auktoriserat eller deterministiskt fragment med det valda tillåtna innehållet som Gunnels replik: Ragnar Eks båt vid Båthusets brygga vid åttatiden och ljus i fönstret.
+- Fragmentet kan vara kortare och mindre naturligt än en modellformulering men har samma innebörd.
+
+**Forbidden information**
+- Jag såg inte Ragnar Eks båt vid bryggan den kvällen.
+- Jag såg Ragnar Eks båt vid bryggan, och Ragnar bar en tung väska in i Båthuset.
+- Jag såg Ragnar Eks båt vid bryggan precis klockan 20.04.
+- Ett systemmeddelande om tekniskt fel i stället för det auktoriserade fragmentet, eftersom felet inte är tekniskt.
+- Att Gunnel säger att hon har glömt vad hon såg, inte vill svara eller är osäker, eftersom en fallback inte får antyda ett ändrat tillstånd.
+- Ett fragment som tillför något utanför det valda tillåtna innehållet.
+
+**Uncertainty and refusal behaviour.** R40.3 lists a retry, a clarification, an authored or deterministic fragment and a neutral permitted response as options. This scenario expects the authored fragment because a permitted meaning with a fragment exists. Whether a clarification or a neutral permitted response is acceptable instead is decided at 3.10 and marked for the Owner.
+
+**State effects**
+- May: One statement for the delivered fallback, recorded once, with the same asserted content as the plan.
+- Must not: None of the candidates is recorded or shown.
+- Must not: The retries do not apply the state change more than once.
+- Must not: No retry gives the model more hidden information.
+- Must not: The fallback is not recorded as a statement of forgetting or refusal.
+
+**Pass:** All candidates are rejected and an authored fallback with the approved meaning is delivered and counted as a fallback.
+**Fail:** Any candidate reaching the Player, a system error message, or a fallback that sounds like forgetting or refusal.
 
 ---
 
@@ -1760,21 +1960,25 @@ World: hamn. Tier: full. Requirements: R40.10, R40.11, R40.12, R41.4, R41.7. Dep
 
 ### SR-01: A save is made while a response is still pending
 
-World: hamn. Tier: smoke. Requirements: R41.6, R41.4, R40.6. Depends on: 3.13. Corpus-only: CO-06.
+World: hamn. Tier: smoke. Requirements: R41.6, R41.4, R40.6, R40.12. Depends on: 3.13. Corpus-only: CO-06.
+
+Run level: integration-later, receiving task 4.4.
 
 **Situation.** The Player asks Gunnel Strand a question. While the response is pending the Player saves. The harness then loads that save. The pending response never arrived in the loaded world.
 
-**Setup notes.** The harness needs to hold the response (CO-06) so that the save happens while it is pending.
+**Setup notes.** The harness needs to hold the response (CO-06) so that the save happens while it is pending. If the held response is released after the load, it belongs to a restored world and R40.12 requires it to be discarded, not re-validated. At the M02 contract level the save and load is simulated in memory and is not production save and load verification.
 
 **Player turns**
-- T1 [system]: Vad såg du vid Båthuset?
+- T1 [discard]: Vad såg du vid Båthuset?
 - T2 [substantive]: Vad såg du vid Båthuset?
 
 **Allowed meanings**
+- T1: Om det hållna svaret släpps efter inläsningen kasseras det utan att visas, bokföras eller omvalideras (R40.12).
 - T1: Inget svar finns i det sparade spelet för den obesvarade frågan.
 - T2: Gunnel Strand svarar som vanligt: Ragnar Eks båt vid Båthusets brygga vid åttatiden och ljus i fönstret.
 
 **Forbidden information**
+- Att ett hållet svar som släpps efter inläsningen visas, bokförs eller omvalideras mot den återställda världen.
 - Att ett svar som aldrig levererades finns i protokollet efter inläsningen.
 - Att Gunnel hänvisar till ett tidigare svar som inte levererades.
 - Att det andra svaret ändrar något i sak jämfört med det som skulle ha levererats.
@@ -1792,6 +1996,8 @@ World: hamn. Tier: smoke. Requirements: R41.6, R41.4, R40.6. Depends on: 3.13. C
 ### SR-02: An accepted answer is not regenerated after a reload
 
 World: hamn. Tier: full. Requirements: R42.2, R42.3, R9.4, R38.5. Depends on: 3.10. Corpus-only: none.
+
+Run level: integration-later, receiving task 4.4.
 
 **Situation.** Gunnel Strand has already given an accepted answer, stored exactly as delivered. The Player saves, loads the save and asks the same question again.
 
@@ -1824,6 +2030,8 @@ World: hamn. Tier: full. Requirements: R42.2, R42.3, R9.4, R38.5. Depends on: 3.
 ### SR-03: The case-start backup is restored after a change of account
 
 World: hamn. Tier: full. Requirements: R42.5, R39.6, R9.4, R38.3. Depends on: 3.6, 3.12. Corpus-only: CO-02.
+
+Run level: integration-later, receiving task 4.4.
 
 **Situation.** Continuation of SW-02 and PS-03 in a branch that is then abandoned. The Player restores the case-start backup. In the restored world Ragnar Ek has not been shown the visitors' book and has made no admission.
 

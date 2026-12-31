@@ -93,6 +93,75 @@ public class OllamaDialogueProviderTests
     }
 
     [Fact]
+    public async Task No_options_member_is_sent_when_no_sampling_and_no_token_bound_is_configured()
+    {
+        var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"x"}""")));
+        var provider = OllamaDialogueProvider.Create(new OllamaOptions("http://localhost:11434", "test-model", TimeSpan.FromSeconds(5), Sampling: new SamplingOptions()), handler).Value!;
+
+        await provider.RealiseAsync(new RealiseRequest("M"), CancellationToken.None);
+
+        Assert.DoesNotContain("options", handler.LastBody!, StringComparison.Ordinal);
+        Assert.DoesNotContain("temperature", provider.Info.Configuration!.Keys);
+        Assert.DoesNotContain("seed", provider.Info.Configuration!.Keys);
+    }
+
+    [Fact]
+    public async Task Configured_sampling_options_are_passed_through_in_the_request_options_and_reported_in_the_configuration()
+    {
+        var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"x"}""")));
+        var sampling = new SamplingOptions(Temperature: 0.4, TopP: 0.9, TopK: 40, Seed: 1234);
+        var provider = OllamaDialogueProvider.Create(new OllamaOptions("http://localhost:11434", "test-model", TimeSpan.FromSeconds(5), Sampling: sampling), handler).Value!;
+
+        await provider.RealiseAsync(new RealiseRequest("M", MaxTokens: 50), CancellationToken.None);
+
+        using var doc = JsonDocument.Parse(handler.LastBody!);
+        var options = doc.RootElement.GetProperty("options");
+        Assert.Equal(["num_predict", "seed", "temperature", "top_k", "top_p"], options.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(0.4, options.GetProperty("temperature").GetDouble());
+        Assert.Equal(0.9, options.GetProperty("top_p").GetDouble());
+        Assert.Equal(40, options.GetProperty("top_k").GetInt32());
+        Assert.Equal(1234, options.GetProperty("seed").GetInt32());
+        Assert.Equal("0.4", provider.Info.Configuration!["temperature"]);
+        Assert.Equal("1234", provider.Info.Configuration["seed"]);
+    }
+
+    [Fact]
+    public async Task A_request_seed_wins_over_the_configured_seed_and_a_lone_seed_is_sent_without_other_options()
+    {
+        var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"response":"x"}""")));
+        var provider = OllamaDialogueProvider.Create(new OllamaOptions("http://localhost:11434", "test-model", TimeSpan.FromSeconds(5), Sampling: new SamplingOptions(Seed: 1)), handler).Value!;
+
+        await provider.RealiseAsync(new RealiseRequest("M", Seed: 99), CancellationToken.None);
+        using (var doc = JsonDocument.Parse(handler.LastBody!))
+        {
+            var options = doc.RootElement.GetProperty("options");
+            Assert.Equal(["seed"], options.EnumerateObject().Select(p => p.Name).ToArray());
+            Assert.Equal(99, options.GetProperty("seed").GetInt32());
+        }
+
+        await provider.InterpretAsync(new InterpretRequest("P"), CancellationToken.None);
+        using var second = JsonDocument.Parse(handler.LastBody!);
+        Assert.Equal(1, second.RootElement.GetProperty("options").GetProperty("seed").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(-0.1, null, null)]
+    [InlineData(2.5, null, null)]
+    [InlineData(null, 0.0, null)]
+    [InlineData(null, 1.5, null)]
+    [InlineData(null, null, 0)]
+    public void Invalid_sampling_options_are_rejected_at_creation(double? temperature, double? topP, int? topK)
+    {
+        var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, "{}")));
+
+        var result = OllamaDialogueProvider.Create(
+            new OllamaOptions("http://localhost:11434", "m", TimeSpan.FromSeconds(1), Sampling: new SamplingOptions(temperature, topP, topK)),
+            handler);
+
+        Assert.Equal(ProviderFailureKind.Rejected, result.Failure!.Kind);
+    }
+
+    [Fact]
     public async Task Connection_failure_is_Unavailable()
     {
         var handler = new FakeHandler((_, _) => throw new HttpRequestException("Connection refused"));

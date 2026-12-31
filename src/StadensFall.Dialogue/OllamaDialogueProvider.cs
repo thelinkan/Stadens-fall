@@ -18,7 +18,8 @@ namespace StadensFall.Dialogue;
 /// <param name="ModelId">Model tag as known to the runtime.</param>
 /// <param name="Timeout">Upper bound for one call, from sending the request to the last byte of the response. See <see cref="DefaultTimeout"/>.</param>
 /// <param name="MaxResponseBytes">Upper bound for the response body. See <see cref="DefaultMaxResponseBytes"/>.</param>
-public sealed record OllamaOptions(string Endpoint, string ModelId, TimeSpan Timeout, long MaxResponseBytes = OllamaOptions.DefaultMaxResponseBytes)
+/// <param name="Sampling">Optional sampling settings passed through to the runtime. Null (the default) sends none, so the runtime and model defaults apply.</param>
+public sealed record OllamaOptions(string Endpoint, string ModelId, TimeSpan Timeout, long MaxResponseBytes = OllamaOptions.DefaultMaxResponseBytes, SamplingOptions? Sampling = null)
 {
     /// <summary>
     /// 1 MiB. A non-streaming /api/generate answer holds the generated text (a few KiB at most for an interview answer) and the "context" array of token ids,
@@ -34,9 +35,28 @@ public sealed record OllamaOptions(string Endpoint, string ModelId, TimeSpan Tim
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(120);
 }
 
+/// <summary>
+/// Sampling settings that are passed to the runtime in the request <c>options</c>. Technical settings only (no gameplay data), and every member is unset by default: nothing is
+/// sent unless it is configured. A seed makes a run repeatable only to the extent that the runtime and hardware are, and the same seed does not guarantee identical output.
+/// </summary>
+/// <param name="Temperature">0 to 2.</param>
+/// <param name="TopP">Greater than 0 and at most 1.</param>
+/// <param name="TopK">At least 1.</param>
+/// <param name="Seed">Any integer. A request may carry its own seed (<see cref="RealiseRequest.Seed"/>), which wins.</param>
+public sealed record SamplingOptions(double? Temperature = null, double? TopP = null, int? TopK = null, int? Seed = null)
+{
+    /// <summary>The reason the settings are invalid, or null.</summary>
+    public string? Validate() =>
+        Temperature is { } t && (double.IsNaN(t) || t < 0 || t > 2) ? "Temperature must be from 0 to 2."
+        : TopP is { } p && (double.IsNaN(p) || p <= 0 || p > 1) ? "Top-p must be greater than 0 and at most 1."
+        : TopK is < 1 ? "Top-k must be at least 1."
+        : null;
+}
+
 public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
 {
     private readonly HttpClient _http;
+    private readonly SamplingOptions? _sampling;
     private readonly Uri _generateUri;
     private readonly TimeSpan _timeout;
     private readonly long _maxResponseBytes;
@@ -48,17 +68,40 @@ public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
         _timeout = options.Timeout;
         _maxResponseBytes = options.MaxResponseBytes;
         _generateUri = new Uri(endpoint, "/api/generate");
-        Info = new ProviderInfo(
-            endpoint,
-            options.ModelId,
-            "ollama",
-            new Dictionary<string, string>
+        _sampling = options.Sampling;
+        var configuration = new Dictionary<string, string>
+        {
+            ["timeoutSeconds"] = options.Timeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture),
+            ["maxResponseBytes"] = options.MaxResponseBytes.ToString(CultureInfo.InvariantCulture),
+            ["transport"] = "loopback-only",
+            ["redirects"] = "never",
+        };
+
+        // Only configured sampling settings are reported, so an unset one is visibly "runtime default".
+        if (options.Sampling is { } sampling)
+        {
+            if (sampling.Temperature is { } temperature)
             {
-                ["timeoutSeconds"] = options.Timeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture),
-                ["maxResponseBytes"] = options.MaxResponseBytes.ToString(CultureInfo.InvariantCulture),
-                ["transport"] = "loopback-only",
-                ["redirects"] = "never",
-            });
+                configuration["temperature"] = temperature.ToString("0.###", CultureInfo.InvariantCulture);
+            }
+
+            if (sampling.TopP is { } topP)
+            {
+                configuration["topP"] = topP.ToString("0.###", CultureInfo.InvariantCulture);
+            }
+
+            if (sampling.TopK is { } topK)
+            {
+                configuration["topK"] = topK.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (sampling.Seed is { } seed)
+            {
+                configuration["seed"] = seed.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        Info = new ProviderInfo(endpoint, options.ModelId, "ollama", configuration);
     }
 
     public ProviderInfo Info { get; }
@@ -91,7 +134,7 @@ public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
             string.IsNullOrWhiteSpace(options.ModelId) ? "Model id is required."
             : options.Timeout <= TimeSpan.Zero ? "Timeout must be positive."
             : options.MaxResponseBytes <= 0 ? "Maximum response size must be positive."
-            : null;
+            : options.Sampling?.Validate();
         if (invalid is not null)
         {
             transport.Dispose();
@@ -106,7 +149,7 @@ public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
     public async Task<ProviderResult<InterpretedQuestion>> InterpretAsync(InterpretRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var output = await GenerateTextAsync(request.PlayerText, request.Context, request.MaxTokens, cancellationToken).ConfigureAwait(false);
+        var output = await GenerateTextAsync(request.PlayerText, request.Context, request.MaxTokens, request.Seed, cancellationToken).ConfigureAwait(false);
         return output.IsSuccess
             ? ProviderResult<InterpretedQuestion>.Success(new InterpretedQuestion(output.Value!))
             : ProviderResult<InterpretedQuestion>.Fail(output.Failure!.Kind, output.Failure.Message);
@@ -115,13 +158,13 @@ public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
     public async Task<ProviderResult<RealisedText>> RealiseAsync(RealiseRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var output = await GenerateTextAsync(request.Meaning, request.Context, request.MaxTokens, cancellationToken).ConfigureAwait(false);
+        var output = await GenerateTextAsync(request.Meaning, request.Context, request.MaxTokens, request.Seed, cancellationToken).ConfigureAwait(false);
         return output.IsSuccess
             ? ProviderResult<RealisedText>.Success(new RealisedText(output.Value!))
             : ProviderResult<RealisedText>.Fail(output.Failure!.Kind, output.Failure.Message);
     }
 
-    private async Task<ProviderResult<string>> GenerateTextAsync(string prompt, string? system, int? maxTokens, CancellationToken cancellationToken)
+    private async Task<ProviderResult<string>> GenerateTextAsync(string prompt, string? system, int? maxTokens, int? requestSeed, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
@@ -144,7 +187,7 @@ public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
             Prompt = prompt,
             System = system,
             Stream = false,
-            Options = maxTokens is { } n ? new WireOptions { NumPredict = n } : null,
+            Options = BuildWireOptions(maxTokens, requestSeed),
         };
 
         // One linked source covers connect, headers and the body read, so the time limit bounds the whole call.
@@ -233,6 +276,20 @@ public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
         }
     }
 
+    /// <summary>The runtime <c>options</c>: only values that were configured or requested. Null (no <c>options</c> member at all) when there are none.</summary>
+    private WireOptions? BuildWireOptions(int? maxTokens, int? requestSeed)
+    {
+        var options = new WireOptions
+        {
+            NumPredict = maxTokens,
+            Temperature = _sampling?.Temperature,
+            TopP = _sampling?.TopP,
+            TopK = _sampling?.TopK,
+            Seed = requestSeed ?? _sampling?.Seed,
+        };
+        return options.NumPredict is null && options.Temperature is null && options.TopP is null && options.TopK is null && options.Seed is null ? null : options;
+    }
+
     private static ProviderResult<T> Fail<T>(ProviderFailureKind kind, string message) => ProviderResult<T>.Fail(kind, message);
 
     // Wire format. Contains only values taken from the request and configuration.
@@ -249,6 +306,10 @@ public sealed class OllamaDialogueProvider : IDialogueProvider, IDisposable
 
     private sealed class WireOptions
     {
-        [JsonPropertyName("num_predict")] public int NumPredict { get; init; }
+        [JsonPropertyName("num_predict"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? NumPredict { get; init; }
+        [JsonPropertyName("temperature"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Temperature { get; init; }
+        [JsonPropertyName("top_p"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? TopP { get; init; }
+        [JsonPropertyName("top_k"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? TopK { get; init; }
+        [JsonPropertyName("seed"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Seed { get; init; }
     }
 }

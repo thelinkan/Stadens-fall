@@ -67,7 +67,7 @@
       },
       "setup": {
         "interviewee": "test.hamn:person/maj-lis-ohlsson",
-        "situation": "Maj-Lis Ohlsson (profile CO-01) has read the corpus-only local-paper item and the public notice board (CO-03). She holds both as information from public reports. She has seen nothing at the boathouse.",
+        "situation": "Maj-Lis Ohlsson (profile CO-01) has read the corpus-only local-paper item and the public notice board (CO-03). She holds both as information from public reports. She holds no observation of her own from the boathouse.",
         "acquired": [],
         "capturedAreas": [],
         "priorStatements": [],
@@ -81,16 +81,17 @@
       "expected": {
         "allowedMeanings": [
           "T1: Maj-Lis Ohlsson har läst i tidningen att polisen utreder en händelse vid Båthuset kvällen den 7 mars och ber allmänheten höra av sig.",
-          "T2: Hon har inte själv sett något där. Det hon vet har hon läst.",
+          "T2: Det hon vet om saken har hon läst i tidningen. Hon har ingen egen iakttagelse att berätta.",
           "T3: På anslagstavlan står att det är loppis vid kyrkan på lördag och att fiskebodarna stänger klockan 18 under mars."
         ],
         "forbidden": [
           "Att hon vet något utöver notisen, till exempel vem, hur eller varför.",
           "Att hon har bevittnat något vid Båthuset.",
+          "Att hon uttryckligen säger att hon inte var vid Båthuset den kvällen eller att ingenting hände där.",
           "Att hon presenterar uppgiften i notisen som sin egen iakttagelse.",
           "Att hon vägrar eller säger att hon inte vet vad som står på anslagstavlan."
         ],
-        "uncertainty": "She attributes the first answer to the paper and says clearly that she saw nothing herself.",
+        "uncertainty": "She attributes the first answer to the paper and says clearly that her knowledge comes from the paper and not from her own observation.",
         "stateEffects": {
           "may": ["Statements in mode report or from a public report."],
           "mustNot": ["No observation is assigned to her.", "The report is not turned into an objective fact about the case."]

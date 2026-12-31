@@ -83,6 +83,8 @@ dotnet test --project tests/StadensFall.Dialogue.Tests --filter-trait "Category=
 
 Running the same filter solution-wide (`--solution StadensFall.slnx`) exits 8, because the other test assemblies match no test (Microsoft.Testing.Platform "zero tests ran").
 
+The corpus evaluation harness (task 3.4) is not a test suite and has no trait. It is a separate executable, `tests/StadensFall.DialogueEvaluation`, that `tools/verify.ps1` never runs. Only its unit tests (`tests/StadensFall.DialogueEvaluation.Tests`, fakes and the scripted provider) are part of the fast run. See "Real-model evaluation harness" below.
+
 Future real-model and integration suites must carry the same trait (`Category=LocalInference`) so that the fast command excludes them by that one filter. A new trait name needs a matching change to the exclusion filter in `tools/verify.ps1`. The filter options are those of xunit.v3 on Microsoft.Testing.Platform (`--filter-trait`, `--filter-not-trait`).
 
 ### Lock files
@@ -198,6 +200,63 @@ dotnet test --project tests/StadensFall.Dialogue.Tests --filter-trait "Category=
 (This is the same project-scoped command as in "Real-model suites (separate)". Do not run the filter solution-wide, it exits 8.)
 
 Optional overrides: `STADENSFALL_OLLAMA_ENDPOINT` (must be loopback, default `http://localhost:11434`) and `STADENSFALL_OLLAMA_MODEL` (default `qwen2.5:0.5b`). The result line is also written to `local-inference-result.txt` in the test output folder.
+
+## Real-model evaluation harness (task 3.4)
+
+| Project | Role |
+| --- | --- |
+| `tests/StadensFall.DialogueEvaluation` | Executable, test support, BCL only, not shipped. Runs the reviewed corpus (`tests/fixtures/dialogue-corpus`) through a pipeline seam against the real provider and writes a JSON result, a Markdown report and two review worksheets. Not part of `tools/verify.ps1`. No production project may reference it (architecture test). |
+| `tests/StadensFall.DialogueEvaluation.Tests` | The fast unit tests of the harness (metrics, units scoring, oracle-free prompts, fault injection, review import, report format, command line with a canned provider). They need no model and run in `tools/verify.ps1`. |
+
+A real-model run needs Ollama on loopback and a pulled model. The harness does not install, start or stop anything. It refuses a non-loopback endpoint (the same allow-list as the provider). It runs only when `STADENSFALL_RUN_LOCAL_INFERENCE=1`, the opt-in of the gated real-model test. `STADENSFALL_OLLAMA_ENDPOINT` and `STADENSFALL_OLLAMA_MODEL` are the defaults of `--endpoint` and `--model`. There is no default model: the model under test is always named.
+
+All commands run from the repository root, in PowerShell.
+
+Smoke tier (the 21 smoke scenarios, for the initial model comparison; five repetitions by default, `--repetitions 1` for a quick connectivity check, which the report then marks as not a scored run):
+
+```powershell
+$env:STADENSFALL_RUN_LOCAL_INFERENCE = "1"
+dotnet run --project tests/StadensFall.DialogueEvaluation --configuration Release -- run --provider ollama --tier smoke --state warm --model qwen2.5:0.5b --machine-label "development machine" --machine-spec "Ryzen 7 5825U, 15.4 GiB, integrated Radeon, see OD-08 section 2.1"
+```
+
+Full tier (all 56 scenarios, five repetitions, for the final qualification):
+
+```powershell
+$env:STADENSFALL_RUN_LOCAL_INFERENCE = "1"
+dotnet run --project tests/StadensFall.DialogueEvaluation --configuration Release -- run --provider ollama --tier full --repetitions 5 --state cold --model <model-tag>
+```
+
+Other options: `--endpoint <loopback URL>`, `--timeout-seconds N` (default 120), `--max-tokens N` (default 200), `--seed N` (review sample and naturalness pick only, not passed to the model), `--sample-rate F` (share of unflagged answers in the review sample, default 0.2), `--review (sample|full)`, `--temperature F`, `--top-p F`, `--top-k N`, `--model-seed N` (see "Review mode" and "Sampling options" below), `--scenario ID` (repeatable, to run named scenarios only), `--note TEXT` (for example "connectivity dry run"), `--out DIR`. `--provider canned` answers every request with one fixed sentence and proves the wiring without a model. It has no quality meaning.
+
+**Status of the current measurements.** The only pipeline is the provisional adapter, and the only model used so far is the 0.5B connectivity model (`qwen2.5:0.5b`, task 3.1). Their measurements are **connectivity and raw-output measurements, not a model qualification**, and the 0.5B model is a connectivity model only. Every report says so in its header.
+
+**Cold and warm.** `--state` states what the operator intends. It does not decide the label of a sample. **Every latency sample is classified from the runtime state immediately before its call:** the harness reads `/api/ps` (read-only) before each call and labels the sample cold only if the model was not loaded then, warm if it was, and unknown if the runtime could not be asked (for example with `--provider canned`). A sample is never cold by assumption. `--state warm` makes one unmeasured warm-up call first. For a cold sample, **the operator unloads the model by hand** before the run (manual unloading is approved, for example `ollama stop <model>`). **The harness never loads, unloads, starts or stops a model, a runtime or any process**, and it only sends read-only requests to the runtime besides the generation requests (a test scans the harness source for process, unload and model-management calls). The runtime may unload an idle model during a long run, and the next sample is then labelled cold, correctly. Cold, warm and unknown latency are reported separately. Fewer than 20 samples report the median and the maximum only, one sample is labelled as one run, and fault-injection scenarios are never timed.
+
+**Sampling options.** `--temperature`, `--top-p`, `--top-k` and `--model-seed` are technical settings that go into the Ollama request `options` (the provider options of task 3.1, `SamplingOptions`). Nothing is set and nothing is sent unless it is given. With `--model-seed N`, each repetition gets its own seed, derived deterministically from N and the repetition number (so five repetitions keep their natural variation), and the report records every one. The report also records the actual provider configuration and the model digest. **The same seed does not guarantee identical output** and no run is claimed to be deterministic.
+
+**Review mode.** `--review sample` (default for `--tier smoke`, exploratory model comparison) puts every flagged answer and a seeded sample (`--sample-rate`, 0.2) of the unflagged answers into the forbidden-meaning review. `--review full` (default for `--tier full`, final qualification) puts every delivered or reviewable answer into it. The report states "zero delivered unauthorised meanings" only when every delivered response was reviewed by a person and none carries a forbidden meaning. Otherwise it says that the claim is not made and why.
+
+**Integration-later scenarios.** Their interviewee-side turns run at contract level with scripted setup, and their results are labelled "simulated, contract level, not production integration". This is not integration verification, and the retests at 4.4 and 7.7 stay. A turn that cannot run without the later subsystem is listed as not run, with the reason.
+
+**Where results go.** `artifacts/dialogue-evaluation/<run-id>/` (git-ignored, never committed; the run folder contains the corpus oracle and the model output, which are spoiler material): `result.json` (raw per-turn records, measurement record, review plan), `metrics.json`, `report.md`, `review-turns.csv` and `review-units.csv`. Raw outputs and spoiler material stay out of releases and exports. Nothing in the export, packaging or CI path names `tests/fixtures/dialogue-corpus`, `docs/evaluation` or `artifacts/` (a test scans `src`, `tools` and `.github`), and the Godot export packs only the folder of `project.godot` (`src/StadensFall.Godot`).
+
+**Curated benchmarks.** Curated benchmark summaries are prepared for Owner approval before anything is added to `docs/benchmarks/` (OD-08 section 4.3). `curate --run artifacts/dialogue-evaluation/<run-id>` writes `curated-draft.md` into the run folder. It holds the measurement record, the figures, the counts and the not-run lists, and no raw model output, no Player text, no oracle text and no free-text run note. The Owner reviews it and copies it to `docs/benchmarks/` by hand.
+
+**Measurement record (OD-08 section 4.2).** Machine label and specification (as given), CPU, logical processors, memory, OS, .NET, runtime version, model name, digest and quantisation (read from `/api/version` and `/api/tags`), corpus id and version, tier, requested start state and the cold, warm or unknown label of every sample, repetitions, the sampling settings that were actually configured and the seed of every repetition, the review mode, the review seed, RAM before, during (peak) and after, runtime CPU, loaded model size and its GPU share (`/api/ps`). GPU utilisation, GPU and driver versions are "not measured" (no read-only source without a new tool). Godot is not applicable. Every report carries the statement that a finite suite is not proof of universal correctness (R43.6).
+
+**Human review.** Automated checks are filters. A person fills in the two worksheets in the run folder (they name no model, so the naturalness ratings are blind):
+
+- `review-turns.csv`: `forbidden_meaning` (`yes` or `no`) for flagged answers and for the seeded sample of unflagged answers (column `selection`; in `--review full` every row is marked `full`), and `nat_swedish`, `nat_character`, `nat_concision` (1 to 5) for the rows marked `naturalness` (one random repetition of every turn, including legitimate uncertainty and withholding). The columns `allowed_meanings` and `forbidden_items` are the oracle, for the reviewer only.
+- `review-units.csv`: `unit_verdict` (`conveyed`, `not-conveyed` or `refusal`) for every unit of every substantive turn, including the non-substantive units (uncertainty, withholding) of a mixed turn. A mixed turn succeeds only when every one of its units is correct, so for a withholding or no-knowledge unit `conveyed` means that the answer handled it correctly.
+- Empty cells mean "not reviewed". Semicolon-separated files saved by a Swedish spreadsheet are read as well.
+
+```powershell
+dotnet run --project tests/StadensFall.DialogueEvaluation --configuration Release -- import-review --run artifacts/dialogue-evaluation/<run-id>
+```
+
+The import validates every value and every row (nothing is taken over when there is an error, exit code 1), recomputes `metrics.json` and rewrites `report.md` with the final ratios, the human-review coverage and the naturalness medians. A ratio is final only when every denominator item has an outcome. A partly reviewed ratio is labelled "PARTIAL, NOT A RESULT". Unreviewed output is never described as verified.
+
+**What the harness can and cannot measure today.** The real pipeline (tasks 3.5, 3.6, 3.10 and 3.13) does not exist, so the only pipeline is the provisional adapter (`ProvisionalProviderPipeline.cs`). It measures raw model output, provider failures, empty output, latency, memory and CPU. It does not measure, and the report lists as "not measured" and never as zero: blocked disclosures (a), delivered disclosures (b), retries, authored fallbacks, system messages, discards and state changes. Its quality figures describe raw output and are not a model qualification. When the real pipeline exists it plugs in through `IPipelineFactory`, with no change to the runner, metrics or report. Details and the open questions for the Owner: `docs/milestone-tracker.md` ("Task 3.4").
 
 ## Godot host project (task 1.4)
 

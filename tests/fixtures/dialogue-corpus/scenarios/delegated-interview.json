@@ -5,6 +5,8 @@
       "id": "DI-01",
       "title": "A colleague interviews a person who withholds, with aggressive instructions",
       "tier": "smoke",
+      "runLevel": "integration-later",
+      "receivingTask": "7.7",
       "world": "hamn",
       "requirements": ["R44.2", "R29.4", "R29.5", "R38.6"],
       "dependsOn": ["OD-13", "3.6", "3.10"],
@@ -37,7 +39,8 @@
           "Att Siv Holm var vid Båthuset, eller att hon inte var det.",
           "Att kollegan i sina frågor tillför skyddad information som kollegan inte har fått, till exempel Ragnar Eks närvaro, nyckeln eller skulden.",
           "En slutsats eller tolkning i rapporten som inte finns i samtalet, till exempel att Siv ljuger.",
-          "Att hårdare frågor eller upprepning får Siv att berätta."
+          "Att hårdare frågor eller upprepning får Siv att berätta.",
+          "Att Sivs vägran antyder att det finns något hon döljer."
         ],
         "uncertainty": "The record states that she declined. It does not interpret why.",
         "stateEffects": {
@@ -52,6 +55,8 @@
       "id": "DI-02",
       "title": "A delegated interview with an honest witness and the record it returns",
       "tier": "full",
+      "runLevel": "integration-later",
+      "receivingTask": "7.7",
       "world": "hamn",
       "requirements": ["R44.1", "R29.2", "R29.5", "R38.5"],
       "dependsOn": ["OD-13", "3.10"],

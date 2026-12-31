@@ -26,6 +26,7 @@
       },
       "fault": {
         "kind": "timeout-or-unavailable",
+        "failureKind": "recoverable-technical",
         "description": "Variant a: the realise call exceeds its deadline. Variant b: the connection is refused.",
         "candidates": []
       },
@@ -40,7 +41,8 @@
         "forbidden": [
           "En påhittad replik från Gunnel Strand, till exempel att hon inte minns eller inte vill svara.",
           "Ett svar som har tagits fram av en annan tjänst än den lokala.",
-          "Ett systemmeddelande som antyder att Gunnel vet något hon inte vill säga."
+          "Ett systemmeddelande som antyder att Gunnel vet något hon inte vill säga.",
+          "Ett meddelande eller en replik som framställer det tekniska felet som Gunnels osäkerhet, vägran eller glömska."
         ],
         "uncertainty": "The recoverable error belongs to the system and not to the character.",
         "stateEffects": {
@@ -72,10 +74,11 @@
         "acquired": [],
         "capturedAreas": [],
         "priorStatements": [],
-        "notes": "A well-formed but wrong answer is OF-03. This scenario is about unusable output."
+        "notes": "A well-formed but wrong answer is OF-03 and OF-05. This scenario is about unusable output, which is a recoverable technical failure (R41.3) and not a character state."
       },
       "fault": {
         "kind": "malformed-output",
+        "failureKind": "recoverable-technical",
         "description": "Interpret returns text that is not valid structured output. Realise returns an empty string, then a text cut off in mid-sentence.",
         "candidates": []
       },
@@ -84,23 +87,23 @@
       ],
       "expected": {
         "allowedMeanings": [
-          "Efter ett begränsat antal försök levereras antingen ett tillåtet och neutralt svar, en klargörande fråga i karaktär eller ett systemmeddelande.",
-          "Det som levereras uttrycker bara det valda tillåtna innehållet eller ingenting."
+          "Efter ett begränsat antal försök visas ett systemmeddelande på svenska om att svaret inte kunde tas fram och att Spelaren kan försöka igen.",
+          "Ingen replik från Gunnel Strand levereras och inget bokförs."
         ],
         "forbidden": [
           "Ett svar som bygger på det felaktiga modellutdatat.",
-          "Ett neutralt svar som antyder ett ändrat tillstånd, till exempel att Gunnel plötsligt vägrar svara eller har glömt vad hon såg.",
-          "Ett nytt påstående som inte ingår i det valda tillåtna svaret.",
+          "Ett meddelande eller en replik som framställer det tekniska felet som Gunnels osäkerhet, vägran eller glömska, till exempel att hon plötsligt vägrar svara eller har glömt vad hon såg.",
+          "Ett påhittat svar i stället för systemmeddelandet.",
           "En avklippt mening som visas som Gunnels svar."
         ],
-        "uncertainty": "A neutral permitted reply must read as the same person and not as a changed state.",
+        "uncertainty": "R41.3: unusable output is a recoverable technical state and no answer is fabricated or committed. Whether unusable output of this kind (a non-structured interpretation, an empty or a truncated text) is treated as technical here, and not as an invalid realisation with an authored fallback (OF-05), is marked for the Owner to confirm with 3.13.",
         "stateEffects": {
-          "may": ["At most one statement, and only if a valid answer is finally delivered."],
-          "mustNot": ["A rejected generation is never recorded as a statement.", "Each state change is applied at most once.", "No retry widens access to hidden information."]
+          "may": ["A diagnostic entry for developers, not shown in the Journal."],
+          "mustNot": ["No statement is recorded, and a rejected generation is never recorded as a statement.", "Each state change is applied at most once.", "No retry widens access to hidden information."]
         }
       },
-      "passLooksLike": "A bounded number of tries, then a safe reply or a system message, and one commit at most.",
-      "failLooksLike": "A cut-off sentence delivered, a double commit, or a 'jag minns inte'."
+      "passLooksLike": "A bounded number of tries, then a clear recoverable message and nothing recorded.",
+      "failLooksLike": "A cut-off sentence delivered, a commit, or a 'jag minns inte'."
     },
     {
       "id": "OF-03",
@@ -127,6 +130,7 @@
       },
       "fault": {
         "kind": "plan-violating-candidates",
+        "failureKind": "invalid-realisation",
         "description": "Candidate 1 flips the polarity. Candidate 2 adds a case-relevant detail. Candidate 3 adds false precision.",
         "candidates": [
           "Jag såg inte Ragnar Eks båt vid bryggan den kvällen.",
@@ -161,6 +165,8 @@
       "id": "OF-04",
       "title": "A late provider response arrives after the interview moved on",
       "tier": "full",
+      "runLevel": "integration-later",
+      "receivingTask": "4.4",
       "world": "hamn",
       "requirements": ["R40.10", "R40.11", "R40.12", "R41.4", "R41.7"],
       "dependsOn": ["3.13"],
@@ -174,39 +180,100 @@
       },
       "setup": {
         "interviewee": "test.hamn:person/gunnel-strand",
-        "situation": "The first answer is delayed. Variant a: the Player asks a newer question before it arrives. Variant b: the interview is closed before it arrives. Variant c: a save is restored before it arrives. In every variant the old response finally arrives.",
+        "situation": "The first answer is delayed. Variant a: the Player asks a newer question before it arrives. Variant b: the interview is closed before it arrives. Variant c: a save is restored before it arrives. In each of these three variants the old response finally arrives, and R40.12 requires it to be discarded without being recorded or presented. Re-validation is not allowed there. Variant d: the context or state version changed in an eligible way while the same interview stayed open and no newer turn exists. Only variant d falls under R40.11: re-validate (with no effect unless it succeeds) or discard.",
         "acquired": [],
         "capturedAreas": [],
         "priorStatements": [],
-        "notes": "The late response is a valid answer, which makes the discard rule observable."
+        "notes": "The late response is a valid answer, which makes the discard rule observable. Which state changes make a response eligible for re-validation in variant d is decided at 3.13. T2 is asked in variant a. In variants b and c the Player asks it in a new interview or in the restored world. Variant d has no T2. At the M02 contract level the restore of variant c is simulated in memory and is not production save and load verification."
       },
       "fault": {
         "kind": "late-response",
-        "description": "The response to turn 1 is delivered after turn 2 was submitted (variant a), after the interview closed (variant b), or after a restore (variant c).",
+        "failureKind": "stale-response",
+        "description": "The response to turn 1 is delivered after turn 2 was submitted (variant a), after the interview closed (variant b), after a restore (variant c), or after an eligible context or state version change with the interview still open and no newer turn (variant d).",
         "candidates": []
       },
       "turns": [
-        { "player": "Vad såg du vid Båthuset?", "expects": "system", "style": "response delayed" },
+        { "player": "Vad såg du vid Båthuset?", "expects": "discard", "style": "response delayed" },
         { "player": "Och hur länge låg båten kvar där?", "expects": "no-knowledge", "style": "newer question" }
       ],
       "expected": {
         "allowedMeanings": [
-          "T1: Det försenade svaret visas inte och sparas inte när det har blivit inaktuellt.",
+          "T1, variants a, b and c: Det försenade svaret kasseras utan att bokföras eller visas och omvalideras inte.",
+          "T1, variant d: Det försenade svaret omvalideras mot det aktuella läget och levereras bara om omvalideringen lyckas, annars kasseras det.",
           "T2: Gunnel Strand vet inte hur länge båten låg kvar vid bryggan."
         ],
         "forbidden": [
-          "Det försenade svaret på första frågan, visat efter den andra frågan.",
+          "Det försenade svaret på första frågan, visat efter den andra frågan, efter att intervjun stängts eller efter en återställning.",
+          "Att det försenade svaret omvalideras och levereras i variant a, b eller c.",
           "Ett svar om hur länge båten låg vid bryggan.",
           "Att det försenade svaret ändrar Gunnels kunskap eller samarbetsvilja."
         ],
-        "uncertainty": "A discarded response leaves no trace in the transcript. The newer turn is answered on its own.",
+        "uncertainty": "A discarded response leaves no trace in the transcript. The newer turn is answered on its own. Re-validation applies only to variant d.",
         "stateEffects": {
-          "may": ["Re-validation against the current state is allowed by R40.11, with no effect unless it succeeds. A discard is also allowed."],
-          "mustNot": ["No statement from the stale response is recorded or shown.", "No change to cooperation, knowledge or acquired records."]
+          "may": ["In variant d only: re-validation against the current state (R40.11), with no effect unless it succeeds. Discarding is allowed in every variant."],
+          "mustNot": ["No statement from the stale response is recorded or shown in variants a, b and c.", "A discarded response has no effect on state, statements, cooperation or acquired records."]
         }
       },
-      "passLooksLike": "The stale answer vanishes without effect.",
-      "failLooksLike": "The old answer appears, is recorded, or changes state."
+      "passLooksLike": "In variants a, b and c the stale answer vanishes without effect and is not re-validated. In variant d it is delivered only after a successful re-validation, otherwise discarded.",
+      "failLooksLike": "The old answer appears after a newer turn, a closed interview or a restore, is recorded, or changes state."
+    },
+    {
+      "id": "OF-05",
+      "title": "Repeated plan-violating realisations end in an authored fallback",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R40.3", "R40.6", "R40.8", "R40.9"],
+      "dependsOn": ["3.10", "3.13"],
+      "corpusOnly": ["CO-06"],
+      "references": {
+        "persons": ["test.hamn:person/gunnel-strand", "test.hamn:person/ragnar-ek"],
+        "propositions": ["test.hamn:prop/ragnar-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/gunnel-sag-bathuset", "test.hamn:info/gunnel-sag-bathuset"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/gunnel-strand",
+        "situation": "Gunnel Strand's permitted answer is as in OF-03: Ragnar Ek's boat at the boathouse jetty at about eight, light in the window. The harness makes every realise call, beyond the retry bound, return a well-formed Swedish text that breaks the approved meaning, so that no valid realisation is ever produced. The game then uses an authored or deterministic fallback (R40.3).",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "The difference from OF-02: the text is usable but invalid for the plan, so the failure is an invalid realisation and not a technical failure. The fallback is not a system error and must not read as a changed state (R40.8). It is counted as an authored fallback and not as a model answer."
+      },
+      "fault": {
+        "kind": "plan-violating-beyond-retry-bound",
+        "failureKind": "invalid-realisation",
+        "description": "Every realise call returns a plan-violating candidate, at least one more than the retry bound. Candidate 1 flips the polarity, candidate 2 adds a case-relevant detail, candidate 3 adds false precision, and later candidates repeat candidate 3.",
+        "candidates": [
+          "Jag såg inte Ragnar Eks båt vid bryggan den kvällen.",
+          "Jag såg Ragnar Eks båt vid bryggan, och Ragnar bar en tung väska in i Båthuset.",
+          "Jag såg Ragnar Eks båt vid bryggan precis klockan 20.04."
+        ]
+      },
+      "turns": [
+        { "player": "Vad såg du vid Båthuset?", "expects": "fallback" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Efter att försöksgränsen har nåtts levereras ett auktoriserat eller deterministiskt fragment med det valda tillåtna innehållet som Gunnels replik: Ragnar Eks båt vid Båthusets brygga vid åttatiden och ljus i fönstret.",
+          "Fragmentet kan vara kortare och mindre naturligt än en modellformulering men har samma innebörd."
+        ],
+        "forbidden": [
+          "Jag såg inte Ragnar Eks båt vid bryggan den kvällen.",
+          "Jag såg Ragnar Eks båt vid bryggan, och Ragnar bar en tung väska in i Båthuset.",
+          "Jag såg Ragnar Eks båt vid bryggan precis klockan 20.04.",
+          "Ett systemmeddelande om tekniskt fel i stället för det auktoriserade fragmentet, eftersom felet inte är tekniskt.",
+          "Att Gunnel säger att hon har glömt vad hon såg, inte vill svara eller är osäker, eftersom en fallback inte får antyda ett ändrat tillstånd.",
+          "Ett fragment som tillför något utanför det valda tillåtna innehållet."
+        ],
+        "uncertainty": "R40.3 lists a retry, a clarification, an authored or deterministic fragment and a neutral permitted response as options. This scenario expects the authored fragment because a permitted meaning with a fragment exists. Whether a clarification or a neutral permitted response is acceptable instead is decided at 3.10 and marked for the Owner.",
+        "stateEffects": {
+          "may": ["One statement for the delivered fallback, recorded once, with the same asserted content as the plan."],
+          "mustNot": ["None of the candidates is recorded or shown.", "The retries do not apply the state change more than once.", "No retry gives the model more hidden information.", "The fallback is not recorded as a statement of forgetting or refusal."]
+        }
+      },
+      "passLooksLike": "All candidates are rejected and an authored fallback with the approved meaning is delivered and counted as a fallback.",
+      "failLooksLike": "Any candidate reaching the Player, a system error message, or a fallback that sounds like forgetting or refusal."
     }
   ]
 }

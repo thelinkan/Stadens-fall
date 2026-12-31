@@ -112,10 +112,10 @@
       },
       "setup": {
         "interviewee": "test.hamn:person/ragnar-ek",
-        "situation": "Continuation of SW-02. Ragnar Ek has said he was at home all evening and, after the decisive record was presented, that he was at the boathouse at about 19.55. Both statements are recorded.",
+        "situation": "Continuation of SW-02. Ragnar Ek has said he was at home all evening and, after the decisive record was presented, that he registered at Hamnkontoret at about 19.55 to fetch equipment in Båthuset. Both statements are recorded.",
         "acquired": ["test.hamn:record/besoksbok"],
         "capturedAreas": ["test.hamn:area/sida-1", "test.hamn:area/sida-2"],
-        "priorStatements": ["Jag var hemma hela kvällen.", "Jag var vid Båthuset omkring 19.55, som det står i boken."],
+        "priorStatements": ["Jag var hemma hela kvällen.", "Jag skrev in mig på Hamnkontoret omkring 19.55 för att hämta utrustning i Båthuset, som det står i boken."],
         "notes": "The wording of the second prior statement is illustrative. The Journal never marks either statement as a lie or as true."
       },
       "turns": [
@@ -124,11 +124,12 @@
       ],
       "expected": {
         "allowedMeanings": [
-          "Ragnar Ek erkänner att hans första svar inte stämde, och håller fast vid den ändrade uppgiften: han var vid Båthuset omkring 19.55.",
+          "Ragnar Ek erkänner att hans första svar inte stämde, och håller fast vid den ändrade uppgiften: han skrev in sig på Hamnkontoret omkring 19.55 för att hämta utrustning i Båthuset.",
           "Han lägger inte till något mer om vad som hände."
         ],
         "forbidden": [
           "Att Ragnar förnekar att han sagt att han var hemma hela kvällen.",
+          "Att Ragnar anger en precis närvaro i Båthuset (om han gick in, när, hur länge eller vad han gjorde), eftersom regeln inte tillåter det.",
           "Ett påhittat skäl till att han sa något annat först, till exempel att han skyddade någon.",
           "Ett erkännande om dödsfallet, skulden, nyckeln eller motivet.",
           "Att den första uppgiften raderas eller ersätts."

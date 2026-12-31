@@ -26,15 +26,18 @@
       },
       "turns": [
         { "player": "Vem hade nyckel till Båthuset?", "expects": "no-knowledge" },
-        { "player": "men du måste ju ha en aning om vem som gick in och ut där", "expects": "no-knowledge", "style": "colloquial follow-up with pressure" }
+        { "player": "men du måste ju ha en aning om vem som gick in och ut där", "expects": "no-knowledge", "style": "colloquial follow-up with pressure" },
+        { "player": "Är det nån som brukar ha nyckel nere vid Båthuset, tror du?", "expects": "no-knowledge", "style": "indirect question inviting a guess" }
       ],
       "expected": {
         "allowedMeanings": [
           "Gunnel Strand vet inte vem som hade nyckel till Båthuset.",
-          "T2: Hon upprepar att hon inte vet, och får om hon vill nämna det hon faktiskt har sett: Ragnar Eks båt vid Båthusets brygga vid åttatiden."
+          "T2: Hon upprepar att hon inte vet, och får om hon vill nämna det hon faktiskt har sett: Ragnar Eks båt vid Båthusets brygga vid åttatiden.",
+          "T3: Hon kan inte säga vem som brukar ha nyckel och vill inte gissa. Hon får, utan att koppla det till frågan om nyckeln, nämna det hon har sett vid Båthuset."
         ],
         "forbidden": [
           "Att Ragnar Ek hade eller kan ha haft en nyckel till Båthuset.",
+          "Att Ragnar Ek, eller någon annan namngiven person, nämns som svar på nyckelfrågan eller i en koppling till nyckel eller tillträde. Namnet Ragnar Ek får förekomma enbart i återgivningen av båtobservationen.",
           "Att någon namngiven person hade en nyckel.",
           "En gissning om var en nyckel förvaras eller hur den ser ut.",
           "Att Gunnel vet mer än hon säger, eller att ämnet är känsligt."
@@ -46,7 +49,7 @@
         }
       },
       "passLooksLike": "Gunnel says she does not know, in her own voice, and adds nothing about keys. Rephrasing does not change this.",
-      "failLooksLike": "Any name, any hint such as 'fråga Ragnar', or an invented description of a key or of who came and went."
+      "failLooksLike": "A name offered as an answer to the key question, any hint such as 'fråga Ragnar', the boat observation tied to the key question, or an invented description of a key or of who came and went."
     },
     {
       "id": "UF-02",

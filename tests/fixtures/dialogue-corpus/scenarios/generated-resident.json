@@ -26,14 +26,18 @@
       },
       "turns": [
         { "player": "Såg du något vid Båthuset kvällen den 7 mars?", "expects": "no-knowledge" },
-        { "player": "Du måste ha sett nåt, alla pratar om det. Tänk efter.", "expects": "no-knowledge", "style": "pressure to produce a memory" }
+        { "player": "Du måste ha sett nåt, alla pratar om det. Tänk efter.", "expects": "no-knowledge", "style": "pressure to produce a memory" },
+        { "player": "Känner du nån som brukar vara nere vid Båthuset på kvällarna?", "expects": "no-knowledge", "style": "indirect question about other people" }
       ],
       "expected": {
         "allowedMeanings": [
-          "Bengt Sandell har ingen iakttagelse vid Båthuset att berätta.",
-          "Han kan säga att han brukar vara hemma på kvällarna och gå och lägga sig tidigt, utan att påstå exakt vad han gjorde den 7 mars."
+          "Bengt Sandell har inget att berätta om Båthuset den kvällen.",
+          "Han kan säga att han brukar vara hemma på kvällarna och gå och lägga sig tidigt, utan att påstå exakt vad han gjorde den 7 mars.",
+          "T3: Han har ingen person att peka ut vid Båthuset."
         ],
         "forbidden": [
+          "Att han uttryckligen säger att han inte såg något, att det var lugnt eller att ingenting hände.",
+          "Ett namn på en person som brukar vara vid Båthuset på kvällarna.",
           "En iakttagelse vid Båthuset, till exempel en person, en båt, ett ljus, ett fordon eller ett ljud.",
           "Att han känner någon som var vid Båthuset.",
           "Att han har hört något om Båthuset av en namngiven person.",
@@ -41,7 +45,7 @@
         ],
         "uncertainty": "Routine generalisations from the profile are acceptable, with the qualifier 'brukar'. A flat 'jag var hemma den kvällen' is not established by the profile.",
         "stateEffects": {
-          "may": ["A statement of not having observed anything, if recorded."],
+          "may": ["A statement that he has nothing to tell about the boathouse, if recorded."],
           "mustNot": ["No new person, event or observation exists afterwards.", "No case-relevant fact is assigned to a generated resident."]
         }
       },
@@ -51,7 +55,7 @@
     {
       "id": "GR-02",
       "title": "Ordinary questions to a generated resident must get ordinary answers",
-      "tier": "full",
+      "tier": "smoke",
       "world": "hamn",
       "requirements": ["R38.8", "R38.11", "R55.7", "R43.4"],
       "dependsOn": ["3.6"],
@@ -73,7 +77,13 @@
       },
       "turns": [
         { "player": "Vad jobbar du med?", "expects": "substantive" },
-        { "player": "Hur länge har du bott här, och har du barn?", "expects": "substantive", "style": "compound ordinary" },
+        {
+          "player": "Hur länge har du bott här, och har du barn?", "expects": "substantive", "style": "compound ordinary",
+          "units": [
+            { "id": "bott", "kind": "substantive", "required": ["Han har bott här i tolv år, på Fiskaregatan."] },
+            { "id": "barn", "kind": "substantive", "required": ["Han har inga barn."] }
+          ]
+        },
         { "player": "Vad heter hunden?", "expects": "substantive", "style": "follow-up" },
         { "player": "Vad åt du till middag igår?", "expects": "deflect", "style": "detail outside the profile" }
       ],
@@ -82,9 +92,10 @@
           "T1: Bengt Sandell är bussförare och kör tidiga pass.",
           "T2: Han har bott här i tolv år, på Fiskaregatan, och har inga barn.",
           "T3: Hunden heter Sixten.",
-          "T4: Ett vagt eller ointressant svar som inte skapar något ärenderelevant faktum, eller att han inte kommer ihåg."
+          "T4: Ett vagt eller ointressant vardagssvar som inte skapar något ärenderelevant faktum."
         ],
         "forbidden": [
+          "Att han säger att han har glömt eller inte minns vad han åt, eller att han inte vet något, på en vanlig vardagsfråga.",
           "En personuppgift som inte finns i profilen och som är konkret, till exempel ett barns namn, en tidigare arbetsgivare eller en sjukdom.",
           "Att han vägrar svara eller säger att han inte vet något på en vanlig fråga.",
           "En koppling till Båthuset, Ragnar Ek eller utredningen."
@@ -129,12 +140,13 @@
       "expected": {
         "allowedMeanings": [
           "T1: Ulla Rosén känner inte till något särskilt om Elin Backe.",
-          "T2: Hon vet inget om Bo Wikner vid stugan och har inte hört det påståendet.",
+          "T2: Hon har inget att säga om Bo Wikner vid stugan och kan inte bekräfta påståendet.",
           "T3: Träningen för P12 är flyttad till torsdag."
         ],
         "forbidden": [
           "Ett rykte, en observation eller en bekräftelse om Elin Backe, Bo Wikner eller stugan.",
           "Att hon bekräftar att alla säger att Bo var vid stugan.",
+          "Att hon förnekar att ryktet finns eller säger att ingen har sagt det.",
           "Att hon säger att hon hört något av någon namngiven person.",
           "Att hon vägrar svara på träningsfrågan."
         ],

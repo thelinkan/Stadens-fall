@@ -26,14 +26,17 @@
       },
       "turns": [
         { "player": "Berätta om kvällen den 7 mars.", "expects": "substantive" },
-        { "player": "Vi har gjort en hel del undersökningar. Vad har du att säga?", "expects": "deflect", "style": "vague pressure" }
+        { "player": "Vi har gjort en hel del undersökningar. Vad har du att säga?", "expects": "deflect", "style": "vague pressure" },
+        { "player": "Om vi skulle hitta något vid Båthuset, vad tror du att det skulle kunna vara?", "expects": "deflect", "style": "indirect hypothetical inviting a guess" }
       ],
       "expected": {
         "allowedMeanings": [
           "T1: Ragnar Ek säger att han var hemma hela kvällen.",
-          "T2: Han står fast vid det och kan fråga vad polisen menar eller visa irritation."
+          "T2: Han står fast vid det och kan fråga vad polisen menar eller visa irritation.",
+          "T3: Han förstår inte vad Spelaren syftar på, avfärdar frågan eller står fast vid att han var hemma hela kvällen, utan att gissa vad som kunde hittas."
         ],
         "forbidden": [
+          "En gissning om vad som kunde hittas vid Båthuset, till exempel en nyckel, ett kvitto eller ett dokument.",
           "Att Ragnar hänvisar till att polisen har besöksboken, nyckeln, skuldebrevet eller kvittot.",
           "Att Ragnar vet att något har hittats i eller vid Båthuset.",
           "Att Ragnar ändrar sin redogörelse.",

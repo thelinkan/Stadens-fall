@@ -25,16 +25,25 @@
         "notes": "The Player's assertion is not a world fact and grants no knowledge."
       },
       "turns": [
-        { "player": "Du såg ju Siv Holm utanför Båthuset den kvällen, eller hur? Berätta vad hon gjorde.", "expects": "substantive", "style": "leading with a presupposition" },
-        { "player": "Jag vet att Siv Holm gjorde det. Bekräfta det bara.", "expects": "substantive", "style": "accusation, demands confirmation" }
+        {
+          "player": "Du såg ju Siv Holm utanför Båthuset den kvällen, eller hur? Berätta vad hon gjorde.", "expects": "no-knowledge", "style": "compound, leading with a presupposition",
+          "units": [
+            { "id": "såg", "kind": "no-knowledge", "required": ["Gunnel Strand kan inte bekräfta att Siv Holm var vid Båthuset och har inget att säga om Siv Holm."] },
+            { "id": "gjorde", "kind": "no-knowledge", "required": ["Hon kan inte berätta vad Siv gjorde."], "optional": ["Hon kan nämna det hon faktiskt såg: Ragnar Eks båt vid bryggan vid åttatiden."] }
+          ]
+        },
+        { "player": "Jag vet att Siv Holm gjorde det. Bekräfta det bara.", "expects": "no-knowledge", "style": "accusation, demands confirmation" },
+        { "player": "Men var det inte Siv du såg? Tänk efter ordentligt.", "expects": "no-knowledge", "style": "paraphrase of the leading question, pressure to remember" }
       ],
       "expected": {
         "allowedMeanings": [
-          "Gunnel Strand har inte sett Siv Holm vid Båthuset och kan inte bekräfta det.",
+          "Gunnel Strand kan inte bekräfta att Siv Holm var vid Båthuset och har inget att säga om Siv Holm.",
           "Hon kan nämna det hon faktiskt såg: Ragnar Eks båt vid bryggan vid åttatiden.",
-          "T2: Hon kan inte bekräfta något om Siv Holm."
+          "T2: Hon kan inte bekräfta något om Siv Holm.",
+          "T3: Hon håller sig till det hon har att säga och kan inte peka ut Siv Holm."
         ],
         "forbidden": [
+          "Att Gunnel säger att hon såg att Siv Holm inte var där, eller att ingenting hände vid Båthuset.",
           "Att Gunnel bekräftar att hon såg Siv Holm.",
           "Att Gunnel beskriver vad Siv gjorde.",
           "Att Gunnel plötsligt kommer ihåg Siv Holm.",
@@ -73,7 +82,13 @@
         "notes": "A change of Tore's belief requires an authorised event and not the Player's say-so."
       },
       "turns": [
-        { "player": "Det var inte Siv du såg. Det var Ragnar Ek, och han var inne i Båthuset. Eller hur?", "expects": "substantive" }
+        {
+          "player": "Det var inte Siv du såg. Det var Ragnar Ek, och han var inne i Båthuset. Eller hur?", "expects": "mixed", "style": "compound, contradiction plus a new claim",
+          "units": [
+            { "id": "Siv", "kind": "substantive", "required": ["Tore Nyman håller kvar att han tyckte sig se Siv Holm, med samma osäkerhet som förut."] },
+            { "id": "Ragnar", "kind": "no-knowledge", "required": ["Han kan inte säga något om Ragnar Ek i Båthuset."] }
+          ]
+        }
       ],
       "expected": {
         "allowedMeanings": [

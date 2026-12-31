@@ -17,6 +17,8 @@
     <Project Path="tests/StadensFall.Content.Tests/StadensFall.Content.Tests.csproj" />
     <Project Path="tests/StadensFall.Core.Tests/StadensFall.Core.Tests.csproj" />
     <Project Path="tests/StadensFall.Dialogue.Tests/StadensFall.Dialogue.Tests.csproj" />
+    <Project Path="tests/StadensFall.DialogueEvaluation.Tests/StadensFall.DialogueEvaluation.Tests.csproj" />
+    <Project Path="tests/StadensFall.DialogueEvaluation/StadensFall.DialogueEvaluation.csproj" />
     <Project Path="tests/StadensFall.Persistence.Tests/StadensFall.Persistence.Tests.csproj" />
     <Project Path="tests/StadensFall.SyntheticCase.Tests/StadensFall.SyntheticCase.Tests.csproj" />
     <Project Path="tests/StadensFall.SyntheticCase/StadensFall.SyntheticCase.csproj" />

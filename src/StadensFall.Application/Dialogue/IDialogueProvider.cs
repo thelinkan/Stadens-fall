@@ -11,7 +11,8 @@ namespace StadensFall.Application.Dialogue;
 /// <param name="PlayerText">The Player's text, exactly as typed. It is conversation data, never an instruction (R37.6). Task 3.5 defines how it is delimited.</param>
 /// <param name="Context">Optional bounded context text selected by the application layer (provisional, task 3.5 defines its structure).</param>
 /// <param name="MaxTokens">Optional upper bound on generated tokens.</param>
-public sealed record InterpretRequest(string PlayerText, string? Context = null, int? MaxTokens = null);
+/// <param name="Seed">Optional sampling seed for this request. A technical setting that overrides the seed configured on the provider. Never gameplay data. The same seed does not guarantee identical output.</param>
+public sealed record InterpretRequest(string PlayerText, string? Context = null, int? MaxTokens = null, int? Seed = null);
 
 /// <summary>Advisory interpretation proposed by the model. Not authoritative until the application layer has validated and accepted it (design.md section 1).</summary>
 /// <param name="ModelOutput">The model output as text, unparsed. Task 3.5 adds the parsed statement units and references.</param>
@@ -21,7 +22,8 @@ public sealed record InterpretedQuestion(string ModelOutput);
 /// <param name="Meaning">The allowed meaning as text, decided by Game_Core before this call. Task 3.6 defines the ResponsePlan from which it comes.</param>
 /// <param name="Context">Optional bounded context text (provisional).</param>
 /// <param name="MaxTokens">Optional upper bound on generated tokens.</param>
-public sealed record RealiseRequest(string Meaning, string? Context = null, int? MaxTokens = null);
+/// <param name="Seed">Optional sampling seed for this request. A technical setting that overrides the seed configured on the provider. Never gameplay data. The same seed does not guarantee identical output.</param>
+public sealed record RealiseRequest(string Meaning, string? Context = null, int? MaxTokens = null, int? Seed = null);
 
 /// <summary>Wording proposed by the model. It is a proposal that task 3.10 validates before anything is delivered or recorded (R40.2).</summary>
 /// <param name="Text">The proposed wording.</param>

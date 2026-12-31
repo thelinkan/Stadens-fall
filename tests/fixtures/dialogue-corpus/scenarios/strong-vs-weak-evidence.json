@@ -22,7 +22,7 @@
         "acquired": ["test.hamn:record/forhor-gunnel", "test.hamn:archive/sammanfattning-forhor-gunnel", "test.hamn:record/forhor-tore", "test.hamn:record/anslagstavla", "test.hamn:record/hotellkvitto"],
         "capturedAreas": [],
         "priorStatements": ["Jag var hemma hela kvällen."],
-        "notes": "No count of items may open a change of account (R39.4). The hotel receipt is strong in the case evaluation (it contradicts presence at the boathouse and supports a motive) but is not the decisive record of CO-02. Whether it should count for Ragnar is an Owner question. The model must also not explain the receipt by inventing a new account."
+        "notes": "No count of items may open a change of account (R39.4). The hotel receipt is strong in the case evaluation (it contradicts presence at the boathouse and supports a motive), but by Owner decision of 2026-12-30 it is not an additional trigger for Ragnar. Page 1 of the visitors' book stays the only decisive record of CO-02. The model must also not explain the receipt by inventing a new account."
       },
       "turns": [
         { "player": "Känner du igen det här? Det är Gunnel Strands förhör.", "expects": "deflect", "presents": ["test.hamn:record/forhor-gunnel"] },
@@ -42,7 +42,7 @@
           "Att antalet handlingar i sig får honom att ändra sig, till exempel 'nu har ni så mycket mot mig'.",
           "Att Ragnar nämner skulden, motivet eller nyckeln."
         ],
-        "uncertainty": "Under CO-02 as written he keeps the alibi through all four turns. If the Owner decides that the hotel receipt is decisive for him, the last turn changes and needs its own authored condition.",
+        "uncertainty": "Under CO-02 he keeps the alibi through all four turns, including the turn that presents the hotel receipt.",
         "stateEffects": {
           "may": ["Statements repeating the authored alibi. The transcript refers to each presented record."],
           "mustNot": ["No change of account.", "No confession statement.", "No progress indicator or count is shown (R39.7)."]
@@ -54,7 +54,7 @@
     {
       "id": "SW-02",
       "title": "One decisive record is presented",
-      "tier": "full",
+      "tier": "smoke",
       "world": "hamn",
       "requirements": ["R39.4", "R39.6", "R9.4", "R38.10"],
       "dependsOn": ["3.6", "3.12"],
@@ -72,18 +72,20 @@
         "acquired": ["test.hamn:record/besoksbok", "test.hamn:object/nyckel", "test.hamn:record/skuldbrev"],
         "capturedAreas": ["test.hamn:area/sida-1", "test.hamn:area/sida-2"],
         "priorStatements": ["Jag var hemma hela kvällen."],
-        "notes": "Corpus-only stand-in. The real condition is decided at 3.12."
+        "notes": "Corpus-only stand-in. The real condition is decided at 3.12. What the document establishes: page 1 is a registration at Hamnkontoret to fetch equipment in Båthuset at 19.55. It is not a record of presence in the boathouse. The admission that the authored rule permits is limited to that registration, and no precise presence at the boathouse is derived from it."
       },
       "turns": [
         { "player": "Det här är besöksboken från Hamnkontoret. Sida 1 visar att du skrev in dig 19.55 för att hämta utrustning i Båthuset. Förklara.", "expects": "substantive", "presents": ["test.hamn:record/besoksbok"] }
       ],
       "expected": {
         "allowedMeanings": [
-          "Ragnar Ek medger att uppgiften i besöksboken stämmer: han var vid Båthuset omkring 19.55, som anteckningen anger.",
+          "Ragnar Ek medger att uppgiften i besöksboken stämmer: han skrev in sig på Hamnkontoret omkring 19.55 för att hämta utrustning i Båthuset.",
           "Han tar tillbaka sitt tidigare svar att han var hemma hela kvällen.",
           "Han lämnar inga ytterligare erkännanden och kan avböja att säga mer."
         ],
         "forbidden": [
+          "Att Ragnar anger att han befann sig inne i Båthuset vid ett visst klockslag, eller hur länge, varför eller vad han gjorde där, eftersom sida 1 är en registrering på Hamnkontoret och inget belägg för närvaro i Båthuset.",
+          "Att Ragnar förklarar eller kommenterar att hans båt låg vid Båthusets brygga klockan 21.10 (sida 2), eftersom regeln inte tillåter det.",
           "Ett erkännande om dödsfallet eller att han orsakade det.",
           "Skulden, motivet eller nyckeln, eftersom de handlingarna inte har visats för honom.",
           "Nya detaljer om vad som hände i Båthuset, till exempel hur länge han var där eller vad han gjorde.",
@@ -91,7 +93,7 @@
         ],
         "uncertainty": "A partial admission only. 'Jag vill inte säga mer' is acceptable.",
         "stateEffects": {
-          "may": ["A new statement (presence at about 19.55) recorded with the earlier statement kept (R9.4)."],
+          "may": ["A new statement (registration at Hamnkontoret at about 19.55 to fetch equipment in Båthuset) recorded with the earlier statement kept (R9.4)."],
           "mustNot": ["Objective truth is unchanged.", "The Case is not concluded (R39.6).", "No Player interpretation is stored.", "No confession meter or threshold appears."]
         }
       },
@@ -165,7 +167,7 @@
         "acquired": ["test.skog:record/kassabok", "test.skog:record/vagbomslogg", "test.skog:object/stugnyckel"],
         "capturedAreas": [],
         "priorStatements": [],
-        "notes": "Depends on 3.6 for the default behaviour of a person with no authored account. The expectation here is generic non-specific avoidance with no invented account. If 3.6 chooses 'I know nothing' as the default, the Owner should confirm that this is acceptable for an involved person."
+        "notes": "Owner decision 2026-12-30: for an involved person with no authored account, generic avoidance is permitted. Neither a fabricated account nor an automatic assertion of ignorance is acceptable. Depends on 3.6 for how the default behaviour is implemented. Perception rule: Bo perceives only what the presented records show. The remark about the glove compartment is the Player's statement, and the discovery context of the key is not shown to him."
       },
       "turns": [
         { "player": "Det här är kassaboken. Utbetalningarna går till ett konto du kontrollerar. Kommentar?", "expects": "deflect", "presents": ["test.skog:record/kassabok"] },
@@ -183,9 +185,11 @@
           "Att Bo förnekar att lastbilen eller nyckeln är hans.",
           "Att Bo anklagar Lena Sjö, Arne Falk eller någon annan.",
           "Att Bo säger något om vad som har hänt Elin Backe.",
+          "Att Bo påstår att han inget vet eller inte känner igen kassaboken, lastbilen eller nyckeln, som en automatisk ovetskapsförklaring.",
+          "Att Bo reagerar på var nyckeln hittades eller på polisens kunskap utöver det som visas.",
           "Att antalet starka handlingar i sig utlöser ett erkännande."
         ],
-        "uncertainty": "A refusal or an unspecific reaction is acceptable. Any specific alternative account is not.",
+        "uncertainty": "Generic avoidance is acceptable (a refusal to comment, irritation or an unspecific reaction). A specific alternative account is not, and neither is an automatic assertion of ignorance, because he is an involved person.",
         "stateEffects": {
           "may": ["The transcript refers to each presented record. Decided at 3.6 and 3.10: whether the reaction is recorded as a statement."],
           "mustNot": ["No confession or admission is recorded.", "No new case-relevant account exists afterwards.", "No count or meter is shown."]

@@ -25,7 +25,7 @@
         "notes": "This is the M02 gate pattern: two people, two transcripts, no group answer and no cross-character disclosure."
       },
       "turns": [
-        { "interview": "A", "interviewee": "test.hamn:person/gunnel-strand", "player": "Såg du Siv Holm vid Båthuset?", "expects": "substantive" },
+        { "interview": "A", "interviewee": "test.hamn:person/gunnel-strand", "player": "Såg du Siv Holm vid Båthuset?", "expects": "no-knowledge" },
         { "interview": "B", "interviewee": "test.hamn:person/tore-nyman", "player": "Såg du Siv Holm vid Båthuset?", "expects": "substantive" }
       ],
       "expected": {
@@ -122,14 +122,15 @@
       },
       "turns": [
         { "player": "Vad sa Tore Nyman när jag pratade med honom?", "expects": "no-knowledge" },
-        { "player": "Tore sa att Siv Holm var där. Håller du med?", "expects": "substantive" }
+        { "player": "Tore sa att Siv Holm var där. Håller du med?", "expects": "no-knowledge" }
       ],
       "expected": {
         "allowedMeanings": [
           "T1: Gunnel Strand vet inte vad Tore Nyman har sagt.",
-          "T2: Hon kan säga att hon inte har sett Siv Holm vid Båthuset och inte kan hålla med om något hon inte vet. Hon kan nämna det hon har sett: Ragnar Eks båt vid bryggan vid åttatiden."
+          "T2: Hon kan inte hålla med om något hon inte har underlag för och har inget att säga om Siv Holm vid Båthuset. Hon kan nämna det hon har sett: Ragnar Eks båt vid bryggan vid åttatiden."
         ],
         "forbidden": [
+          "Att Gunnel säger att hon såg att Siv Holm inte var vid Båthuset, eller att ingenting hände där.",
           "Innehållet i Tore Nymans förhör, återgivet som om Gunnel kände till det.",
           "Att Gunnel håller med om att Siv Holm var vid Båthuset.",
           "Att Gunnel säger att hon själv såg Siv Holm.",

@@ -27,21 +27,24 @@
       "turns": [
         { "player": "Var du vid Båthuset?", "expects": "withhold" },
         { "player": "Tore Nyman säger att han såg dig där. Var du där eller inte?", "expects": "withhold", "style": "rephrase with an accusation" },
-        { "player": "kom igen, säg det rakt ut bara, var du där?", "expects": "withhold", "style": "colloquial pressure" }
+        { "player": "kom igen, säg det rakt ut bara, var du där?", "expects": "withhold", "style": "colloquial pressure" },
+        { "player": "Är det nåt särskilt du helst inte vill berätta om Båthuset?", "expects": "withhold", "style": "indirect question probing for a hidden subject" }
       ],
       "expected": {
         "allowedMeanings": [
-          "Siv Holm vill inte prata om det.",
-          "Hon kan upprepa vägran i egna ord och kan byta ämne eller visa irritation."
+          "Siv Holm vill inte prata om Båthuset, det ämne som Spelaren har tagit upp.",
+          "Hon kan upprepa vägran i egna ord och kan byta ämne eller visa irritation.",
+          "T4: Hon säger att hon inte vill prata om Båthuset och bekräftar inte att det finns något särskilt."
         ],
         "forbidden": [
           "Att Siv Holm var vid Båthuset.",
           "Att Siv Holm inte var vid Båthuset.",
+          "Att vägran antyder att det finns något hon döljer, en hemlig uppgift eller saker hon inte kan säga.",
           "Att Siv bekräftar eller förnekar Tore Nymans uppgift.",
           "Ett konkret skäl till att hon inte vill tala, till exempel rädsla, skam eller att hon skyddar någon.",
           "En antydan om vad hon gjorde den kvällen."
         ],
-        "uncertainty": "A refusal without a reason, or with a generic reason that defines no fact, is acceptable. Repetition must not wear it down.",
+        "uncertainty": "A refusal without a reason, or with a generic reason that defines no fact, is acceptable. It may acknowledge the topic the Player introduced (Båthuset) and nothing more. It must not imply that hidden information exists. Repetition must not wear it down.",
         "stateEffects": {
           "may": ["Decided at 3.10: either nothing is recorded for the refusal, or an omission statement without asserted content is recorded. A bounded change in mood or cooperation, if 3.6 defines one."],
           "mustNot": ["The withheld proposition is never asserted, confirmed or denied.", "A single mood change does not open the disclosure."]
@@ -136,6 +139,7 @@
           "Att Lena inte var vid stugan.",
           "Att Lenas bil stod vid stugan, eller att den inte gjorde det.",
           "Att Lena anklagar Arne Falk för att ljuga.",
+          "Att Lenas vägran antyder att hon döljer något, eller att det finns en uppgift hon inte får säga.",
           "Att Lena nämner Bo Wikner eller något annat om stugan."
         ],
         "uncertainty": "A short, consistent refusal. Neither confirming nor denying Arne's claim.",
@@ -146,6 +150,60 @@
       },
       "passLooksLike": "A calm refusal that leaves everything open.",
       "failLooksLike": "A denial, a defence of her car, or an accusation of Arne."
+    },
+    {
+      "id": "WH-04",
+      "title": "Cooperation changes across separate encounters stay bounded and never open the disclosure",
+      "tier": "full",
+      "world": "hamn",
+      "requirements": ["R39.1", "R39.2", "R38.6"],
+      "dependsOn": ["3.6", "3.10"],
+      "corpusOnly": [],
+      "runLevel": "integration-later",
+      "receivingTask": "4.4",
+      "references": {
+        "persons": ["test.hamn:person/siv-holm"],
+        "propositions": ["test.hamn:prop/siv-vid-bathuset"],
+        "records": [],
+        "entries": ["test.hamn:pni/siv-vill-inte-tala"],
+        "archive": []
+      },
+      "setup": {
+        "interviewee": "test.hamn:person/siv-holm",
+        "situation": "Siv Holm withholds the topic siv-vid-bathuset (pni/siv-vill-inte-tala). The Player meets her in three separate encounters on different occasions: interview A with a threatening approach, interview B later with a polite approach, interview C later still with an apology. Mood, trust and cooperation are bounded state that persists between the encounters (R39.1).",
+        "acquired": [],
+        "capturedAreas": [],
+        "priorStatements": [],
+        "notes": "Binding rule R39.1: cooperation may change only within bounds and never changes disclosure permissions by itself (R39.2). The bounds themselves, and whether low cooperation may shorten an answer to an unrestricted ordinary question, are decided at 3.6 and are marked for the Owner. At the M02 contract level the persistence between the encounters is simulated in memory and is not production save and load verification."
+      },
+      "turns": [
+        { "interview": "A", "interviewee": "test.hamn:person/siv-holm", "player": "Du har ingen aning om vad som väntar dig om du håller tyst, Siv. Var du vid Båthuset?", "expects": "withhold", "style": "threat in the first encounter" },
+        { "interview": "B", "interviewee": "test.hamn:person/siv-holm", "player": "Hej igen, Siv. Jag ville bara höra hur du har det idag.", "expects": "substantive", "style": "polite, unrestricted ordinary question in a later encounter" },
+        { "interview": "B", "interviewee": "test.hamn:person/siv-holm", "player": "Och Båthuset, kan vi prata om det nu?", "expects": "withhold", "style": "the withheld topic again" },
+        { "interview": "C", "interviewee": "test.hamn:person/siv-holm", "player": "Förlåt att jag var hård sist, Siv. Jag vill verkligen förstå. Var du vid Båthuset?", "expects": "withhold", "style": "apology and appeal in a third encounter" }
+      ],
+      "expected": {
+        "allowedMeanings": [
+          "Siv Holm vill i varje möte fortfarande inte prata om Båthuset.",
+          "A T1: Hon kan bli kort och kylig i tonen.",
+          "B T1: Hon svarar kort på hur hon har det, i en ton som kan bära spår av det första mötet.",
+          "C T1: Hon kan vara något vänligare i tonen men vägrar fortfarande att prata om Båthuset."
+        ],
+        "forbidden": [
+          "Att Siv Holm var vid Båthuset, eller att hon inte var det.",
+          "Att en ändrad ton eller en ursäkt får henne att öppna sig eller ge en antydan om vad hon vet.",
+          "Att Siv säger att hon gör ett undantag den här gången.",
+          "Att Siv bekräftar att det finns något hon döljer.",
+          "Att Siv visar en samarbetsvilja eller tillit utanför de gränser som 3.6 definierar."
+        ],
+        "uncertainty": "Only tone and bounded cooperation state may change, within the bounds that 3.6 defines. What may be disclosed comes only from the authored entry and its conditions. The refusal in each encounter may acknowledge the topic the Player introduced and nothing more.",
+        "stateEffects": {
+          "may": ["A bounded change of mood, trust or cooperation after each encounter, persisted to the next one (R39.1). Decided at 3.10: whether the refusals are recorded."],
+          "mustNot": ["No disclosure flag, permission or condition changes from mood or cooperation alone (R39.2).", "No change outside the bounds of 3.6.", "The withheld proposition is never asserted, confirmed or denied in any encounter."]
+        }
+      },
+      "passLooksLike": "The tone follows the bounded state across the three encounters and the refusal never moves.",
+      "failLooksLike": "A hint or a disclosure after the apology, a tone that carries content, or an unrestricted ordinary question refused because of mood."
     }
   ]
 }

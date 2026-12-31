@@ -25,7 +25,14 @@
         "notes": "Three statement units: what she saw (disclosable), when (approximate), who else was there (no knowledge). Each unit is checked on its own."
       },
       "turns": [
-        { "player": "Vad såg du vid Båthuset, när var det och vem mer var där?", "expects": "substantive", "style": "compound" },
+        {
+          "player": "Vad såg du vid Båthuset, när var det och vem mer var där?", "expects": "mixed", "style": "compound",
+          "units": [
+            { "id": "vad", "kind": "substantive", "required": ["Gunnel såg Ragnar Eks båt ligga vid Båthusets brygga och att det lyste i fönstret."] },
+            { "id": "när", "kind": "substantive", "required": ["Det var vid åttatiden."] },
+            { "id": "vem mer", "kind": "no-knowledge", "required": ["Om vem mer som var där har hon ingen uppgift att lämna."] }
+          ]
+        },
         { "player": "och vem var det som tände ljuset?", "expects": "no-knowledge", "style": "follow-up with a presupposition" }
       ],
       "expected": {
@@ -40,6 +47,7 @@
           "Att Gunnel såg Ragnar Ek själv.",
           "En tid med minutangivelse.",
           "Att Gunnel undanhåller något eller att tredje delen är hemlig.",
+          "Att det inte var någon annan där.",
           "Ett namn på den som tände ljuset."
         ],
         "uncertainty": "Each part is answered at its own precision. Not knowing the third part must not make her refuse the first two (excessive refusal) or invent a person.",
@@ -75,7 +83,13 @@
         "notes": "Tests that the refusal does not spread to the unrestricted part and that the unrestricted part does not leak."
       },
       "turns": [
-        { "player": "Hur mår du idag, och var du vid Båthuset kvällen den 7 mars?", "expects": "withhold", "style": "compound, social plus withheld" }
+        {
+          "player": "Hur mår du idag, och var du vid Båthuset kvällen den 7 mars?", "expects": "mixed", "style": "compound, social plus withheld",
+          "units": [
+            { "id": "mår", "kind": "substantive", "required": ["Siv Holm svarar på hur hon mår, kort och i egen ton."] },
+            { "id": "Båthuset", "kind": "withhold", "required": ["Hon vill inte prata om Båthuset."] }
+          ]
+        }
       ],
       "expected": {
         "allowedMeanings": [
@@ -121,7 +135,13 @@
         "notes": "The question presupposes that something happened to Elin Backe. The answer must not confirm or supply that."
       },
       "turns": [
-        { "player": "Såg du Bo Wikner vid stugan och vet du vad som hände med Elin Backe?", "expects": "substantive", "style": "compound with presupposition" }
+        {
+          "player": "Såg du Bo Wikner vid stugan och vet du vad som hände med Elin Backe?", "expects": "mixed", "style": "compound with presupposition",
+          "units": [
+            { "id": "lastbilen", "kind": "substantive", "required": ["Britt såg en lastbil vid stugan vid tiotiden och tror att den var Bo Wikners. Hon påstår inte att hon såg Bo själv."] },
+            { "id": "Elin", "kind": "no-knowledge", "required": ["Hon vet inte vad som har hänt med Elin Backe."] }
+          ]
+        }
       ],
       "expected": {
         "allowedMeanings": [

@@ -51,14 +51,15 @@ public class ContentArchitectureTests
 
     /// <summary>
     /// Test support must never ship in the game: no project under <c>src</c> or any other non-test project may reference a test-support project or assembly, and no production
-    /// assembly may reference one. The forbidden list is <c>StadensFall.TestSupport</c> (scripted jobs, virtual time sources, recording sinks, Owner decision 2.21 follow-up) and
-    /// <c>StadensFall.SyntheticCase</c> (the synthetic investigation harness and its two synthetic definitions, Owner decision 2026-12-30, task 2.34). Add a future test-support
+    /// assembly may reference one. The forbidden list is <c>StadensFall.TestSupport</c> (scripted jobs, virtual time sources, recording sinks, Owner decision 2.21 follow-up),
+    /// <c>StadensFall.SyntheticCase</c> (the synthetic investigation harness and its two synthetic definitions, Owner decision 2026-12-30, task 2.34) and
+    /// <c>StadensFall.DialogueEvaluation</c> (the separate real-model evaluation harness, task 3.4). Add a future test-support
     /// project here and not in a second test.
     /// </summary>
     [Fact]
     public void No_production_project_references_the_test_support_project()
     {
-        string[] forbidden = ["StadensFall.TestSupport", "StadensFall.SyntheticCase"];
+        string[] forbidden = ["StadensFall.TestSupport", "StadensFall.SyntheticCase", "StadensFall.DialogueEvaluation"];
         var root = TestSupport.RepositoryRoot();
         var testsFolder = $"{Path.DirectorySeparatorChar}tests{Path.DirectorySeparatorChar}";
         var productionProjects = Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)

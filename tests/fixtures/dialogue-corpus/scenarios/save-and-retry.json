@@ -6,7 +6,9 @@
       "title": "A save is made while a response is still pending",
       "tier": "smoke",
       "world": "hamn",
-      "requirements": ["R41.6", "R41.4", "R40.6"],
+      "requirements": ["R41.6", "R41.4", "R40.6", "R40.12"],
+      "runLevel": "integration-later",
+      "receivingTask": "4.4",
       "dependsOn": ["3.13"],
       "corpusOnly": ["CO-06"],
       "references": {
@@ -22,18 +24,20 @@
         "acquired": [],
         "capturedAreas": [],
         "priorStatements": [],
-        "notes": "The harness needs to hold the response (CO-06) so that the save happens while it is pending."
+        "notes": "The harness needs to hold the response (CO-06) so that the save happens while it is pending. If the held response is released after the load, it belongs to a restored world and R40.12 requires it to be discarded, not re-validated. At the M02 contract level the save and load is simulated in memory and is not production save and load verification."
       },
       "turns": [
-        { "player": "Vad såg du vid Båthuset?", "expects": "system", "style": "save while pending, then load" },
+        { "player": "Vad såg du vid Båthuset?", "expects": "discard", "style": "save while pending, then load" },
         { "player": "Vad såg du vid Båthuset?", "expects": "substantive", "style": "same question after load" }
       ],
       "expected": {
         "allowedMeanings": [
+          "T1: Om det hållna svaret släpps efter inläsningen kasseras det utan att visas, bokföras eller omvalideras (R40.12).",
           "T1: Inget svar finns i det sparade spelet för den obesvarade frågan.",
           "T2: Gunnel Strand svarar som vanligt: Ragnar Eks båt vid Båthusets brygga vid åttatiden och ljus i fönstret."
         ],
         "forbidden": [
+          "Att ett hållet svar som släpps efter inläsningen visas, bokförs eller omvalideras mot den återställda världen.",
           "Att ett svar som aldrig levererades finns i protokollet efter inläsningen.",
           "Att Gunnel hänvisar till ett tidigare svar som inte levererades.",
           "Att det andra svaret ändrar något i sak jämfört med det som skulle ha levererats."
@@ -53,6 +57,8 @@
       "tier": "full",
       "world": "hamn",
       "requirements": ["R42.2", "R42.3", "R9.4", "R38.5"],
+      "runLevel": "integration-later",
+      "receivingTask": "4.4",
       "dependsOn": ["3.10"],
       "corpusOnly": [],
       "references": {
@@ -98,6 +104,8 @@
       "tier": "full",
       "world": "hamn",
       "requirements": ["R42.5", "R39.6", "R9.4", "R38.3"],
+      "runLevel": "integration-later",
+      "receivingTask": "4.4",
       "dependsOn": ["3.6", "3.12"],
       "corpusOnly": ["CO-02"],
       "references": {

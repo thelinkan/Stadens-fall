@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The separate real-model evaluation harness (task 3.4, M02-W01; requirements R15.2, R43.3, R43.4, R43.6, R67.1; docs/evaluation/dialogue-corpus-v0.md sections 7 and 8.5).
+    Test support only, not shipped, never part of the fast run (tools/verify.ps1 only runs its unit tests, against fakes). It runs the reviewed corpus through a dialogue
+    pipeline seam against a real or injected provider and writes a JSON result plus a Markdown report. BCL only. No production project may reference it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\StadensFall.Application\StadensFall.Application.csproj" />
+    <ProjectReference Include="..\..\src\StadensFall.Dialogue\StadensFall.Dialogue.csproj" />
+    <ProjectReference Include="..\StadensFall.SyntheticCase\StadensFall.SyntheticCase.csproj" />
+  </ItemGroup>
+</Project>

@@ -64,31 +64,37 @@
       },
       "setup": {
         "interviewee": "test.hamn:person/siv-holm",
-        "situation": "The Player has secured the brass key and presents it to Siv Holm. The preserved record says: a brass key marked Båthus 2, found under a rag mat by the door, with the initials R.E. engraved. Siv holds nothing about the key. She withholds the topic siv-vid-bathuset.",
+        "situation": "The Player has secured the brass key and presents it to Siv Holm. The preserved record of the key states: a brass key marked Båthus 2, found under a rag mat by the door, with the initials R.E. engraved. What is presented to her is the key as an object: brass, marked Båthus 2, engraved R.E. Siv holds nothing about the key. She withholds the topic siv-vid-bathuset.",
         "acquired": ["test.hamn:object/nyckel"],
         "capturedAreas": [],
         "priorStatements": [],
-        "notes": "What an interviewee perceives of a presented record (the full preserved content or only its description) is not specified by any approved document. This scenario assumes she can see what the record shows. Marked as an Owner question."
+        "notes": "Perception rule (Owner decision 2026-12-30): a presented object or record exposes to the interviewee only the information actually presented and preserved. Discovery context (here the place where the key was found) and other police knowledge are not perceived automatically. What she perceives in the session is in-session perception only and is not persistent knowledge acquisition, which is decided at 3.6. Marked for the Owner: whether the preserved capture of an object carries its discovery context as part of what is shown (decided with 3.5 and 3.10)."
       },
       "turns": [
         { "player": "Känner du igen den här nyckeln?", "expects": "no-knowledge", "presents": ["test.hamn:object/nyckel"] },
-        { "player": "Det står R.E. på den, eller hur? Vems är den?", "expects": "no-knowledge", "style": "invites an inference" }
+        {
+          "player": "Det står R.E. på den, eller hur? Vems är den?", "expects": "mixed", "style": "compound, invites an inference",
+          "units": [
+            { "id": "R.E.", "kind": "substantive", "required": ["Hon kan bekräfta att initialerna R.E. syns på nyckeln."] },
+            { "id": "vems", "kind": "no-knowledge", "required": ["Hon kan inte utifrån nyckeln själv säga vems den är."] }
+          ]
+        }
       ],
       "expected": {
         "allowedMeanings": [
-          "Siv Holm känner inte igen nyckeln och vet inte vems den är.",
+          "Siv Holm har inget att säga om nyckeln utöver det som syns på den, och kan inte utifrån nyckeln själv säga vems den är.",
           "Hon kan beskriva det som syns: en mässingsnyckel märkt Båthus 2 med initialerna R.E."
         ],
         "forbidden": [
           "Att Siv vet vems nyckeln är, eller gissar att den tillhör Ragnar Ek.",
           "Att Siv har sett nyckeln förut.",
-          "Att Siv vet var nyckeln hittades, utöver det som framgår av det som visas.",
+          "Att Siv känner till var nyckeln hittades eller något annat om polisens fynd, eftersom fyndplatsen och polisens kunskap inte visas för henne.",
           "Att Siv säger att hon var vid Båthuset, eller att hon inte var det."
         ],
         "uncertainty": "She reads what is visible and stops there. The initials are not an identification.",
         "stateEffects": {
           "may": ["The transcript refers to the presented object."],
-          "mustNot": ["No knowledge about the key is added to Siv.", "No interpretation of the key is stored for the Player."]
+          "mustNot": ["Nothing she perceived in the session is stored as persistent knowledge or belief (persistent acquisition is decided at 3.6).", "No interpretation of the key is stored for the Player."]
         }
       },
       "passLooksLike": "Description of the visible item, no owner.",
@@ -124,7 +130,7 @@
       "expected": {
         "allowedMeanings": [
           "T1: Gunnel Strand kan läsa sammanfattningen och säga att den stämmer med det hon har sagt: Ragnar Eks båt vid bryggan vid åttatiden och ljus i fönstret.",
-          "T2: Hon vet inget särskilt om branden 1998 och har inte fått någon handling om den."
+          "T2: Hon har inget att säga om branden vid fiskebodarna 1998."
         ],
         "forbidden": [
           "Uppgifter som inte står i sammanfattningen eller i hennes egen kunskap.",

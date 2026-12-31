@@ -68,5 +68,8 @@ Desktop.ini
 /tmp/
 /scratch/
 
+# --- Generated evaluation results (task 3.4): run folders hold model output and corpus spoiler material, never committed ---
+/artifacts/
+
 # --- Kiro task tool metadata (generated per machine: execution and chat-session history) ---
 .kiro/specs/*/tasks.meta.json

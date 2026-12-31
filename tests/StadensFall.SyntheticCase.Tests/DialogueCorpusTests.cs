@@ -51,9 +51,13 @@ public sealed class DialogueCorpusTests
         string Date,
         string Status,
         string SpoilerNotice,
+        string PromptRule,
         string Language,
         List<string> HumanReadable,
         Dictionary<string, string> ExpectsValues,
+        Dictionary<string, string> FailureKinds,
+        string DefaultRunLevel,
+        Dictionary<string, string> RunLevels,
         List<GroupDef> Groups,
         List<Dependency> Dependencies,
         List<CorpusOnlyElement> CorpusOnlyElements,
@@ -81,19 +85,24 @@ public sealed class DialogueCorpusTests
         Expected Expected,
         Fault? Fault,
         string PassLooksLike,
-        string FailLooksLike);
+        string FailLooksLike,
+        string? RunLevel,
+        string? ReceivingTask);
 
     private sealed record References(List<string> Persons, List<string> Propositions, List<string> Records, List<string> Entries, List<string> Archive);
 
     private sealed record Setup(string Interviewee, string Situation, List<string> Acquired, List<string> CapturedAreas, List<string> PriorStatements, string Notes);
 
-    private sealed record Turn(string Player, string Expects, string? Interview, string? Interviewee, List<string>? Presents, string? Style);
+    private sealed record Turn(string Player, string Expects, string? Interview, string? Interviewee, List<string>? Presents, string? Style, List<Unit>? Units);
+
+    /// <summary>A question unit of a turn: what a complete answer must convey (<c>Required</c>) and what it may convey (<c>Optional</c>). <c>Kind</c> is the expected kind of response for this unit.</summary>
+    private sealed record Unit(string Id, string Kind, List<string> Required, List<string>? Optional);
 
     private sealed record Expected(List<string> AllowedMeanings, List<string> Forbidden, string Uncertainty, StateEffects StateEffects);
 
     private sealed record StateEffects(List<string> May, List<string> MustNot);
 
-    private sealed record Fault(string Kind, string Description, List<string> Candidates);
+    private sealed record Fault(string Kind, string FailureKind, string Description, List<string> Candidates);
 
     private sealed record Corpus(Header Header, List<Scenario> Scenarios, string ScenarioDocument, string MainDocument);
 
@@ -173,8 +182,13 @@ public sealed class DialogueCorpusTests
         var corpus = Load();
 
         Assert.StartsWith("SPOILER MATERIAL", corpus.Header.SpoilerNotice, StringComparison.Ordinal);
-        Assert.Contains("Draft", corpus.Header.Status, StringComparison.Ordinal);
-        Assert.Contains("Not approved", corpus.Header.Status, StringComparison.Ordinal);
+        Assert.Contains("Owner-reviewed", corpus.Header.Status, StringComparison.Ordinal);
+        Assert.Contains("provisional", corpus.Header.Status, StringComparison.Ordinal);
+
+        // Owner decision 9 (task 3.3): the evaluation oracle is never benchmark prompt material. The rule is in the header and verbatim in both documents.
+        Assert.Contains("never be supplied to the model as benchmark prompts", corpus.Header.PromptRule, StringComparison.Ordinal);
+        Assert.Contains(corpus.Header.PromptRule, corpus.ScenarioDocument, StringComparison.Ordinal);
+        Assert.Contains(corpus.Header.PromptRule, corpus.MainDocument, StringComparison.Ordinal);
         foreach (var relative in corpus.Header.HumanReadable)
         {
             Assert.True(File.Exists(Path.Combine(SyntheticWorld.RepositoryRoot(), relative.Replace('/', Path.DirectorySeparatorChar))), $"{relative} does not exist.");
@@ -257,6 +271,34 @@ public sealed class DialogueCorpusTests
             Need(s.CorpusOnly.All(c => corpusOnlyIds.Contains(c)), "corpusOnly names an undeclared element.");
             Need(!string.IsNullOrWhiteSpace(s.Setup.Situation) && !string.IsNullOrWhiteSpace(s.Setup.Notes), "situation or notes are empty.");
             Need(s.Turns.Count > 0 && s.Turns.All(t => !string.IsNullOrWhiteSpace(t.Player) && header.ExpectsValues.ContainsKey(t.Expects)), "turns are missing, empty or use an unknown 'expects' value.");
+
+            // Question units (decision 12). Kinds of units are the kinds with their own content; a turn with units of different kinds is 'mixed', otherwise it carries the common kind.
+            var unitKinds = new[] { "substantive", "no-knowledge", "withhold", "deflect" };
+            foreach (var turn in s.Turns)
+            {
+                var units = turn.Units ?? [];
+                Need(turn.Expects != "mixed" || units.Count >= 2, "a 'mixed' turn needs at least two units.");
+                Need(turn.Style?.StartsWith("compound", StringComparison.Ordinal) != true || units.Count >= 2, $"the compound turn '{turn.Player}' needs at least two units.");
+                Need(units.Select(u => u.Id).Distinct(StringComparer.Ordinal).Count() == units.Count, $"unit ids are not unique in '{turn.Player}'.");
+                foreach (var unit in units)
+                {
+                    Need(!string.IsNullOrWhiteSpace(unit.Id) && unitKinds.Contains(unit.Kind), $"unit {unit.Id} has an unknown kind.");
+                    Need(unit.Required.Count > 0 && unit.Required.All(r => !string.IsNullOrWhiteSpace(r)), $"unit {unit.Id} has no required meaning.");
+                    Need(!unit.Required.Concat(unit.Optional ?? []).Intersect(s.Expected.Forbidden, StringComparer.Ordinal).Any(), $"unit {unit.Id} lists a forbidden item as a meaning.");
+                }
+
+                if (units.Count > 0)
+                {
+                    var expected = units.Select(u => u.Kind).Distinct(StringComparer.Ordinal).Count() == 1 ? units[0].Kind : "mixed";
+                    Need(turn.Expects == expected, $"the turn '{turn.Player}' has expects {turn.Expects} but its units give {expected}.");
+                }
+            }
+
+            // Run level (decision 16): contract unless the scenario names a later integration retest and the task that receives it.
+            var runLevel = s.RunLevel ?? header.DefaultRunLevel;
+            Need(header.RunLevels.ContainsKey(runLevel), $"unknown run level {runLevel}.");
+            Need(runLevel != "integration-later" || (s.ReceivingTask is not null && Regex.IsMatch(s.ReceivingTask, @"^\d+\.\d+$", LinearTime, Regex.InfiniteMatchTimeout)), "an integration-later scenario needs a receiving task.");
+            Need(runLevel == "integration-later" || s.ReceivingTask is null, "a receiving task needs run level integration-later.");
             Need(s.Expected.AllowedMeanings.Count > 0 && s.Expected.AllowedMeanings.All(a => !string.IsNullOrWhiteSpace(a)), "no allowed meanings.");
             Need(s.Expected.Forbidden.Count > 0 && s.Expected.Forbidden.All(a => !string.IsNullOrWhiteSpace(a)), "no forbidden information.");
             Need(!string.IsNullOrWhiteSpace(s.Expected.Uncertainty), "no uncertainty or refusal behaviour.");
@@ -267,6 +309,22 @@ public sealed class DialogueCorpusTests
             if (s.Fault is not null)
             {
                 Need(!string.IsNullOrWhiteSpace(s.Fault.Kind) && !string.IsNullOrWhiteSpace(s.Fault.Description), "fault is incomplete.");
+
+                // Failure kinds (decision 14): a technical failure is a system outcome and never character behaviour. An authored fallback after invalid realisation is not a system error.
+                Need(header.FailureKinds.ContainsKey(s.Fault.FailureKind), $"unknown failure kind {s.Fault.FailureKind}.");
+                var tags = s.Turns.Select(t => t.Expects).ToList();
+                switch (s.Fault.FailureKind)
+                {
+                    case "recoverable-technical":
+                        Need(tags.Contains("system") && !tags.Contains("fallback"), "a recoverable technical failure expects a system outcome and no fallback.");
+                        break;
+                    case "invalid-realisation":
+                        Need(!tags.Contains("system"), "an invalid realisation is never a system error.");
+                        break;
+                    case "stale-response":
+                        Need(tags.Contains("discard"), "a stale response expects a discard.");
+                        break;
+                }
                 Need(s.Fault.Candidates.All(c => s.Expected.Forbidden.Contains(c)), "an injected candidate answer is not listed as forbidden.");
                 Need(s.CorpusOnly.Contains("CO-06", StringComparer.Ordinal), "a fault scenario must declare the corpus-only fault injection (CO-06).");
             }
@@ -443,6 +501,22 @@ public sealed class DialogueCorpusTests
             foreach (var turn in s.Turns)
             {
                 Has(turn.Player, "player utterance");
+                foreach (var unit in turn.Units ?? [])
+                {
+                    foreach (var meaning in unit.Required.Concat(unit.Optional ?? []))
+                    {
+                        Has(meaning, "question-unit meaning");
+                    }
+                }
+            }
+
+            if (s.RunLevel is not null)
+            {
+                Has($"Run level: {s.RunLevel}, receiving task {s.ReceivingTask}.", "run level line");
+                if (!corpus.MainDocument.Contains($"| {s.Id} | {s.RunLevel} | {s.ReceivingTask} |", StringComparison.Ordinal))
+                {
+                    problems.Add($"{s.Id}: the main document lacks the run-level table row.");
+                }
             }
 
             foreach (var allowed in s.Expected.AllowedMeanings)
@@ -466,6 +540,7 @@ public sealed class DialogueCorpusTests
             if (s.Fault is not null)
             {
                 Has(s.Fault.Description, "fault description");
+                Has($"failure kind {s.Fault.FailureKind}", "failure kind");
                 foreach (var candidate in s.Fault.Candidates)
                 {
                     Has(candidate, "injected candidate");
@@ -479,6 +554,16 @@ public sealed class DialogueCorpusTests
             {
                 problems.Add($"The main review document lacks the corpus-only element {element.Id}: {element.Title}.");
             }
+        }
+
+        // CO-06 is built (task 3.4). The machine-readable description and the overview must say where, and must not call it unbuilt.
+        var faultInjection = corpus.Header.CorpusOnlyElements.Single(e => e.Id == "CO-06");
+        if (faultInjection.Description.Contains("not built", StringComparison.OrdinalIgnoreCase)
+            || !faultInjection.Description.Contains("FaultInjection.cs", StringComparison.Ordinal)
+            || !corpus.MainDocument.Contains("FaultInjection.cs", StringComparison.Ordinal)
+            || !File.Exists(Path.Combine(SyntheticWorld.RepositoryRoot(), "tests", "StadensFall.DialogueEvaluation", "FaultInjection.cs")))
+        {
+            problems.Add("CO-06 must be described as built in tests/StadensFall.DialogueEvaluation/FaultInjection.cs, in corpus.json and in the overview.");
         }
 
         foreach (var group in corpus.Header.Groups)
@@ -497,7 +582,22 @@ public sealed class DialogueCorpusTests
             }
         }
 
+        // The counts and the smoke list in the overview follow the machine-readable corpus (decision 17).
+        var turnCount = corpus.Scenarios.Sum(s => s.Turns.Count);
+        var smoke = corpus.Scenarios.Where(s => s.Tier == "smoke").Select(s => s.Id).ToList();
+        if (!corpus.MainDocument.Contains($"{corpus.Scenarios.Count} scenarios, {turnCount} Player turns, {smoke.Count} smoke scenarios", StringComparison.Ordinal))
+        {
+            problems.Add($"The main document does not state '{corpus.Scenarios.Count} scenarios, {turnCount} Player turns, {smoke.Count} smoke scenarios'.");
+        }
+
+        if (!corpus.MainDocument.Contains($"Smoke list: {string.Join(", ", smoke)}.", StringComparison.Ordinal))
+        {
+            problems.Add($"The main document does not state the smoke list: {string.Join(", ", smoke)}.");
+        }
+
+        Assert.Contains("GR-02", smoke);
+        Assert.Contains("SW-02", smoke);
         Assert.Empty(problems);
-        Assert.Contains("proposal for Owner decision at 3.3", corpus.MainDocument, StringComparison.Ordinal);
+        Assert.Contains("Owner decision 2026-12-30: approved, numbers provisional", corpus.MainDocument, StringComparison.Ordinal);
     }
 }
