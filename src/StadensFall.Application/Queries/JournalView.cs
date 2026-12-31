@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using StadensFall.Core.Archive;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Investigation;
@@ -35,7 +36,11 @@ public sealed record JournalRecordEntry(
     ArchiveEntryId? ArchiveEntry = null);
 
 /// <summary>A Player note. It is never presented as an acquired record (R24.5, R27.2).</summary>
-public sealed record JournalNoteEntry(NoteId Id, string Text, IReadOnlyList<RecordId> LinkedRecords);
+public sealed record JournalNoteEntry(NoteId Id, string Text, IReadOnlyList<RecordId> LinkedRecords)
+{
+    /// <summary>The linked records, as a copy (a later change of the caller's list cannot change the entry).</summary>
+    public IReadOnlyList<RecordId> LinkedRecords { get; } = ImmutableArray.CreateRange(LinkedRecords);
+}
 
 /// <summary>
 /// The Journal: a read-only projection over acquired records and player notes (D5, R27). Records are in the order they were acquired and notes in the
@@ -43,6 +48,12 @@ public sealed record JournalNoteEntry(NoteId Id, string Text, IReadOnlyList<Reco
 /// </summary>
 public sealed record JournalView(IReadOnlyList<JournalRecordEntry> Records, IReadOnlyList<JournalNoteEntry> Notes)
 {
+    /// <summary>The records in acquisition order, as a copy (a later change of the caller's list cannot change the view).</summary>
+    public IReadOnlyList<JournalRecordEntry> Records { get; } = ImmutableArray.CreateRange(Records);
+
+    /// <summary>The notes in writing order, as a copy.</summary>
+    public IReadOnlyList<JournalNoteEntry> Notes { get; } = ImmutableArray.CreateRange(Notes);
+
     public static JournalView Empty { get; } = new([], []);
 }
 

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Time;
@@ -8,6 +9,9 @@ namespace StadensFall.Core.World;
 [NotForPlayerProjection]
 public sealed record WorldViewResult(WorldView? View, IReadOnlyList<WorldDiagnostic> Diagnostics)
 {
+    /// <summary>Every finding, as a copy (a later change of the caller's list cannot change the result).</summary>
+    public IReadOnlyList<WorldDiagnostic> Diagnostics { get; } = ImmutableArray.CreateRange(Diagnostics);
+
     /// <summary>True when a view was built. A view is built when there is no error. Warnings do not prevent it.</summary>
     public bool IsSuccess => View is not null;
 
@@ -45,6 +49,7 @@ public sealed class WorldView
         _outsideLock = outsideLock;
         _lives = lives;
         _relationships = relationships;
+        Relationships = ImmutableArray.CreateRange(relationships);
         _interiors = interiors;
     }
 
@@ -52,7 +57,7 @@ public sealed class WorldView
     public IReadOnlyList<EntityId> Entities => Sorted(_entities.Keys);
 
     /// <summary>Every relationship with its effective validity. The original records are unchanged.</summary>
-    public IReadOnlyList<EffectiveRelationship> Relationships => _relationships;
+    public IReadOnlyList<EffectiveRelationship> Relationships { get; }
 
     private static List<EntityId> Sorted(IEnumerable<EntityId> ids) =>
         ids.OrderBy(i => i.ToString(), StringComparer.Ordinal).ToList();

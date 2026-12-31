@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 
 namespace StadensFall.Content.Json;
@@ -31,7 +32,8 @@ public sealed class ContentJsonObject : ContentJsonValue
     /// <param name="members">Members in source order. Names must be unique (the reader rejects duplicates, SFC-FILE-003).</param>
     public ContentJsonObject(IEnumerable<KeyValuePair<string, ContentJsonValue>> members)
     {
-        Members = members.ToList();
+        // An immutable copy: the value is documented as immutable, so no caller may cast Members back to a list (M01 post-gate review, 2026-12-30).
+        Members = members.ToImmutableArray();
         _byName = new Dictionary<string, ContentJsonValue>(Members.Count, StringComparer.Ordinal);
         foreach (var (name, value) in Members)
         {
@@ -60,7 +62,7 @@ public sealed class ContentJsonObject : ContentJsonValue
 
 public sealed class ContentJsonArray : ContentJsonValue
 {
-    public ContentJsonArray(IEnumerable<ContentJsonValue> items) => Items = items.ToList();
+    public ContentJsonArray(IEnumerable<ContentJsonValue> items) => Items = items.ToImmutableArray();
 
     public override ContentJsonKind Kind => ContentJsonKind.Array;
 

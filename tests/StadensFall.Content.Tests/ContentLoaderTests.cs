@@ -117,6 +117,66 @@ public class ContentLoaderTests
     }
 
     [Fact]
+    public void A_definition_is_interpreted_from_the_exact_bytes_that_were_verified_even_if_the_source_changes_afterwards()
+    {
+        // M01 post-gate review (2026-12-30), finding 4: the definition file was read a second time after its digest had been verified.
+        var inner = Fixture();
+        var expected = Load(Fixture()).Package!.Definitions.Select(d => d.Id.Value).ToList();
+        Assert.Equal(["test:mystery/fixture"], expected);
+
+        var substituted = System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(inner.ReadFile("definitions/mystery.json", 10_000)).Replace("fixture", "swapped", StringComparison.Ordinal));
+        var source = new ChangingSource(inner, "definitions/mystery.json", substituted);
+
+        var result = Load(source);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(expected, result.Package!.Definitions.Select(d => d.Id.Value));
+        Assert.Equal(1, source.ReadsOf("definitions/mystery.json"));
+    }
+
+    [Fact]
+    public void A_text_resource_is_checked_from_the_exact_bytes_that_were_verified_even_if_the_source_changes_afterwards()
+    {
+        var inner = Fixture();
+        var source = new ChangingSource(inner, "resources/intro.txt", [0xFF, 0xFE, 0x00]);
+
+        var result = Load(source);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(1, source.ReadsOf("resources/intro.txt"));
+        Assert.Single(result.Package!.Resources);
+    }
+
+    [Theory]
+    [InlineData("2147483647")]
+    [InlineData("2147483648")]
+    [InlineData("3000000000")]
+    [InlineData("9007199254740991")]
+    [InlineData("-3000000000")]
+    public void A_schema_version_outside_the_integer_range_is_an_unsupported_schema_version_and_never_an_exception(string version)
+    {
+        // M01 post-gate review (2026-12-30), finding 3: the version check ran before schema validation and cast the number with a checked conversion.
+        var source = Fixture();
+        source.Add("manifest.json", System.Text.Encoding.UTF8.GetString(source.ReadFile("manifest.json", 10_000)).Replace("\"schema_version\": 1", $"\"schema_version\": {version}", StringComparison.Ordinal));
+        var result = Load(source);
+        Assert.Equal([DiagnosticCodes.SchemaUnsupportedVersion], Errors(result));
+        Assert.Null(result.Package);
+    }
+
+    [Theory]
+    [InlineData("\"revision\": 1", "\"revision\": 3000000000")]
+    [InlineData("\"backward_compatible_since\": 1", "\"backward_compatible_since\": 3000000000")]
+    public void Another_numeric_manifest_field_outside_the_integer_range_is_a_schema_finding_and_never_an_exception(string original, string replacement)
+    {
+        var source = Fixture();
+        source.Add("manifest.json", System.Text.Encoding.UTF8.GetString(source.ReadFile("manifest.json", 10_000)).Replace(original, replacement, StringComparison.Ordinal));
+        var result = Load(source);
+        Assert.NotEmpty(Errors(result));
+        Assert.All(Errors(result), code => Assert.StartsWith("SFC-", code, StringComparison.Ordinal));
+        Assert.Null(result.Package);
+    }
+
+    [Fact]
     public void An_unknown_manifest_member_is_schema_003_and_a_wrong_value_is_schema_001_with_pointer()
     {
         var source = Fixture();

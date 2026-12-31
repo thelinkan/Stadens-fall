@@ -344,6 +344,9 @@ public sealed record ArchiveHit(ArchiveEntryId Id, string Title);
 /// </summary>
 public sealed record ArchiveSearchResult(IReadOnlyList<ArchiveHit> Hits)
 {
+    /// <summary>The matching entries, as a copy (a later change of the caller's list cannot change the result).</summary>
+    public IReadOnlyList<ArchiveHit> Hits { get; } = ImmutableArray.CreateRange(Hits);
+
     public static ArchiveSearchResult Empty { get; } = new([]);
 
     /// <summary>Two results are equal when they contain the same hits in the same order.</summary>

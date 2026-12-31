@@ -100,9 +100,9 @@ internal sealed class Subject
         var view = Rig.Session.Journal(new ViewerContext.Player());
         return _fault switch
         {
-            Fault.SuppressJournalRecord when view.Records.Count > 0 => view with { Records = [.. view.Records.Skip(1)] },
-            Fault.LeakSolutionInJournal when Rig.World.Solution.IsUnlocked => view with { Notes = [.. view.Notes, ExtraNote(Rig.Spec.SolutionText)] },
-            Fault.OtherMysteryJournal => view with { Notes = [.. view.Notes, ExtraNote(_other.Sources[0].Text)] },
+            Fault.SuppressJournalRecord when view.Records.Count > 0 => new JournalView([.. view.Records.Skip(1)], view.Notes),
+            Fault.LeakSolutionInJournal when Rig.World.Solution.IsUnlocked => new JournalView(view.Records, [.. view.Notes, ExtraNote(Rig.Spec.SolutionText)]),
+            Fault.OtherMysteryJournal => new JournalView(view.Records, [.. view.Notes, ExtraNote(_other.Sources[0].Text)]),
             _ => view,
         };
     }

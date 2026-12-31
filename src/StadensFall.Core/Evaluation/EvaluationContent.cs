@@ -247,7 +247,7 @@ public sealed record EvidenceCombination
             }
         }
 
-        Suspects = suspects?.ToHashSet();
+        Suspects = suspects?.ToImmutableHashSet();
         if (Suspects is not null && (Suspects.Count == 0 || Suspects.Any(s => s is null || s.Kind != EntityKind.Person)))
         {
             throw new ArgumentException($"The suspects of {id} must be a non-empty set of persons.", nameof(suspects));
@@ -358,7 +358,7 @@ public sealed record CombinationsTarget : CounterTarget
     public CombinationsTarget(IEnumerable<string> combinations)
     {
         ArgumentNullException.ThrowIfNull(combinations);
-        Combinations = combinations.ToHashSet(StringComparer.Ordinal);
+        Combinations = combinations.ToImmutableHashSet(StringComparer.Ordinal);
         if (Combinations.Count == 0)
         {
             throw new ArgumentException("A combinations target names at least one combination.", nameof(combinations));
@@ -418,7 +418,7 @@ public sealed record CounterEvidenceRule
 
         Id = id;
         Trigger = trigger;
-        AppliesTo = appliesTo?.ToHashSet();
+        AppliesTo = appliesTo?.ToImmutableHashSet();
         if (AppliesTo is not null && (AppliesTo.Count == 0 || AppliesTo.Any(s => s is null || s.Kind != EntityKind.Person)))
         {
             throw new ArgumentException($"The suspects of rule {id} must be a non-empty set of persons.", nameof(appliesTo));

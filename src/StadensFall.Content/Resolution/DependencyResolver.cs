@@ -9,12 +9,20 @@ public sealed class DependencyResolution
 {
     private readonly IReadOnlyDictionary<string, HashSet<string>> _closure;
 
-    internal DependencyResolution(IReadOnlyList<PackageManifest> packages, IReadOnlyList<Diagnostic> diagnostics, IReadOnlyDictionary<string, HashSet<string>> closure)
+    internal DependencyResolution(
+        IReadOnlyList<PackageManifest> packages,
+        IReadOnlyList<Diagnostic> diagnostics,
+        IReadOnlyDictionary<string, HashSet<string>> closure,
+        IReadOnlyDictionary<string, int>? dropped = null)
     {
         Packages = packages;
         Diagnostics = diagnostics;
         _closure = closure;
+        Dropped = dropped ?? new Dictionary<string, int>();
     }
+
+    /// <summary>Diagnostics of this layer that were not kept because of the per-code cap (contracts 9.3).</summary>
+    public IReadOnlyDictionary<string, int> Dropped { get; }
 
     public IReadOnlyList<PackageManifest> Packages { get; }
 
@@ -81,7 +89,7 @@ public static class DependencyResolver
             closure = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         }
 
-        return new DependencyResolution(order, diagnostics.ToSortedList(), closure);
+        return new DependencyResolution(order, diagnostics.ToSortedList(), closure, new Dictionary<string, int>(diagnostics.Dropped));
     }
 
     /// <summary>True when the installed revision satisfies the constraint (contracts 4.3).</summary>

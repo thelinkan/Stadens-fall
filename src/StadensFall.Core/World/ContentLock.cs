@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using StadensFall.Core.Identity;
@@ -105,13 +106,14 @@ public sealed class ContentLock : IEquatable<ContentLock>
         int temporalPolicy,
         string tzdb)
     {
-        Packages = packages;
-        Catalogues = catalogues;
+        // Immutable arrays (copies), so that no caller can cast an exposed collection back to a list and change the lock (M01 post-gate review, 2026-12-30).
+        Packages = ImmutableArray.CreateRange(packages);
+        Catalogues = ImmutableArray.CreateRange(catalogues);
         ActiveMystery = activeMystery;
-        AppliedDependencies = applied;
+        AppliedDependencies = ImmutableArray.CreateRange(applied);
         GeneratorVersion = generatorVersion;
-        GenerationInputs = inputs;
-        ArchiveEntries = archive;
+        GenerationInputs = ImmutableArray.CreateRange(inputs);
+        ArchiveEntries = ImmutableArray.CreateRange(archive);
         TemporalPolicy = temporalPolicy;
         Tzdb = tzdb;
         _canonical = BuildCanonical();

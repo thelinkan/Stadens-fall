@@ -64,7 +64,7 @@ public sealed class ContentLoader
         var run = new Run(this, source, diagnostics);
         var package = run.Execute();
         var sorted = diagnostics.ToSortedList();
-        return new PackageLoadResult(sorted.Any(d => d.Severity == DiagnosticSeverity.Error) ? null : package, sorted);
+        return new PackageLoadResult(sorted.Any(d => d.Severity == DiagnosticSeverity.Error) ? null : package, sorted, new Dictionary<string, int>(diagnostics.Dropped));
     }
 
     private sealed class Run(ContentLoader loader, IPackageSource source, DiagnosticCollector diagnostics)
@@ -72,6 +72,9 @@ public sealed class ContentLoader
         private readonly ContentJsonLimits _limits = loader._limits;
         private string? _packageId;
         private int? _revision;
+
+        // The bytes of every .json and .txt file whose SHA-256 matched the manifest (see CheckIntegrity). Interpretation uses these and never reads the source again.
+        private readonly Dictionary<string, byte[]> _verifiedBytes = new(StringComparer.Ordinal);
 
         private DiagnosticLocation Where(string? file = null, string? pointer = null, string? entityId = null) =>
             new(_packageId, _revision, file, pointer, entityId);
@@ -226,7 +229,7 @@ public sealed class ContentLoader
                 return null;
             }
 
-            if (root.Get("schema_version") is ContentJsonNumber { IsIntegerToken: true } version && !loader._engine.SupportedSchemaVersions.Contains(checked((int)version.AsInt64())))
+            if (root.Get("schema_version") is ContentJsonNumber { IsIntegerToken: true } version && !IsSupportedSchemaVersion(loader._engine.SupportedSchemaVersions, version.AsInt64()))
             {
                 Report(
                     DiagnosticCodes.SchemaUnsupportedVersion,
@@ -238,6 +241,10 @@ public sealed class ContentLoader
 
             return SchemaChecked(bytes, SchemaIds.Manifest, entry.Path) ? root : null;
         }
+
+        // Compared as a 64-bit number: a schema_version outside the int range is simply not supported (SFC-SCHEMA-002) and must never throw before schema validation.
+        private static bool IsSupportedSchemaVersion(IReadOnlySet<int> supported, long version) =>
+            version is >= int.MinValue and <= int.MaxValue && supported.Contains((int)version);
 
         private bool SchemaChecked(byte[] bytes, string schemaId, string file)
         {
@@ -396,6 +403,13 @@ public sealed class ContentLoader
                 }
 
                 hashes[path] = hash;
+
+                // The bytes that were just verified are the only bytes that are interpreted: definitions and text resources are never read a second time, so a source that
+                // changes between the check and the use cannot substitute other content (M01 post-gate review, 2026-12-30).
+                if (PackagePath.ExtensionOf(path) is ".json" or ".txt")
+                {
+                    _verifiedBytes[path] = bytes;
+                }
             }
 
             foreach (var path in listed.Keys.Where(p => !files.ContainsKey(p)).Order(StringComparer.Ordinal))
@@ -424,8 +438,7 @@ public sealed class ContentLoader
                     continue; // missing or corrupt: already reported by the integrity check
                 }
 
-                var bytes = ReadBounded(files[path], _limits.MaxDocumentBytes);
-                if (bytes is null)
+                if (!_verifiedBytes.TryGetValue(path, out var bytes))
                 {
                     continue;
                 }
@@ -550,8 +563,7 @@ public sealed class ContentLoader
 
                 if (PackagePath.ExtensionOf(path) == ".txt")
                 {
-                    var bytes = ReadBounded(files[path], _limits.MaxTextResourceBytes);
-                    if (bytes is null || !CheckTextResource(path, bytes))
+                    if (!_verifiedBytes.TryGetValue(path, out var bytes) || !CheckTextResource(path, bytes))
                     {
                         continue;
                     }

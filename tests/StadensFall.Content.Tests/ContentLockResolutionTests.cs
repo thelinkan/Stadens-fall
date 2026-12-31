@@ -239,6 +239,28 @@ public sealed class ContentLockResolutionTests
     }
 
     [Fact]
+    public void An_unrelated_installed_package_with_an_overflowing_schema_version_never_disturbs_a_locked_case()
+    {
+        // M01 post-gate review (2026-12-30), finding 3: such a package used to throw an OverflowException from the loader.
+        var @lock = TakeLock(Installed());
+        var before = FixtureValidation.Validator().ValidateLocked(@lock, Installed());
+        Assert.True(before.Succeeded, string.Join("; ", before.Diagnostics));
+
+        var overflow = new TestPackage("test:pkg/overflow", PackageType.TownExtension).Build().Source;
+        overflow.Add("manifest.json", System.Text.Encoding.UTF8.GetString(overflow.ReadFile("manifest.json", long.MaxValue)).Replace("\"schema_version\": 1", "\"schema_version\": 3000000000", StringComparison.Ordinal));
+        var installed = new List<IPackageSource>([.. Installed(), overflow]);
+
+        var whole = FixtureValidation.Validator().Validate(installed);
+        Assert.Contains(whole.Diagnostics, d => d.Code == DiagnosticCodes.SchemaUnsupportedVersion);
+
+        var after = FixtureValidation.Validator().ValidateLocked(@lock, installed);
+        Assert.True(after.Succeeded, string.Join("; ", after.Diagnostics));
+        Assert.Empty(Errors(after.Diagnostics));
+        Assert.DoesNotContain(after.Diagnostics, d => d.Subject.PackageId == "test:pkg/overflow");
+        Assert.Equal(before.Resolver!.Packages.Select(p => (p.Manifest.PackageId, p.Manifest.Revision, p.Manifest.Integrity.PackageDigest)), after.Resolver!.Packages.Select(p => (p.Manifest.PackageId, p.Manifest.Revision, p.Manifest.Integrity.PackageDigest)));
+    }
+
+    [Fact]
     public void A_newer_revision_installed_after_the_lock_never_changes_resolution_under_the_lock()
     {
         var @lock = TakeLock(Installed());
@@ -322,6 +344,78 @@ public sealed class ContentLockResolutionTests
         Assert.False(result.Succeeded);
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.FileIntegrityMismatch && d.Subject.PackageId == Town);
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.DepRevisionUnavailable);
+    }
+
+    [Fact]
+    public void A_locked_package_whose_file_changes_between_two_reads_is_reported_and_never_resolved_with_the_changed_content()
+    {
+        // M01 post-gate review (2026-12-30), finding 4: validating a lock reads every locked package more than once. A change between the reads must be reported.
+        var @lock = TakeLock(Installed());
+        var packages = PackagesOf(FixtureSet.Load("scenario-valid"));
+        var original = packages["town"].ReadFile("definitions/people.json", long.MaxValue);
+        var town = new ChangingSource(packages["town"], "definitions/people.json", [.. original, (byte)' ']);
+
+        var result = FixtureValidation.Validator().ValidateLocked(@lock, new List<IPackageSource> { packages["appearance"], town, packages["case"], ScenarioCampaign() });
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Resolver);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.FileIntegrityMismatch && d.Subject.PackageId == Town);
+    }
+
+    // ---- M01 post-gate review (2026-12-30), finding 5: a revision that is installed more than once ---------------------------------------------
+
+    [Fact]
+    public void An_identical_duplicate_copy_of_a_locked_revision_is_ref_004_as_in_global_validation_and_the_lock_is_not_usable()
+    {
+        var @lock = TakeLock(Installed());
+        var duplicate = PackagesOf(FixtureSet.Load("scenario-valid"))["town"];
+        var installed = new List<IPackageSource>([.. Installed(), duplicate]);
+
+        // global validation: an error (contracts 4.3)
+        Assert.Contains(FixtureValidation.Validator().Validate(installed).Diagnostics, d => d.Code == DiagnosticCodes.RefDuplicateDefinition && d.Subject.PackageId == Town);
+
+        var result = FixtureValidation.Validator().ValidateLocked(@lock, installed);
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Resolver);
+        var finding = Assert.Single(Errors(result.Diagnostics));
+        Assert.Equal(DiagnosticCodes.RefDuplicateDefinition, finding.Code);
+        Assert.Equal(Town, finding.Subject.PackageId);
+        Assert.Equal(1, finding.Subject.Revision);
+    }
+
+    [Fact]
+    public void A_differing_duplicate_copy_of_a_locked_revision_is_dep_007_and_the_lock_is_not_usable()
+    {
+        var @lock = TakeLock(Installed());
+        var changed = PackagesOf(FixtureSet.Load("scenario-valid").Replace("town/definitions/people.json", "Anna Prov", "Anna Prov (ändrad)"))["town"];
+
+        var result = FixtureValidation.Validator().ValidateLocked(@lock, [.. Installed(), changed]);
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Resolver);
+        var finding = Assert.Single(Errors(result.Diagnostics));
+        Assert.Equal(DiagnosticCodes.DepDigestMismatch, finding.Code);
+        Assert.Equal(Town, finding.Subject.PackageId);
+    }
+
+    [Fact]
+    public void Duplicate_copies_of_a_package_outside_the_lock_have_no_effect_on_the_locked_case()
+    {
+        var @lock = TakeLock(Installed());
+        var twiceA = new TestPackage("test:pkg/twice", PackageType.TownExtension).Resource("resources/a.txt", "a").Build().Source;
+        var twiceSame = new TestPackage("test:pkg/twice", PackageType.TownExtension).Resource("resources/a.txt", "a").Build().Source;
+        var twiceB = new TestPackage("test:pkg/twice", PackageType.TownExtension).Resource("resources/a.txt", "b").Build().Source;
+
+        foreach (var extra in new[] { new[] { twiceA, twiceSame }, new[] { twiceA, twiceB } })
+        {
+            var result = FixtureValidation.Validator().ValidateLocked(@lock, [.. Installed(), .. extra]);
+
+            Assert.True(result.Succeeded, string.Join("; ", result.Diagnostics));
+            Assert.Empty(Errors(result.Diagnostics));
+            Assert.DoesNotContain(result.Diagnostics, d => d.Subject.PackageId == "test:pkg/twice");
+            Assert.Equal(4, result.Resolver!.Packages.Count);
+        }
     }
 
     [Fact]

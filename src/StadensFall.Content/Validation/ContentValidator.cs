@@ -138,6 +138,7 @@ public sealed partial class ContentValidator
         {
             var result = _loader.Load(source);
             sink.AddRange(result.Diagnostics);
+            sink.AddDropped(result.Dropped);
             if (result.Package is not null)
             {
                 loaded.Add(result.Package);
@@ -158,6 +159,7 @@ public sealed partial class ContentValidator
         var roots = loaded.Select(p => p.Manifest.PackageId).DistinctBy(id => id.Value).ToList();
         var resolution = DependencyResolver.Resolve(loaded.Select(p => p.Manifest), roots);
         sink.AddRange(resolution.Diagnostics);
+        sink.AddDropped(resolution.Dropped);
         // One installed copy per chosen revision. "Used once" means only this: a revision installed twice with identical content is still an error (SFC-REF-004, reported
         // by the resolver, so the result HasErrors) and the set is never accepted content; the single copy is used only so that the other diagnostics can be computed
         // without a crash. A revision installed with different digests is SFC-DEP-007, and neither copy is used.
@@ -165,6 +167,7 @@ public sealed partial class ContentValidator
             .DistinctBy(p => (p.Manifest.PackageId.Value, p.Manifest.Revision)).ToList();
         var content = DefinitionMerger.Merge(resolution, chosen, _mergeRules);
         sink.AddRange(content.Diagnostics);
+        sink.AddDropped(content.Dropped);
 
         // Reference layer (annotations) over every loaded revision. Only the chosen revisions have a dependency closure to resolve in.
         var annotations = new AnnotationChecker(_order, _time, _behaviours);

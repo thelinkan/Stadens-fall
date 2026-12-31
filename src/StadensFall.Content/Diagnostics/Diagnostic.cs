@@ -129,6 +129,19 @@ public sealed class DiagnosticCollector
         _items.Add(diagnostic);
     }
 
+    /// <summary>
+    /// Adds the counts that an earlier layer dropped with its own cap (contracts 9.3): the layer handed over only the diagnostics that it kept, so without this the omitted
+    /// count would be lost. Together with the kept diagnostics added by <see cref="AddRange"/> the dropped count of a code stays the number produced minus the limit.
+    /// </summary>
+    public void AddDropped(IReadOnlyDictionary<string, int> dropped)
+    {
+        ArgumentNullException.ThrowIfNull(dropped);
+        foreach (var (code, count) in dropped)
+        {
+            _dropped[code] = _dropped.GetValueOrDefault(code) + count;
+        }
+    }
+
     public void AddRange(IEnumerable<Diagnostic> diagnostics)
     {
         foreach (var diagnostic in diagnostics)

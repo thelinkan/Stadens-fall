@@ -98,6 +98,15 @@ public sealed partial class ContentValidator
                     $"Package '{entry.Id}' revision {entry.Revision} is installed with a digest other than the locked one. A revision is immutable.",
                     at));
             }
+            else if (copies.Count > 1)
+            {
+                // The same rule as global validation (contracts 4.3, SFC-REF-004): two identical copies of one revision are an error, and the set is never accepted.
+                // Copies of a package outside the lock are never looked at here, so they have no effect.
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.RefDuplicateDefinition,
+                    $"Package '{entry.Id}' revision {entry.Revision} is installed {copies.Count} times.",
+                    at));
+            }
             else
             {
                 locked.Add(copies[0]);

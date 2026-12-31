@@ -256,6 +256,26 @@ public class DatedValuesPropertyTests
         }, iter: 300);
     }
 
+    [Fact]
+    public void Property_37_recording_never_rewrites_the_past_also_in_an_empty_history()
+    {
+        // Feature: stadens-fall, Property 37: Dated values are retrieved as of the requested date and never overwritten
+        // M01 post-gate review (2026-12-30), finding 1: an empty history used to accept any start, also one before now.
+        Gen.Select(Gen.Long[-50, 300], Gen.Long[0, 300], Gen.Bool, (start, now, openStart) => (start, now, openStart)).Sample(t =>
+        {
+            var (start, now, openStart) = t;
+            var history = new History<int>();
+            var interval = openStart ? TimeInterval.EndingBefore(I(start + 1)) : TimeInterval.StartingAt(I(start));
+            var result = history.TryRecord(new Dated<int>(1, interval, ValueSource.RuntimeGenerated), I(now));
+            if (openStart || start < now)
+            {
+                return result == HistoryAppendResult.Retroactive && history.Entries.Count == 0;
+            }
+
+            return result == HistoryAppendResult.Appended && history.Entries.Count == 1 && history.AsOf(I(start)) == Known.Of(1);
+        }, iter: 300);
+    }
+
     // History whose stored values are themselves Known<int>: entry i holds Exact(i), an explicit Unknown or an explicit Absent
     // (kinds[i] = 0, 1, 2). This keeps "the stored value is Unknown" apart from "no entry covers the date".
     private static Known<int> StoredValue(int kind, int i) => kind switch

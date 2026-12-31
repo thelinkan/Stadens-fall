@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using StadensFall.Content.Diagnostics;
 using StadensFall.Content.Json;
 using StadensFall.Content.Manifest;
@@ -26,15 +27,17 @@ public sealed class LoadedPackage
 {
     internal LoadedPackage(PackageManifest manifest, IReadOnlyList<DefinitionDocument> documents, IReadOnlyList<ResourceFile> resources, IPackageSource source)
     {
+        // Immutable copies: a caller must not be able to cast an exposed collection back to a list and change the verified, sorted content
+        // (M01 post-gate review, 2026-12-30).
         Manifest = manifest;
-        Documents = documents;
-        Resources = resources;
+        Documents = documents.Select(d => d with { Definitions = d.Definitions.ToImmutableArray() }).ToImmutableArray();
+        Resources = resources.ToImmutableArray();
         Source = source;
-        Definitions = documents.SelectMany(d => d.Definitions)
+        Definitions = Documents.SelectMany(d => d.Definitions)
             .OrderBy(d => d.Id.Value, StringComparer.Ordinal)
             .ThenBy(d => d.File, StringComparer.Ordinal)
             .ThenBy(d => d.Index)
-            .ToList();
+            .ToImmutableArray();
     }
 
     public PackageManifest Manifest { get; }
@@ -51,11 +54,15 @@ public sealed class LoadedPackage
 /// <summary>The outcome of loading a package. <see cref="Package"/> is null when any error was reported.</summary>
 public sealed class PackageLoadResult
 {
-    internal PackageLoadResult(LoadedPackage? package, IReadOnlyList<Diagnostic> diagnostics)
+    internal PackageLoadResult(LoadedPackage? package, IReadOnlyList<Diagnostic> diagnostics, IReadOnlyDictionary<string, int>? dropped = null)
     {
         Package = package;
         Diagnostics = diagnostics;
+        Dropped = dropped ?? new Dictionary<string, int>();
     }
+
+    /// <summary>Diagnostics of this load that were not kept because of the per-code cap (contracts 9.3).</summary>
+    public IReadOnlyDictionary<string, int> Dropped { get; }
 
     public LoadedPackage? Package { get; }
 

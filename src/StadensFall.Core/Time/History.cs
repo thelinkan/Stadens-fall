@@ -33,7 +33,7 @@ public sealed record Dated<T> where T : notnull
 public enum HistoryAppendResult
 {
     Appended,
-    /// <summary>The change does not start strictly after the start of the latest entry, or it has an open start but the history is not empty.</summary>
+    /// <summary>The change does not start strictly after the start of the latest entry, or (<see cref="History{T}.TryAppend"/> only) it has an open start but the history is not empty.</summary>
     OutOfOrder,
     /// <summary>The previous entry has a closed end that lies after the start of the change, or the change ends after the next scheduled entry starts.</summary>
     Overlap,
@@ -130,26 +130,30 @@ public sealed class History<T> where T : notnull
     /// scheduled entry stays unchanged and still closes the new entry's open end). Rejected with <see cref="HistoryAppendResult.Retroactive"/>
     /// when it starts before <paramref name="now"/> (the recorded past is never modified), <see cref="HistoryAppendResult.OutOfOrder"/> when it does
     /// not start after the last recorded entry or not before the first scheduled one, and <see cref="HistoryAppendResult.Overlap"/> as for
-    /// <see cref="TryAppend"/>. On an empty history any start is accepted.
+    /// <see cref="TryAppend"/>. The past rule also holds for an empty history. An open start reaches back before <paramref name="now"/>
+    /// and is always <see cref="HistoryAppendResult.Retroactive"/>, whether the history is empty or populated (Owner decision 2026-12-30).
+    /// Authored history uses <see cref="TryAppend"/>.
     /// </summary>
     public HistoryAppendResult TryRecord(Dated<T> change, WorldInstant now)
     {
         ArgumentNullException.ThrowIfNull(change);
-        if (_raw.Count == 0)
-        {
-            _raw.Add(change);
-            Rebuild();
-            return HistoryAppendResult.Appended;
-        }
 
+        // Gameplay never rewrites the past (contracts 7.6), also into an empty history. An open start reaches back before now.
         if (change.Validity.From is not { } from)
         {
-            return HistoryAppendResult.OutOfOrder;
+            return HistoryAppendResult.Retroactive;
         }
 
         if (from < now)
         {
             return HistoryAppendResult.Retroactive;
+        }
+
+        if (_raw.Count == 0)
+        {
+            _raw.Add(change);
+            Rebuild();
+            return HistoryAppendResult.Appended;
         }
 
         var index = _raw.FindIndex(e => e.Validity.From is { } f && f > now);

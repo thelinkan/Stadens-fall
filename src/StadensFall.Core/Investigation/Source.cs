@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Time;
@@ -91,8 +92,9 @@ public sealed record Source
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(locatedAt);
         ArgumentNullException.ThrowIfNull(content);
-        var areas = (captureAreas ?? []).ToList();
-        if (areas.Any(a => a is null) || areas.Select(a => a.Id).Distinct().Count() != areas.Count)
+        // An immutable copy, so that no caller can cast the exposed collection back to a list (M01 post-gate review, 2026-12-30).
+        var areas = (captureAreas ?? []).ToImmutableArray();
+        if (areas.Any(a => a is null) || areas.Select(a => a.Id).Distinct().Count() != areas.Length)
         {
             throw new ArgumentException("A capture area is missing or defined twice.", nameof(captureAreas));
         }

@@ -16,13 +16,20 @@ public sealed record Submission
     {
         ArgumentNullException.ThrowIfNull(suspectIds);
         ArgumentNullException.ThrowIfNull(supportingRecords);
-        SuspectIds = suspectIds;
-        SupportingRecords = supportingRecords;
+
+        // Copies, so that a later change of the caller's lists cannot change what was submitted (M01 post-gate review, 2026-12-30).
+        SuspectIds = ImmutableArray.CreateRange(suspectIds);
+        SupportingRecords = ImmutableArray.CreateRange(supportingRecords);
     }
 
     public IReadOnlyList<EntityId> SuspectIds { get; }
 
     public IReadOnlyList<RecordId> SupportingRecords { get; }
+
+    /// <summary>Value equality over the suspects and the records in order (the lists are copies, so reference equality would no longer hold for equal submissions).</summary>
+    public bool Equals(Submission? other) => other is not null && SuspectIds.SequenceEqual(other.SuspectIds) && SupportingRecords.SequenceEqual(other.SupportingRecords);
+
+    public override int GetHashCode() => SupportingRecords.Aggregate(SuspectIds.Aggregate(0, (hash, s) => HashCode.Combine(hash, s)), (hash, r) => HashCode.Combine(hash, r));
 }
 
 /// <summary>
@@ -57,6 +64,9 @@ public sealed record FeedbackNoteText(NoteTextRef Text);
 /// </summary>
 public sealed record FeedbackMeaning(FeedbackCategory Category, IReadOnlyList<FeedbackNoteText> Notes)
 {
+    /// <summary>The authored notes that were met, as a copy (a later change of the caller's list cannot change the meaning).</summary>
+    public IReadOnlyList<FeedbackNoteText> Notes { get; } = ImmutableArray.CreateRange(Notes);
+
     /// <summary>Value equality including the notes in order, so that two evaluations of one submission can be compared.</summary>
     public bool Equals(FeedbackMeaning? other) => other is not null && Category == other.Category && Notes.SequenceEqual(other.Notes);
 

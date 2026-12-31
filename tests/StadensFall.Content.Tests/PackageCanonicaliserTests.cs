@@ -53,6 +53,31 @@ public class PackageCanonicaliserTests
         Assert.Empty(result.Files);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_text_resource_with_malformed_utf8_is_never_repaired_with_replacement_characters_and_the_loader_reports_it(bool withCrlf)
+    {
+        // M01 post-gate review (2026-12-30): a CRLF text resource was decoded with replacement and re-encoded, which silently turned invalid bytes into U+FFFD and
+        // produced a package that the loader accepted. Encoding problems are reported by the loader (SFC-FILE-001), so the bytes must stay as they are.
+        var source = TestSupport.CopyDirectory(TestSupport.FixtureDirectory("valid-mystery"));
+        byte[] malformed = withCrlf ? [(byte)'a', 0xFF, 0xFE, (byte)'\r', (byte)'\n', (byte)'b'] : [(byte)'a', 0xFF, 0xFE, (byte)'\n', (byte)'b'];
+        source.Add("resources/intro.txt", malformed);
+
+        var result = Canonicaliser().Canonicalise(source);
+
+        Assert.Equal(malformed, result.Files["resources/intro.txt"]);
+        var packed = new InMemoryPackageSource();
+        foreach (var (path, bytes) in result.Files)
+        {
+            packed.Add(path, bytes);
+        }
+
+        var loaded = TestSupport.Loader().Load(packed);
+        Assert.Contains(loaded.Diagnostics, d => d.Code == DiagnosticCodes.FileBadEncoding && d.Subject.File == "resources/intro.txt");
+        Assert.Null(loaded.Package);
+    }
+
     // ----- Idempotence and meaning preservation (task 2.8, follow-up B). Generated documents belong to task 2.11 (Property 4). -----
 
     private static PackageCanonicaliser KindCanonicaliser() =>

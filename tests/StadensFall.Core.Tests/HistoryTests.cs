@@ -32,6 +32,34 @@ public class HistoryTests
         Assert.Equal(Is("brown"), history.AsOf(I(10)));
     }
     [Fact]
+    public void Recording_into_an_empty_history_rejects_a_start_before_now_but_authored_append_stays_free()
+    {
+        var recorded = new History<string>();
+        Assert.Equal(HistoryAppendResult.Retroactive, recorded.TryRecord(Open("x", 50), I(100)));
+        Assert.Equal(HistoryAppendResult.Retroactive, recorded.TryRecord(new Dated<string>("x", TimeInterval.EndingBefore(I(500)), ValueSource.RuntimeGenerated), I(100)));
+        Assert.Empty(recorded.Entries);
+        Assert.Throws<InvalidOperationException>(() => recorded.Record(Open("x", 50), I(100)));
+        Assert.Equal(HistoryAppendResult.Appended, recorded.TryRecord(Open("x", 100), I(100)));
+        var authored = new History<string>();
+        Assert.Equal(HistoryAppendResult.Appended, authored.TryAppend(Open("x", 50)));
+    }
+
+    [Fact]
+    public void Recording_an_open_start_is_retroactive_both_in_an_empty_and_in_a_populated_history()
+    {
+        var openStart = new Dated<string>("x", TimeInterval.EndingBefore(I(500)), ValueSource.RuntimeGenerated);
+        var empty = new History<string>();
+        Assert.Equal(HistoryAppendResult.Retroactive, empty.TryRecord(openStart, I(100)));
+        Assert.Empty(empty.Entries);
+        var populated = new History<string>();
+        populated.Append(Open("clerk", 0));
+        Assert.Equal(HistoryAppendResult.Retroactive, populated.TryRecord(openStart, I(100)));
+        Assert.Single(populated.Entries);
+        // A non-open start before the last entry keeps its other meaning.
+        Assert.Equal(HistoryAppendResult.OutOfOrder, populated.TryRecord(Open("x", 0), I(0)));
+    }
+
+    [Fact]
     public void AsOf_before_the_first_entry_is_unknown_and_never_the_nearest_value()
     {
         var history = new History<string>();

@@ -235,7 +235,17 @@ public sealed class PackageCanonicaliser
     private static byte[] CanonicaliseText(byte[] bytes)
     {
         // Only CRLF becomes LF (canonical form, contracts rule 7). Encoding, BOM and normalisation problems are reported by the loader, not repaired.
-        var text = Encoding.UTF8.GetString(bytes);
+        // Strict decoding: malformed UTF-8 is never replaced by U+FFFD. The bytes stay as they are and the loader reports SFC-FILE-001 (M01 post-gate review, 2026-12-30).
+        string text;
+        try
+        {
+            text = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return bytes;
+        }
+
         return text.Contains('\r', StringComparison.Ordinal)
             ? new UTF8Encoding(false).GetBytes(text.Replace("\r\n", "\n", StringComparison.Ordinal))
             : bytes;

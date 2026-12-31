@@ -188,4 +188,48 @@ public sealed class ContentLockTests
         Assert.Equal(WorldDiagnosticCodes.LockNotClosed, Codes(notClosed));
         Assert.Null(notClosed.View);
     }
+
+    [Fact]
+    public void The_collections_of_a_lock_cannot_be_changed_by_casting_them_or_by_changing_the_input_lists_afterwards()
+    {
+        // M01 post-gate review (2026-12-30), finding 2.
+        var packages = new List<LockedPackage> { Lock("a", 1, D1), Lock("b", 2, D2) };
+        var catalogues = new List<LockedPackage> { Lock("a", 1, D1) };
+        var edges = new List<AppliedDependency> { Edge("a", "b", 2, false) };
+        var inputs = new List<GenerationInput> { new("seed", "1") };
+        var archive = new List<LockedArchiveEntry> { Arch("y") };
+        var @lock = ContentLock.Create(packages, catalogues, Mystery(), edges, null, inputs, new ResolvedArchiveSet(Mystery().Mystery, archive), 2, "2026f");
+        var before = Make([Lock("a", 1, D1), Lock("b", 2, D2)], [Lock("a", 1, D1)], edges: [Edge("a", "b", 2, false)], inputs: [new GenerationInput("seed", "1")], archive: [Arch("y")]);
+
+        packages.Add(Lock("c", 3, D1));
+        catalogues.Clear();
+        edges.Clear();
+        inputs.Clear();
+        archive.Clear();
+        Assert.Equal(before, @lock);
+
+        AssertNotMutable(@lock.Packages, Lock("c", 3, D1));
+        AssertNotMutable(@lock.Catalogues, Lock("c", 3, D1));
+        AssertNotMutable(@lock.AppliedDependencies, Edge("b", "a", 1, true));
+        AssertNotMutable(@lock.GenerationInputs, new GenerationInput("x", "y"));
+        AssertNotMutable(@lock.ArchiveEntries, Arch("z"));
+        Assert.Equal(before, @lock);
+        Assert.Equal(2, @lock.Packages.Count);
+    }
+
+    private static void AssertNotMutable<T>(IReadOnlyList<T> exposed, T item)
+    {
+        Assert.False(exposed is List<T>, "The exposed collection is a List<T> that a caller can cast back and change.");
+        Assert.False(exposed is T[], "The exposed collection is an array that a caller can cast back and change.");
+        if (exposed is ICollection<T> collection)
+        {
+            Assert.True(collection.IsReadOnly, "The exposed collection implements a writable ICollection<T>.");
+            Assert.ThrowsAny<NotSupportedException>(() => collection.Add(item));
+        }
+
+        if (exposed is System.Collections.IList list)
+        {
+            Assert.True(list.IsReadOnly || list.IsFixedSize, "The exposed collection implements a writable IList.");
+        }
+    }
 }

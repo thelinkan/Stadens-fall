@@ -57,12 +57,20 @@ public sealed record ContestedIdentifier(string Id, IReadOnlyList<DefinitionSour
 
 public sealed class ResolvedContentSet
 {
-    internal ResolvedContentSet(IReadOnlyList<ResolvedDefinition> definitions, IReadOnlyList<ContestedIdentifier> contested, IReadOnlyList<Diagnostic> diagnostics)
+    internal ResolvedContentSet(
+        IReadOnlyList<ResolvedDefinition> definitions,
+        IReadOnlyList<ContestedIdentifier> contested,
+        IReadOnlyList<Diagnostic> diagnostics,
+        IReadOnlyDictionary<string, int>? dropped = null)
     {
         Definitions = definitions;
         Contested = contested;
         Diagnostics = diagnostics;
+        Dropped = dropped ?? new Dictionary<string, int>();
     }
+
+    /// <summary>Diagnostics of this layer that were not kept because of the per-code cap (contracts 9.3).</summary>
+    public IReadOnlyDictionary<string, int> Dropped { get; }
 
     /// <summary>Identifiers with more than one definition and no merge, sorted by identifier (ordinal), each with its definitions sorted by package, revision, file and pointer.</summary>
     public IReadOnlyList<ContestedIdentifier> Contested { get; }
@@ -120,7 +128,7 @@ public static class DefinitionMerger
             }
         }
 
-        return new ResolvedContentSet(result, contested, diagnostics.ToSortedList());
+        return new ResolvedContentSet(result, contested, diagnostics.ToSortedList(), new Dictionary<string, int>(diagnostics.Dropped));
     }
 
     private static ResolvedDefinition? MergeGroup(
