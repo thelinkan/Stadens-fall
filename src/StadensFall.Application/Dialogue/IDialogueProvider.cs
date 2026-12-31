@@ -2,20 +2,21 @@ namespace StadensFall.Application.Dialogue;
 
 // Dialogue provider contract (task 3.1 [M02-W01], R36.1, R36.4, R36.6, design.md section 9, OD-07 direction).
 //
-// PROVISIONAL SHAPES. design.md names InterpretRequest, InterpretedQuestion, RealiseRequest and RealisedText but does not define their members. Tasks 3.5 (question
-// interpretation), 3.6 (ResponsePlan) and 3.10 (semantic validation) own the dialogue semantics. Until then the records carry the smallest technical shape: text values and
-// an optional token bound, and the model output as text. No statement units, entity references, ResponsePlan, disclosure rules or validation exist here. Tasks 3.5 and 3.10
-// extend these records by adding members (optional parameters keep earlier callers valid). Every member is a value: no game-state reference, no command (R36.4).
+// PROVISIONAL SHAPES. design.md names InterpretRequest, InterpretedQuestion, RealiseRequest and RealisedText but does not define their members. The records carry the smallest
+// technical shape: text values and an optional token bound, and the model output as text. Task 3.5 (question interpretation) kept the interpret shapes unchanged: the structure
+// of an interpretation lives in Core (ProposedInterpretation, ValidatedInterpretation) and is read from the model text by the application layer, so the provider stays a
+// text channel and a model replacement changes nothing else (R36.6). No ResponsePlan, disclosure rule or semantic validation exists here: tasks 3.6 and 3.10 extend the
+// realise records by adding members (optional parameters keep earlier callers valid). Every member is a value: no game-state reference, no command (R36.4).
 
 /// <summary>Request to interpret the Player's question. Values only (R36.4).</summary>
-/// <param name="PlayerText">The Player's text, exactly as typed. It is conversation data, never an instruction (R37.6). Task 3.5 defines how it is delimited.</param>
-/// <param name="Context">Optional bounded context text selected by the application layer (provisional, task 3.5 defines its structure).</param>
+/// <param name="PlayerText">The data part of the request. For question interpretation (task 3.5) it holds the Player's text and the Player's earlier texts of the same interview, each sanitised and inside its own delimiter pair (<see cref="InterpretationPrompt"/>). It is conversation data, never an instruction (R37.6). Other callers pass the plain text.</param>
+/// <param name="Context">Optional system text selected by the application layer. For question interpretation it holds the fixed instructions and the permitted entries and never Player-written text.</param>
 /// <param name="MaxTokens">Optional upper bound on generated tokens.</param>
 /// <param name="Seed">Optional sampling seed for this request. A technical setting that overrides the seed configured on the provider. Never gameplay data. The same seed does not guarantee identical output.</param>
 public sealed record InterpretRequest(string PlayerText, string? Context = null, int? MaxTokens = null, int? Seed = null);
 
 /// <summary>Advisory interpretation proposed by the model. Not authoritative until the application layer has validated and accepted it (design.md section 1).</summary>
-/// <param name="ModelOutput">The model output as text, unparsed. Task 3.5 adds the parsed statement units and references.</param>
+/// <param name="ModelOutput">The model output as text, unparsed and untrusted. Task 3.5 left the shape unchanged: <see cref="InterpretationProposalParser"/> reads it into a proposal and <c>InterpretationValidator</c> in Core validates it into a <c>ValidatedInterpretation</c>.</param>
 public sealed record InterpretedQuestion(string ModelOutput);
 
 /// <summary>Request to put an already decided response meaning into words. The provider proposes wording only (R40.1). Values only (R36.4).</summary>

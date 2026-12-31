@@ -59,6 +59,32 @@ public class DialogueArchitectureTests
     }
 
     [Fact]
+    public void Question_interpretation_in_Core_and_Application_uses_no_network_type_and_reaches_a_model_only_through_the_provider_interface()
+    {
+        // Task 3.5: the interpretation step is model independent. Its types mention no System.Net type and no type of the Dialogue adapter project.
+        var types = typeof(CoreMarker).Assembly.GetTypes().Concat(typeof(ApplicationMarker).Assembly.GetTypes())
+            .Where(t => t.Namespace is "StadensFall.Core.Dialogue" or "StadensFall.Application.Dialogue")
+            .ToList();
+        Assert.Contains(typeof(QuestionInterpreter), types);
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        foreach (var type in types)
+        {
+            var used = type.GetMembers(all).SelectMany(m => m switch
+            {
+                PropertyInfo p => new[] { p.PropertyType },
+                FieldInfo f => new[] { f.FieldType },
+                MethodBase b => b.GetParameters().Select(x => x.ParameterType).Append(b is MethodInfo mi ? mi.ReturnType : typeof(void)).ToArray(),
+                _ => Array.Empty<Type>(),
+            });
+            Assert.DoesNotContain(used, t => (t.Namespace ?? string.Empty).StartsWith("System.Net", StringComparison.Ordinal) || t.Assembly == typeof(OllamaDialogueProvider).Assembly);
+        }
+
+        var constructor = Assert.Single(typeof(QuestionInterpreter).GetConstructors());
+        Assert.Equal(typeof(IDialogueProvider), constructor.GetParameters()[0].ParameterType);
+    }
+
+    [Fact]
     public void ProviderInfo_carries_text_values_only()
     {
         var allowed = new[] { typeof(Uri), typeof(string), typeof(IReadOnlyDictionary<string, string>) };
