@@ -3,6 +3,7 @@ using StadensFall.Application.Commands;
 using StadensFall.Application.Dialogue;
 using StadensFall.Application.Queries;
 using StadensFall.Core.Archive;
+using StadensFall.Core.Dialogue;
 using StadensFall.Core.Evaluation;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
@@ -16,14 +17,16 @@ namespace StadensFall.SyntheticCase;
 /// 3D scene, no model and no real clock. It is deterministic: the same script on a fresh world of the same definition gives the identical transcript.
 /// <para>
 /// <b>Boundary.</b> Every consequential action is a <see cref="GameSession"/> command (<see cref="InspectSource"/>, <see cref="Acquire"/>, <see cref="AddNote"/>,
-/// <see cref="PresentRecord"/>, <see cref="PresentStatement"/>, <see cref="AcquireArchiveRecord"/>, <see cref="RecordAuthoredStatement"/>, <see cref="SubmitCase"/>) and every read is a session query (<see cref="GameSession.Journal"/>,
+/// <see cref="PresentRecord"/>, <see cref="PresentStatement"/>, <see cref="AcquireArchiveRecord"/>, <see cref="CommitInterviewTurn"/>, <see cref="SubmitCase"/>) and every read is a session query (<see cref="GameSession.Journal"/>,
 /// <see cref="GameSession.ViewSolution"/>). The harness holds no reference that lets it change the investigation, the evaluator, the rules or the solution store.
 /// </para>
 /// <para>
-/// <b>One documented M01 stand-in</b> and one minimal M01 command. (1) Interviews: there is no interview command yet (task 3.10 commits statements and transcripts, task 7.5 is
-/// the in-world interview). The <c>ask</c> verb asks the scripted provider for the reply text only, then sends <see cref="RecordAuthoredStatement"/> through the session. The session
-/// builds the statement from the authored narrative entry (never from the reply text), appends it to the statement log and lets the Player learn it, or rejects it without a change
-/// when the entry withholds or does not exist (Owner decision 2026-12-30). The harness itself changes no statement, no known-statement set and no investigation state. (2) There is no
+/// <b>Interviews and one documented stand-in.</b> (1) The <c>ask</c> verb runs the real interview pipeline of task 3.10: Game_Core plans the permitted meaning (<see cref="ResponsePlanner"/>), the scripted
+/// provider only proposes wording, the semantic validator judges it, and the session command <see cref="CommitInterviewTurn"/> records what was said once (statement built from the authored entry only,
+/// the Player learns it, transcript, cooperation). The M01 stand-in command that did this from the entry alone is gone. The harness itself changes no statement, no known-statement set and no investigation
+/// state. The approved fixtures carry no authored surface wording, so the scripted reply of a question is used as the required fragment of the single assertion of its entry (harness-only wording,
+/// <see cref="SyntheticWorld.HoldingsOf"/>). A withholding entry, a missing entry and a repeated question record nothing and the harness stays silent about it.
+/// (2) There is no
 /// application-level archive search yet (task 7.6), so <c>archive-search</c> and <c>archive-open</c> read the Core <see cref="PoliceArchive"/> directly (read-only, filtered before
 /// retrieval by the lock, timeline, time and permissions). Acquiring an archive entry is a session command. The one thing the harness changes outside the session is the manual
 /// clock (<c>advance</c>), which stands in for the World_Clock of task 6.x.
@@ -256,23 +259,40 @@ public sealed class TextHarness
 
         var alias = parts[0];
         var question = parts[1];
-        var reply = _world.Dialogue.RealiseAsync(new RealiseRequest(SyntheticWorld.Prompt(alias, question)), CancellationToken.None).GetAwaiter().GetResult();
-        if (!reply.IsSuccess)
+        if (_world.Spec.Questions.FirstOrDefault(q => q.PersonAlias == alias && q.Question == question) is not { } spec)
         {
-            // A recoverable failure: nothing is invented and nothing is recorded (R36.3).
+            // A question without a scripted reply: the provider has nothing to propose. A recoverable failure: nothing is invented and nothing is recorded (R36.3).
             Out($"{PersonName(alias)} svarar inte på det.");
             return;
         }
 
-        Out($"{PersonName(alias)}: {reply.Value!.Text}");
-        // Whether anything is recorded is decided by the session command, from the authored entry only: a withholding entry, a missing entry or a repeated question records
-        // nothing, and the harness stays silent about it (the rejection says nothing about why).
-        var spec = _world.Spec.Questions.First(q => q.PersonAlias == alias && q.Question == question);
         var topic = new PropositionId(AuthoredId.Parse(spec.TopicId).Value);
-        var result = _world.Session.Execute(new RecordAuthoredStatement(NextId(), _world.Token, new Reference<PersonKind>(person), topic));
+        var interviewee = new Reference<PersonKind>(person);
+
+        // The real pipeline (task 3.10): the question is one validated unit whose topic is the scripted question's own (a suggested question carries its topic, contracts 3.13), Game_Core plans
+        // the permitted meaning, the scripted provider only proposes wording, the semantic validator judges it, and the session commit records what was said, once.
+        var interpretation = new ValidatedInterpretation(question, [new QuestionUnit(0, question, UnitIntent.Question, [], null, null, null)]);
+        var plan = ResponsePlanner.Plan(_world.HoldingsOf(person), interpretation, [new TopicSelection(0, topic)]);
+        var shaped = CooperationShaping.Shape(plan, _world.Interviews.Interpersonal.For(interviewee));
+        var service = new InterviewTurnService(new KeyedProvider(_world.Dialogue, SyntheticWorld.Prompt(alias, question)), SemanticValidator.Default);
+        var delivered = service.DeliverAsync(shaped, plan, interpretation, PersonName(alias), CancellationToken.None).GetAwaiter().GetResult();
+        if (!delivered.IsCommittable)
+        {
+            // A recoverable state in the system voice: nothing is invented, shown as the person's ignorance or recorded (R36.3, R38.13).
+            Out(delivered.SystemText!);
+            return;
+        }
+
+        var result = _world.Session.Execute(new CommitInterviewTurn(NextId(), _world.Token, new TurnCommitId("turn-" + (_command + 1)), interviewee, interpretation, plan, delivered.Units, delivered.Context));
         if (!result.IsAccepted)
         {
+            Out($"{PersonName(alias)} svarar inte på det.");
             return;
+        }
+
+        foreach (var unit in delivered.Units)
+        {
+            Out($"{PersonName(alias)}: {unit.Text}");
         }
 
         foreach (var recorded in result.Events.OfType<DomainEvent.StatementRecorded>())
@@ -285,6 +305,16 @@ public sealed class TextHarness
         }
     }
 
+    /// <summary>Gives the scripted provider the key that the M01 script always used (person and question), whatever the real request text is. The real request is built by the pipeline.</summary>
+    private sealed class KeyedProvider(IDialogueProvider inner, string key) : IDialogueProvider
+    {
+        public ProviderInfo Info => inner.Info;
+
+        public Task<ProviderResult<InterpretedQuestion>> InterpretAsync(InterpretRequest request, CancellationToken cancellationToken) => inner.InterpretAsync(request, cancellationToken);
+
+        public Task<ProviderResult<RealisedText>> RealiseAsync(RealiseRequest request, CancellationToken cancellationToken) =>
+            inner.RealiseAsync(new RealiseRequest(key, request.Context, request.MaxTokens, request.Seed), cancellationToken);
+    }
     private void Statements()
     {
         if (_statements.Count == 0)

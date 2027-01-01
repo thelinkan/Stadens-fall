@@ -94,6 +94,49 @@ public sealed class DialogueContentTests
         Assert.Contains(DiagnosticCodes.RefWrongKind, ErrorCodes(set));
     }
 
+    // ---- stated certainty of the speaker (Owner decision 2027-01-01, option B; contracts 3.13) ----
+
+    [Theory]
+    [InlineData("low", Certainty.Low)]
+    [InlineData("medium", Certainty.Medium)]
+    [InlineData("high", Certainty.High)]
+    [InlineData("certain", Certainty.Certain)]
+    public void An_authored_stated_certainty_validates_and_reads_as_authored(string value, Certainty expected)
+    {
+        var set = Entry(Fixture(), Alibi, e => e["stated_certainty"] = value);
+
+        Assert.Empty(ErrorCodes(set));
+        Assert.Equal(expected, DialogueContentReader.ReadStatedCertainty(Definitions(set).Get(Alibi).Body));
+    }
+
+    [Fact]
+    public void An_entry_without_a_stated_certainty_reads_none_so_the_recorded_default_applies()
+    {
+        Assert.Null(DialogueContentReader.ReadStatedCertainty(Definitions(Fixture()).Get(Alibi).Body));
+    }
+
+    [Fact]
+    public void A_stated_certainty_that_is_not_one_of_the_four_levels_is_a_schema_error_and_never_repaired()
+    {
+        // The schema layer refuses it before the scenario layer reads the entry, so SFC-SCEN-037 (a malformed surface fragment) does not apply and no new code is needed.
+        var set = Entry(Fixture(), Alibi, e => e["stated_certainty"] = "probably");
+
+        Assert.Contains(DiagnosticCodes.SchemaViolation, ErrorCodes(set));
+        Assert.DoesNotContain(DiagnosticCodes.ScenSurfaceInvalid, ErrorCodes(set));
+    }
+
+    [Fact]
+    public void A_stated_certainty_changes_nothing_else_about_the_entry()
+    {
+        var plain = Fixture();
+        var authored = Entry(Fixture(), Alibi, e => e["stated_certainty"] = "certain");
+
+        Assert.Equal(ErrorCodes(plain), ErrorCodes(authored));
+        Assert.Equal(
+            DialogueContentReader.ReadSurface(Definitions(plain).Get(Alibi).Body).Select(f => f.Text),
+            DialogueContentReader.ReadSurface(Definitions(authored).Get(Alibi).Body).Select(f => f.Text));
+    }
+
     // ---- surface fragments ----
 
     private const string Surface = """

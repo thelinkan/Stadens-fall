@@ -7,6 +7,7 @@ using StadensFall.Content.Packaging;
 using StadensFall.Content.Schema;
 using StadensFall.Content.Validation;
 using StadensFall.Core.Archive;
+using StadensFall.Core.Dialogue;
 using StadensFall.Core.Evaluation;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
@@ -40,7 +41,8 @@ public sealed record AuthoredNarrative(
     IReadOnlyList<PropositionId>? ContraryTo = null,
     string? Exemption = null,
     bool HasCondition = false,
-    IReadOnlyList<SurfaceFragment>? Surface = null);
+    IReadOnlyList<SurfaceFragment>? Surface = null,
+    Certainty? StatedCertainty = null);
 
 /// <summary>
 /// One <c>information_entry</c> of the locked content: what one person holds (knowledge or belief), with its source (contracts 3.11). Internal test data. A belief carries no certainty in
@@ -84,8 +86,10 @@ public sealed class SyntheticWorld
         IReadOnlyDictionary<string, EntityId> people,
         IReadOnlyDictionary<string, string> personNames,
         IReadOnlyList<AuthoredNarrative> narratives,
-        IReadOnlyList<AuthoredHolding> holdings)
+        IReadOnlyList<AuthoredHolding> holdings,
+        InterviewState interviews)
     {
+        Interviews = interviews;
         Spec = spec;
         Holdings = holdings;
         Lock = contentLock;
@@ -131,6 +135,9 @@ public sealed class SyntheticWorld
     public InvestigationState Investigation { get; }
 
     public StatementLog Statements { get; }
+
+    /// <summary>The interview state of the session (interpersonal state, claims, transcripts). Tests may read it. Only the interview commit changes it.</summary>
+    public InterviewState Interviews { get; }
 
     public PlayerKnownStatements KnownStatements { get; }
 
@@ -313,6 +320,12 @@ public sealed class SyntheticWorld
         var investigation = new InvestigationState(sources);
         var statements = new StatementLog();
         var known = new PlayerKnownStatements();
+        var interviews = new InterviewState();
+        foreach (var person in people.Values)
+        {
+            interviews.Interpersonal.Register(InterpersonalScale.Initial(new Reference<PersonKind>(person)));
+        }
+
         var store = new ArchiveContentStore();
         foreach (var file in archiveFiles)
         {
@@ -333,17 +346,85 @@ public sealed class SyntheticWorld
             knownStatements: known,
             archive: new ArchiveAccess(archive, created.Lock!, () => timeline, () => permissions),
             caseEvaluation: new CaseEvaluationAccess(new CaseEvaluator(), rules, solution),
-            authoredNarratives: new AuthoredNarrativeAccess(narratives.Select(n => new PniEntry(
-                new PniEntryId(Id(n.EntryId)),
-                new Reference<PersonKind>(n.Person),
-                new PropositionId(Id(n.Topic)),
-                n.Mode,
-                n.Discloses ? DisclosurePermission.Disclose : DisclosurePermission.Withhold,
-                PniAuthorship.AuthoredByMystery,
-                n.Asserts))));
+            authoredNarratives: new AuthoredNarrativeAccess(narratives.Select(n => EntryOf(spec, people, n))),
+            interviews: interviews);
         var dialogue = new ScriptedDialogueProvider(spec.Questions.Select(q => new KeyValuePair<string, string>(Prompt(q.PersonAlias, q.Question), q.Reply)));
 
-        return new SyntheticWorld(spec, created.Lock!, resolver, rules, start, clock, session, token, investigation, statements, known, ids, archive, timeline, permissions, dialogue, solution, player, people, names, narratives, ReadHoldings(resolver));
+        return new SyntheticWorld(spec, created.Lock!, resolver, rules, start, clock, session, token, investigation, statements, known, ids, archive, timeline, permissions, dialogue, solution, player, people, names, narratives, ReadHoldings(resolver), interviews);
+    }
+
+    /// <summary>
+    /// The entry of an authored narrative as Core reads it. The approved synthetic fixtures carry no <c>surface</c> (contracts 3.13), so the Swedish wording of an answer exists only in the scripted
+    /// replies of the spec. For an entry that has exactly one assertion and a scripted reply, that reply is the authored required fragment of the assertion: <b>harness-only wording</b>, a stand-in
+    /// for authored surface content, so that the synthetic investigation can be interviewed through the real pipeline (task 3.10). The fixtures are not changed. An entry without a scripted reply
+    /// has no wording, and the pipeline then reports a content limitation and records nothing.
+    /// </summary>
+    private static PniEntry EntryOf(SyntheticSpec spec, IReadOnlyDictionary<string, EntityId> people, AuthoredNarrative n)
+    {
+        IReadOnlyList<SurfaceFragment> surface = n.Surface is { Count: > 0 } authored ? authored : [];
+        if (surface.Count == 0 && n.Discloses && n.Asserts.Count == 1
+            && spec.Questions.FirstOrDefault(q => people.TryGetValue(q.PersonAlias, out var person) && person == n.Person && q.TopicId == n.Topic) is { } question)
+        {
+            surface = [new SurfaceFragment(n.Asserts[0], question.Reply)];
+        }
+
+        return new PniEntry(
+            new PniEntryId(Id(n.EntryId)),
+            new Reference<PersonKind>(n.Person),
+            new PropositionId(Id(n.Topic)),
+            n.Mode,
+            n.Discloses ? DisclosurePermission.Disclose : DisclosurePermission.Withhold,
+            PniAuthorship.AuthoredByMystery,
+            n.Asserts,
+            condition: n.HasCondition ? Id(n.EntryId) : null,
+            contraryTo: n.ContraryTo,
+            knowledgeExemption: n.Exemption is { } exemption ? Id(exemption) : null,
+            surface: surface,
+            statedCertainty: n.StatedCertainty);
+    }
+
+    private static readonly KnowledgeGrant HarnessGrant = KnowledgeGrant.ByAuthoredAssignment(Id("harness:assignment/synthetic-content"));
+
+    /// <summary>
+    /// What Game_Core holds about a person of this world as an interviewee (the holdings that the <see cref="ResponsePlanner"/> reads): the profile, what the person knows and believes, and the
+    /// authored entries, read from the locked content. The provenance comes from the content definition. Nothing here is protected truth beyond what the person holds.
+    /// </summary>
+    public IntervieweeHoldings HoldingsOf(EntityId person)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        var reference = new Reference<PersonKind>(person);
+        var provenance = Resolver.Definition(Id(person.Identity.Text))?.Body.GetString("provenance") switch
+        {
+            "reviewed_generated" => PersonProvenance.ReviewedGenerated,
+            "runtime_generated" => PersonProvenance.RuntimeGenerated,
+            _ => PersonProvenance.Authored,
+        };
+
+        // Presence and recurrence are not read by the planner. The harness has no case involvement data of a synthetic person, so none is given.
+        var profile = new PersonProfile(person, provenance, HistoricalPresence.PermanentResident, NarrativeRecurrence.NewlyIntroduced);
+        var knowledge = new KnowledgeState(reference);
+        var beliefs = new BeliefState(reference);
+        foreach (var held in Holdings.Where(h => h.Person.Equals(person)))
+        {
+            var information = new InformationEntry(held.Content, new InformationSource(held.Source, Known.Unknown<TimeKnown>()));
+            if (held.IsKnowledge)
+            {
+                knowledge.Grant(information, HarnessGrant);
+            }
+            else
+            {
+                // The content form of a belief carries no certainty (contracts 3.11). Medium is a harness placeholder that nothing reads.
+                beliefs.Add(new BeliefEntry(information, Certainty.Medium));
+            }
+        }
+
+        var narratives = new PermittedNarrativeInformation();
+        foreach (var n in Narratives.Where(n => n.Person.Equals(person)))
+        {
+            narratives.Add(EntryOf(Spec, People, n));
+        }
+
+        return new IntervieweeHoldings(profile, knowledge, beliefs, [], new StatementLog(), narratives);
     }
 
     /// <summary>The prompt that the harness sends to the provider: values only, the person alias and the question text.</summary>
@@ -396,7 +477,8 @@ public sealed class SyntheticWorld
                 [.. (body.GetArray("contrary_to")?.Items.OfType<ContentJsonString>() ?? []).Select(s => new PropositionId(Id(s.Value)))],
                 body.GetString("knowledge_exemption"),
                 body.Get("condition") is not null,
-                DialogueContentReader.ReadSurface(body)));
+                DialogueContentReader.ReadSurface(body),
+                DialogueContentReader.ReadStatedCertainty(body)));
         }
 
         return result;

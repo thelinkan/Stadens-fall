@@ -13,7 +13,7 @@ namespace StadensFall.SyntheticCase.Tests;
 /// <summary>
 /// Task 3.8, Property 41 (R9.9, R9.10, R9.11, R38.9, R38.10, R38.11) with case data that comes from a LOADED package: the two synthetic content sets go through the real pipeline (validator,
 /// Content_Lock, locked validation), and the interviewee holdings and entries are built from the locked content as in <c>LoadedPackageDisclosureTests</c>. Every authored lie of each package
-/// is planned and then recorded through the one recording path that exists, the real <see cref="RecordAuthoredStatement"/> command of a real <see cref="GameSession"/>.
+/// is planned and then recorded through the one recording path that exists, the real <see cref="CommitInterviewTurn"/> command of a real <see cref="GameSession"/>.
 /// <para>
 /// What the approved fixtures contain: one authored lie per package (<c>ragnar-alibi</c>, <c>arne-pastar-lena</c>), each with an authored cover story, no condition, no authorised change event and no
 /// surface fragment. Fixtures are not changed. Variants (without the cover story, with a prior statement, with an authorised change event) are built in the test from the loaded entry, because the
@@ -193,7 +193,7 @@ public sealed class LoadedPackageLieTests
 
             // recorded through the one existing path: a statement with the lie's mode, inside its entry, and nothing else changes
             var before = (world.Investigation.Records.Count(), world.Investigation.Notes.Count(), world.Investigation.Presentations.Count(), world.Rules.Items.Count());
-            var result = rig.Session.Execute(new RecordAuthoredStatement(rig.NextId(), world.Token, Ref(person), topic));
+            var result = rig.Commit(person, topic.ToString());
             Assert.True(result.IsAccepted);
             var statement = Assert.Single(world.Statements.Entries, s => new PniEntryId(Id(lie.EntryId)).Equals(s.PermittedBy));
             Assert.Equal(AssertionMode.IntentionallyContraryToBelief, statement.AssertionMode);
@@ -205,9 +205,9 @@ public sealed class LoadedPackageLieTests
 
             // a later encounter over the log that now holds the lie: the same plan, and asking again records nothing new
             Assert.Equal(canon, Canon(ResponsePlanner.PlanTopic(HoldingsOf(world, person, world.Statements), topic)));
-            var again = rig.Session.Execute(new RecordAuthoredStatement(rig.NextId(), world.Token, Ref(person), topic));
+            var again = rig.Commit(person, topic.ToString());
             Assert.True(again.IsAccepted);
-            Assert.Empty(again.Events);
+            Assert.Empty(again.Events.OfType<DomainEvent.StatementRecorded>());
             Assert.Single(world.Statements.Entries, s => new PniEntryId(Id(lie.EntryId)).Equals(s.PermittedBy));
         }
     }
@@ -332,8 +332,8 @@ public sealed class LoadedPackageLieTests
 
         // withholding is not lying: generic avoidance, no assertion, nothing recorded, and the same on every repetition
         Assert.All(Enumerable.Range(0, 3), _ => Assert.Equal(new ResponseMeaning.Avoid(AvoidanceReason.AuthoredWithhold), ResponsePlanner.PlanTopic(holdings, Topic(withheld.Topic))));
-        var rejected = rig.Session.Execute(new RecordAuthoredStatement(rig.NextId(), world.Token, Ref(withheld.Person), Topic(withheld.Topic)));
-        Assert.False(rejected.IsAccepted);
+        var rejected = rig.Commit(withheld.Person, withheld.Topic);
+        Assert.Empty(rejected.Events.OfType<DomainEvent.StatementRecorded>());
         Assert.Equal(statementsBefore, world.Statements.Count);
 
         // a belief entry is a belief, whatever the evidence says, and is recorded with the belief mode (the mistaken-belief fixtures of the packages)
@@ -341,7 +341,7 @@ public sealed class LoadedPackageLieTests
         {
             var meaning = Assert.IsType<ResponseMeaning.Assert>(ResponsePlanner.PlanTopic(HoldingsOf(world, belief.Person), Topic(belief.Topic)));
             Assert.All(meaning.Basis, b => Assert.Equal(AssertionMode.Belief, b.Mode));
-            Assert.True(rig.Session.Execute(new RecordAuthoredStatement(rig.NextId(), world.Token, Ref(belief.Person), Topic(belief.Topic))).IsAccepted);
+            Assert.True(rig.Commit(belief.Person, belief.Topic).IsAccepted);
             Assert.Equal(AssertionMode.Belief, world.Statements.Entries.Single(s => new PniEntryId(Id(belief.EntryId)).Equals(s.PermittedBy)).AssertionMode);
         }
     }
@@ -355,7 +355,7 @@ public sealed class LoadedPackageLieTests
         var results = new List<CommandResult>();
         foreach (var entry in world.Narratives.Where(n => n.Discloses))
         {
-            var result = rig.Session.Execute(new RecordAuthoredStatement(rig.NextId(), world.Token, Ref(entry.Person), Topic(entry.Topic)));
+            var result = rig.Commit(entry.Person, entry.Topic);
             Assert.True(result.IsAccepted);
             results.Add(result);
         }

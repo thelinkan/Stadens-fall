@@ -66,12 +66,18 @@ public sealed record PniEntry
         AuthoredId? knowledgeExemption = null,
         EventId? authorisedChange = null,
         IEnumerable<SurfaceFragment>? surface = null,
-        Known<TimeInterval>? appliesDuring = null)
+        Known<TimeInterval>? appliesDuring = null,
+        Certainty? statedCertainty = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(person);
         ArgumentNullException.ThrowIfNull(topic);
         ArgumentNullException.ThrowIfNull(asserts);
+        if (statedCertainty is { } certainty && !Enum.IsDefined(certainty))
+        {
+            throw new ArgumentOutOfRangeException(nameof(statedCertainty), statedCertainty, "Unknown certainty.");
+        }
+
         if (!Enum.IsDefined(mode))
         {
             throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown assertion mode.");
@@ -100,7 +106,15 @@ public sealed record PniEntry
         AuthorisedChange = authorisedChange;
         Surface = surface is null ? [] : [.. surface];
         AppliesDuring = appliesDuring;
+        StatedCertainty = statedCertainty;
     }
+
+    /// <summary>
+    /// The certainty that the SPEAKER expresses when making the statement of this entry (Owner decision 2027-01-01, option B; contracts 3.13). Optional. It describes the certainty expressed by the
+    /// speaker and never the objective truth of the assertion, so a lie, a belief and an observation may each express any level, and nothing derives it from truth, falsity or the assertion mode. Null
+    /// means that nothing is authored: the recorded default applies (<c>IStatedCertaintySource</c>). It is internal, is read by no consistency or permission rule and never reaches a Player projection.
+    /// </summary>
+    public Certainty? StatedCertainty { get; }
 
     /// <summary>
     /// The period that the entry's assertions are about (when the described fact or activity applied). Null means the entry is not period-qualified (the form used until now), so it cannot be

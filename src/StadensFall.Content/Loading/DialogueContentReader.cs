@@ -64,6 +64,24 @@ public static class DialogueContentReader
         return [.. result];
     }
 
+    /// <summary>
+    /// The certainty that the speaker expresses in the statement of a narrative entry (<c>stated_certainty</c>, Owner decision 2027-01-01, contracts 3.13), or null when none is authored (the recorded
+    /// default applies). A value that is not one of the four levels is skipped and never repaired: the schema has already refused it. It reads nothing else of the entry, so it can never be derived
+    /// from the mode or the truth of the assertion.
+    /// </summary>
+    public static Certainty? ReadStatedCertainty(ContentJsonObject entryBody)
+    {
+        ArgumentNullException.ThrowIfNull(entryBody);
+        return entryBody.GetString("stated_certainty") switch
+        {
+            "low" => Certainty.Low,
+            "medium" => Certainty.Medium,
+            "high" => Certainty.High,
+            "certain" => Certainty.Certain,
+            _ => null,
+        };
+    }
+
     /// <summary>The authored starting levels of a person, or null when the person has none (the neutral default applies).</summary>
     public static AuthoredInitialState? ReadInitialState(ContentJsonObject personBody)
     {

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text;
 using StadensFall.Application.Commands;
 using StadensFall.Application.Queries;
+using StadensFall.Core.Dialogue;
 using StadensFall.Core.Evaluation;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
@@ -76,6 +77,39 @@ internal sealed class Rig
     public GameSession Session => World.Session;
 
     public CommandId NextId() => new(++_command);
+
+    private long _turn;
+
+    /// <summary>
+    /// One interview turn through the real commit (task 3.10): the question is one unit with the given topic, Game_Core plans the meaning from the holdings of the person, the answer is the
+    /// deterministic fallback of the meaning (authored fragments or the fixed neutral phrase, no model) and the session command records it. <paramref name="turn"/> repeats an identity to test
+    /// idempotence. A person without state, an unknown topic or a withholding entry are planned like any other and leave the meaning the planner chooses.
+    /// </summary>
+    public CommandResult Commit(EntityId person, string topic, string? turn = null)
+    {
+        var interviewee = new Reference<PersonKind>(person);
+        var topicId = new PropositionId(AuthoredId.Parse(topic).Value);
+        var interpretation = new ValidatedInterpretation("Fråga", [new QuestionUnit(0, "Fråga", UnitIntent.Question, [], null, null, null)]);
+        var plan = ResponsePlanner.Plan(World.HoldingsOf(person), interpretation, [new TopicSelection(0, topicId)]);
+        var shaped = CooperationShaping.Shape(plan, World.Interviews.Interpersonal.For(interviewee));
+        var unit = shaped.Units[0];
+        var text = DeterministicWording.FallbackText(unit) ?? throw new InvalidOperationException("The plan has no deterministic wording.");
+        var kind = unit.Meaning switch
+        {
+            ResponseMeaning.Assert => DeliveryKind.AuthoredFragments,
+            ResponseMeaning.Clarify => DeliveryKind.Clarification,
+            _ => DeliveryKind.NeutralResponse,
+        };
+        return Session.Execute(new CommitInterviewTurn(
+            NextId(),
+            World.Token,
+            new TurnCommitId(turn ?? "rig-turn-" + ++_turn),
+            interviewee,
+            interpretation,
+            plan,
+            [new DeliveredUnit(0, kind, text)],
+            new ValidationContext(["Fråga"])));
+    }
 
     /// <summary>Runs harness lines. Records are named r1, r2, ... in the order they are acquired.</summary>
     public string Do(params string[] lines) => Harness.Run(string.Join("\n", lines));

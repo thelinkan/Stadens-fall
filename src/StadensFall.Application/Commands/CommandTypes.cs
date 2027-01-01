@@ -67,8 +67,11 @@ public abstract record DomainEvent
 
     public sealed record StatementPresented(StatementId Statement, Reference<PersonKind> To) : DomainEvent;
 
-    /// <summary>An authored, disclosed statement was heard and recorded (task 2.34). Carries the statement and its speaker only, never the assertion mode, the authored entry or what it asserts.</summary>
+    /// <summary>An authored, disclosed statement was heard and recorded in an interview turn (tasks 2.34, 3.10). Carries the statement and its speaker only, never the assertion mode, the authored entry or what it asserts.</summary>
     public sealed record StatementRecorded(StatementId Statement, Reference<PersonKind> Speaker) : DomainEvent;
+
+    /// <summary>An interview turn was committed once (task 3.10). Carries the interviewee only: no text, no cooperation value, no entry.</summary>
+    public sealed record InterviewTurnCommitted(Reference<PersonKind> Interviewee) : DomainEvent;
 
     /// <summary>A valid submission was evaluated (task 2.28). Only the closed feedback category is carried, never the suspect, a rule or a record selection.</summary>
     public sealed record CaseSubmitted(FeedbackCategory Category) : DomainEvent;
@@ -84,8 +87,8 @@ public abstract record CommandOutput
     /// <summary>The text of a source as the reader sees it. For the UI only: it is not added to the Journal (R24.1, R24.2).</summary>
     public sealed record SourceReading(EntityId Source, string Text) : CommandOutput;
 
-    /// <summary>The statement that <see cref="RecordAuthoredStatement"/> recorded, or that it had already recorded (task 2.34). Identity and speaker only.</summary>
-    public sealed record StatementHeard(StatementId Statement, Reference<PersonKind> Speaker) : CommandOutput;
+    /// <summary>The statements that <see cref="CommitInterviewTurn"/> newly recorded (task 3.10), also returned when the same turn is committed again. Identities only.</summary>
+    public sealed record TurnCommitted(System.Collections.Immutable.ImmutableArray<StatementId> NewStatements) : CommandOutput;
 
     /// <summary>The qualitative feedback of an evaluated submission (task 2.28, R32.2): a closed category and authored notes. Nothing else of the evaluation.</summary>
     public sealed record CaseFeedback(FeedbackMeaning Meaning) : CommandOutput;
@@ -218,10 +221,22 @@ public interface ISessionMutator
     /// <summary>The authored narratives of this session (task 2.34), or null when the session has none. Read-only values.</summary>
     AuthoredNarrativeAccess? AuthoredNarratives { get; }
 
+    /// <summary>The interview state of this session (task 3.10), or null when the session has none. Only <see cref="CommitInterviewTurn"/> changes it.</summary>
+    StadensFall.Core.Dialogue.InterviewState? Interviews { get; }
+
+    /// <summary>The validator that the commit runs on every delivered answer (R40.2). The real <see cref="StadensFall.Core.Dialogue.SemanticValidator"/> unless a test supplies another.</summary>
+    StadensFall.Core.Dialogue.IAnswerValidator AnswerValidator { get; }
+
+    /// <summary>The stated certainty of a new statement (R9.13): the certainty the entry authors as expressed by the speaker, or the provisional default (Owner decision 2027-01-01, option B).</summary>
+    StadensFall.Core.Dialogue.IStatedCertaintySource StatedCertainty { get; }
+
     /// <summary>The statement already recorded from the authored entry, or null. A read.</summary>
     Statement? FindRecordedStatement(PniEntryId entry);
 
-    /// <summary>Appends a statement that the Player has heard to the statement log and lets the Player learn it, together (task 2.34). Nothing is learned when the log refuses it.</summary>
+    /// <summary>
+    /// Appends a statement that the Player has heard to the statement log and lets the Player learn it, together (tasks 2.34, 3.10). Nothing is learned when the log refuses it. Only the interview
+    /// commit calls it (the Player takes part in the interview), next to the acquisition of a transcript.
+    /// </summary>
     StatementAppendOutcome RecordHeardStatement(Statement statement);
 
     RecordId NewRecordId();

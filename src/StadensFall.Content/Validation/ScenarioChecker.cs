@@ -415,7 +415,8 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                 Body.GetString("authorship") == "explicitly_allowed_by_mystery" ? PniAuthorship.ExplicitlyAllowedByMystery : PniAuthorship.AuthoredByMystery,
                 ReadAssertions(Body.GetArray("asserts")),
                 contraryTo: contraryTo,
-                knowledgeExemption: exemption);
+                knowledgeExemption: exemption,
+                statedCertainty: DialogueContentReader.ReadStatedCertainty(Body));
             return true;
         }
 

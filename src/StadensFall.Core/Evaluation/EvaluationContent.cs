@@ -59,6 +59,24 @@ public sealed record ArchiveEntryOrigin : ItemOrigin
     public ArchiveEntryId Entry { get; }
 }
 
+/// <summary>
+/// The origin is a statement that was committed in an interview the Player took part in, or acquired through a transcript (task 3.10, OD-09 decision 6). It preserves the captured content and its
+/// provenance: the statement as it was made and recorded. An assertion is not a support relation (OD-09 decision 7): a statement supports or contradicts a proposition only through an AUTHORED
+/// evidence item whose origin names it, so a statement, and in particular a lie, supports nothing that no authored item says it supports. The statement identity is generated in play, so the
+/// content form of such an item is task 7.2 (needs Owner approval). Until then only code (tests) builds one.
+/// </summary>
+[NotForPlayerProjection]
+public sealed record StatementOrigin : ItemOrigin
+{
+    public StatementOrigin(StatementId statement)
+    {
+        ArgumentNullException.ThrowIfNull(statement);
+        Statement = statement;
+    }
+
+    public StatementId Statement { get; }
+}
+
 /// <summary>Identifier of an authored evidence item.</summary>
 [NotForPlayerProjection]
 public sealed record EvidenceItemId
@@ -651,6 +669,17 @@ public sealed class ScenarioRules
         }
 
         return record.Payload.Area is null || (item.Area is not null && item.Area.Equals(record.Payload.Area));
+    }
+
+    /// <summary>
+    /// The authored items of what was actually said and recorded (task 3.10, OD-09 decisions 6 and 7): exactly the items whose origin names one of the given statements. A statement that no
+    /// authored item names establishes nothing, so a lie never supports what it asserts unless an authored item says so. The statements are taken as they were committed, never summarised.
+    /// </summary>
+    public IReadOnlyList<EvidenceItem> ItemsOfStatements(IEnumerable<Statement> said)
+    {
+        ArgumentNullException.ThrowIfNull(said);
+        var ids = said.Select(s => s.Id).ToHashSet();
+        return Items.Where(i => i.Origin is StatementOrigin origin && ids.Contains(origin.Statement)).ToList();
     }
 
     /// <summary>

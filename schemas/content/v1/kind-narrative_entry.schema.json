@@ -44,6 +44,10 @@
         }
       }
     },
+    "stated_certainty": {
+      "$comment": "Owner decision 2027-01-01, task 3.10 follow-up, contracts 3.13: the certainty that the SPEAKER expresses when making the statement of this entry, on the levels of Core Certainty. It describes the certainty expressed by the speaker and never the objective truth of the assertion, so a lie, a belief and an observation may each carry any level. Optional: where it is absent the engine records the provisional default (medium). It is not derived from the mode or the truth of the assertion, adds and removes no qualifier of the wording, grants no permission and is never shown to the Player.",
+      "enum": ["low", "medium", "high", "certain"]
+    },
     "condition": {
       "type": "object",
       "additionalProperties": false,

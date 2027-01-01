@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -19,7 +20,7 @@ namespace StadensFall.Core.Tests;
 /// <para>
 /// What exists now and is tested with the REAL objects: the <see cref="ResponsePlanner"/> (a lie is only an authored entry in mode <see cref="AssertionMode.IntentionallyContraryToBelief"/>), the
 /// run-time consistency rules of <see cref="PniConsistency"/> (could-not-know, contradiction of prior statements, the authorised change event <see cref="PniEntry.AuthorisedChange"/> with
-/// <see cref="IntervieweeHoldings.OccurredEvents"/>), the statement log, the one recording path that exists (<see cref="RecordAuthoredStatement"/> through a real <see cref="GameSession"/>) and the
+/// <see cref="IntervieweeHoldings.OccurredEvents"/>), the statement log, the one recording path that exists (<see cref="CommitInterviewTurn"/> through a real <see cref="GameSession"/>) and the
 /// Player-visible projections that exist (<see cref="JournalView"/>, <see cref="CommandResult"/>, <see cref="InterpretationContext"/>).
 /// </para>
 /// <para>
@@ -31,7 +32,7 @@ namespace StadensFall.Core.Tests;
 /// </para>
 /// <para>
 /// What is NOT testable yet and is retested later (recorded in the tracker, section "Task 3.8"): the recording of a DELIVERED spoken answer (the single commit, retry and discard behaviour of
-/// R40.6 and the transcripts are task 3.10; here the plan is tied to the existing <see cref="RecordAuthoredStatement"/> path), a transcript projection (3.10, 7.5), a content form for prior statements
+/// R40.6 and the transcripts are task 3.10; here the plan is tied to the existing <see cref="CommitInterviewTurn"/> path), a transcript projection (3.10, 7.5), a content form for prior statements
 /// (7.2) and for the authorised change event with its producer (6.4), the condition language (3.12), and the mapping of an assertion mode to a stated certainty (3.10).
 /// </para>
 /// </summary>
@@ -1073,6 +1074,12 @@ public sealed class AuthoredLiesPropertyTests
             Token = new SessionToken(Guid.Parse("44444444-4444-4444-4444-444444444444"));
             Log = new StatementLog();
             Known = new PlayerKnownStatements();
+            Interviews = new InterviewState();
+            foreach (var person in entries.Select(e => e.Person).Distinct())
+            {
+                Interviews.Interpersonal.Register(InterpersonalScale.Initial(person));
+            }
+
             Session = new GameSession(
                 Token,
                 new FixedClock(),
@@ -1080,7 +1087,8 @@ public sealed class AuthoredLiesPropertyTests
                 Log,
                 new SequentialGeneratedIdSource(CareerId.Parse("0123456789abcdef0123456789abcdef").Value),
                 knownStatements: Known,
-                authoredNarratives: new AuthoredNarrativeAccess(entries));
+                authoredNarratives: new AuthoredNarrativeAccess(entries),
+                interviews: Interviews);
         }
 
         public IReadOnlyList<PniEntry> Entries { get; }
@@ -1093,6 +1101,8 @@ public sealed class AuthoredLiesPropertyTests
 
         public PlayerKnownStatements Known { get; }
 
+        public InterviewState Interviews { get; }
+
         public GameSession Session { get; }
 
         public long Command { get; set; } = 1_000;
@@ -1100,8 +1110,31 @@ public sealed class AuthoredLiesPropertyTests
 
     private delegate CommandResult? Deliver(Rig rig, PniEntry entry);
 
-    private static CommandResult RecordWithSession(Rig rig, PniEntry entry) =>
-        rig.Session.Execute(new RecordAuthoredStatement(new CommandId(++rig.Command), rig.Token, entry.Person, entry.Topic));
+    /// <summary>
+    /// One interview turn through the real commit of task 3.10 (it replaces the M01 stand-in command): a hand-made plan that asserts exactly the entry, the authored wording of the test, and the
+    /// delivered text that is exactly that wording. The commit still builds the statement from the authored entry only.
+    /// </summary>
+    private static CommandResult RecordWithSession(Rig rig, PniEntry entry)
+    {
+        var interpretation = new ValidatedInterpretation("Fråga", [new QuestionUnit(0, "Fråga", UnitIntent.Question, [], null, null, null)]);
+        var fragments = entry.Asserts.Select((a, i) => new SurfaceFragment(a, $"Svar nummer{i}")).ToImmutableArray();
+        var meaning = new ResponseMeaning.Assert(
+            [entry.Id],
+            [.. entry.Asserts],
+            [.. entry.Asserts.Select(a => new AssertionBasis(a, entry.Mode, HeldAs.NotHeld, null, null, null, null, null))],
+            fragments,
+            [],
+            []);
+        return rig.Session.Execute(new CommitInterviewTurn(
+            new CommandId(++rig.Command),
+            rig.Token,
+            new TurnCommitId("turn-" + rig.Command),
+            entry.Person,
+            interpretation,
+            new ResponsePlan([new UnitPlan(0, meaning)]),
+            [new DeliveredUnit(0, DeliveryKind.AuthoredFragments, string.Join(' ', fragments.Select(f => f.Text)))],
+            ValidationContext.Empty));
+    }
 
     private static readonly Deliver RealDelivery = (rig, entry) => RecordWithSession(rig, entry);
 
@@ -1252,7 +1285,7 @@ public sealed class AuthoredLiesPropertyTests
             foreach (var entry in disclosing)
             {
                 var again = RecordWithSession(rig, entry);
-                if (!again.IsAccepted || again.Events.Any() || rig.Log.Count != disclosing.Count)
+                if (!again.IsAccepted || again.Events.OfType<DomainEvent.StatementRecorded>().Any() || rig.Log.Count != disclosing.Count)
                 {
                     return $"{entry.Id}: asking again recorded something new";
                 }
@@ -1314,7 +1347,7 @@ public sealed class AuthoredLiesPropertyTests
     public void No_member_of_the_session_recording_path_can_reach_or_change_objective_truth()
     {
         // The command handler gets an ISessionMutator. Nothing it exposes takes or returns WorldFacts, a fact change or a world event, so a statement, a lie included, cannot alter a fact (R9.9).
-        var types = new[] { typeof(ISessionMutator), typeof(RecordAuthoredStatement), typeof(AuthoredNarrativeAccess), typeof(GameSession) };
+        var types = new[] { typeof(ISessionMutator), typeof(CommitInterviewTurn), typeof(AuthoredNarrativeAccess), typeof(GameSession) };
         var forbidden = new[] { typeof(WorldFacts), typeof(WorldEvent), typeof(FactChange), typeof(FactRecord) };
         foreach (var type in types)
         {
@@ -1354,7 +1387,7 @@ public sealed class AuthoredLiesPropertyTests
     private static readonly Type[] ProjectionRoots =
     [
         typeof(JournalView), typeof(JournalRecordEntry), typeof(JournalNoteEntry), typeof(CommandResult), typeof(CommandOutput), typeof(DomainEvent), typeof(PlayerMessage),
-        typeof(InterpretationContext), typeof(ContextEntry),
+        typeof(InterpretationContext), typeof(ContextEntry), typeof(TranscriptView), typeof(TranscriptTurnView), typeof(TranscriptLine),
     ];
 
     /// <summary>A member or type name that marks a statement as a lie or as true, or carries its assertion mode or authoring entry (R9.11).</summary>
@@ -1509,7 +1542,7 @@ public sealed class AuthoredLiesPropertyTests
         // the walk is real: it reaches the projection types and the identifiers below them, and a statement is reachable only as an identifier
         Assert.Contains(typeof(JournalRecordEntry), reachable);
         Assert.Contains(typeof(DomainEvent.StatementRecorded), reachable);
-        Assert.Contains(typeof(CommandOutput.StatementHeard), reachable);
+        Assert.Contains(typeof(CommandOutput.TurnCommitted), reachable);
         Assert.Contains(typeof(StatementId), reachable);
         Assert.Contains(typeof(ContextEntry), reachable);
         Assert.Contains(typeof(Referent.OfStatement), reachable);

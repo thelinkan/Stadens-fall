@@ -1,6 +1,8 @@
 using StadensFall.Application.Queries;
 using StadensFall.Core.Archive;
+using StadensFall.Core.Dialogue;
 using StadensFall.Core.Evaluation;
+using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Investigation;
 using StadensFall.Core.Time;
@@ -35,10 +37,13 @@ public sealed class GameSession
         [typeof(PresentStatement)] = new PresentStatementHandler(),
         [typeof(AcquireArchiveRecord)] = new AcquireArchiveRecordHandler(),
         [typeof(SubmitCase)] = new SubmitCaseHandler(),
-        [typeof(RecordAuthoredStatement)] = new RecordAuthoredStatementHandler(),
+        [typeof(CommitInterviewTurn)] = new CommitInterviewTurnHandler(),
     };
     private readonly CaseEvaluationAccess? _caseEvaluation;
     private readonly AuthoredNarrativeAccess? _narratives;
+    private readonly InterviewState? _interviews;
+    private readonly IAnswerValidator _answerValidator;
+    private readonly IStatedCertaintySource _statedCertainty;
 
     private bool _executing;
 
@@ -52,7 +57,10 @@ public sealed class GameSession
         PlayerKnownStatements? knownStatements = null,
         ArchiveAccess? archive = null,
         CaseEvaluationAccess? caseEvaluation = null,
-        AuthoredNarrativeAccess? authoredNarratives = null)
+        AuthoredNarrativeAccess? authoredNarratives = null,
+        InterviewState? interviews = null,
+        IAnswerValidator? answerValidator = null,
+        IStatedCertaintySource? statedCertainty = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(investigation);
@@ -68,6 +76,9 @@ public sealed class GameSession
         _archive = archive;
         _caseEvaluation = caseEvaluation;
         _narratives = authoredNarratives;
+        _interviews = interviews;
+        _answerValidator = answerValidator ?? SemanticValidator.Default;
+        _statedCertainty = statedCertainty ?? AuthoredStatedCertainty.Instance;
     }
 
     public SessionToken Token => _token;
@@ -116,6 +127,17 @@ public sealed class GameSession
         }
     }
 
+    /// <summary>The transcript of the interviews with one person as the viewer may see it (task 3.10, R42.1, R42.2, R42.4). Only the Player sees it at this milestone.</summary>
+    public TranscriptView Transcript(ViewerContext viewer, Reference<PersonKind> interviewee)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(interviewee);
+        lock (_gate)
+        {
+            return TranscriptProjection.Build(viewer, interviewee, _interviews?.Transcripts);
+        }
+    }
+
     /// <summary>
     /// The conclusion of the case for voluntary viewing: available only after a successful submission, otherwise null in every state (a rejected or supplemented
     /// submission, no submission, and after the Case_Start_Backup was restored). It is never part of a command result or of the Journal (R32.3, R32.4, R32.6).
@@ -156,6 +178,12 @@ public sealed class GameSession
         }
 
         public AuthoredNarrativeAccess? AuthoredNarratives => owner._narratives;
+
+        public InterviewState? Interviews => owner._interviews;
+
+        public IAnswerValidator AnswerValidator => owner._answerValidator;
+
+        public IStatedCertaintySource StatedCertainty => owner._statedCertainty;
 
         public Statement? FindRecordedStatement(PniEntryId entry) => owner._statements.Entries.FirstOrDefault(s => entry.Equals(s.PermittedBy));
 

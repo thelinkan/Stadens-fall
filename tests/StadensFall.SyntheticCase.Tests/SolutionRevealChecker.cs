@@ -463,8 +463,10 @@ internal sealed class SolutionRevealChecker
         var person = Rig.Person(question.PersonAlias);
         var entry = Rig.World.Narratives.First(n => n.Person == person && n.Topic == question.TopicId);
         var delta = Run($"ask {question.PersonAlias} {question.Question}");
-        Expect(delta.Contains(question.Reply, StringComparison.Ordinal), "the scripted reply was not delivered");
-        _disclosed.Add(question.Reply);
+        // A disclosing entry is answered with its authored wording (the scripted reply, task 3.10). A withholding entry gets the fixed neutral phrase, never the scripted reply.
+        var expected = entry.Discloses ? question.Reply : StadensFall.Core.Dialogue.DeterministicWording.Decline;
+        Expect(delta.Contains(expected, StringComparison.Ordinal), "the expected answer was not delivered");
+        _disclosed.Add(expected);
         if (entry.Discloses && !_heard.Any(h => h.Person == question.PersonAlias && h.Entry.Topic == entry.Topic))
         {
             _heard.Add((question.PersonAlias, entry));
