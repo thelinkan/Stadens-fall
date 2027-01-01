@@ -30,7 +30,23 @@ public sealed class ManualClock(WorldInstant start) : IWorldClock
 public sealed class SyntheticCaseException(string message) : InvalidOperationException(message);
 
 /// <summary>An authored narrative entry as the harness reads it from the locked content: what one person may say about one topic.</summary>
-public sealed record AuthoredNarrative(string EntryId, EntityId Person, string Topic, AssertionMode Mode, bool Discloses, IReadOnlyList<Assertion> Asserts);
+public sealed record AuthoredNarrative(
+    string EntryId,
+    EntityId Person,
+    string Topic,
+    AssertionMode Mode,
+    bool Discloses,
+    IReadOnlyList<Assertion> Asserts,
+    IReadOnlyList<PropositionId>? ContraryTo = null,
+    string? Exemption = null,
+    bool HasCondition = false,
+    IReadOnlyList<SurfaceFragment>? Surface = null);
+
+/// <summary>
+/// One <c>information_entry</c> of the locked content: what one person holds (knowledge or belief), with its source (contracts 3.11). Internal test data. A belief carries no certainty in
+/// the content form, so the harness reads none (it is not invented).
+/// </summary>
+public sealed record AuthoredHolding(EntityId Person, Assertion Content, bool IsKnowledge, InformationSourceKind Source);
 
 /// <summary>
 /// One synthetic investigation, built through the real pipeline (task 2.31): the package directory is validated by the real <see cref="ContentValidator"/>, locked by the real
@@ -67,9 +83,11 @@ public sealed class SyntheticWorld
         Reference<PersonKind> player,
         IReadOnlyDictionary<string, EntityId> people,
         IReadOnlyDictionary<string, string> personNames,
-        IReadOnlyList<AuthoredNarrative> narratives)
+        IReadOnlyList<AuthoredNarrative> narratives,
+        IReadOnlyList<AuthoredHolding> holdings)
     {
         Spec = spec;
+        Holdings = holdings;
         Lock = contentLock;
         Resolver = resolver;
         Rules = rules;
@@ -138,6 +156,9 @@ public sealed class SyntheticWorld
 
     /// <summary>The authored narrative entries of the locked content.</summary>
     public IReadOnlyList<AuthoredNarrative> Narratives { get; }
+
+    /// <summary>What each person holds, from the <c>information_entry</c> definitions of the locked content. Internal: used to build the holdings of an interviewee (task 3.6), never shown to a model.</summary>
+    public IReadOnlyList<AuthoredHolding> Holdings { get; }
 
     /// <summary>The repository root (the directory with <c>StadensFall.slnx</c>).</summary>
     public static string RepositoryRoot()
@@ -322,7 +343,7 @@ public sealed class SyntheticWorld
                 n.Asserts))));
         var dialogue = new ScriptedDialogueProvider(spec.Questions.Select(q => new KeyValuePair<string, string>(Prompt(q.PersonAlias, q.Question), q.Reply)));
 
-        return new SyntheticWorld(spec, created.Lock!, resolver, rules, start, clock, session, token, investigation, statements, known, ids, archive, timeline, permissions, dialogue, solution, player, people, names, narratives);
+        return new SyntheticWorld(spec, created.Lock!, resolver, rules, start, clock, session, token, investigation, statements, known, ids, archive, timeline, permissions, dialogue, solution, player, people, names, narratives, ReadHoldings(resolver));
     }
 
     /// <summary>The prompt that the harness sends to the provider: values only, the person alias and the question text.</summary>
@@ -371,7 +392,38 @@ public sealed class SyntheticWorld
                 body.GetString("topic")!,
                 mode,
                 body.GetString("permission") == "disclose",
-                asserts));
+                asserts,
+                [.. (body.GetArray("contrary_to")?.Items.OfType<ContentJsonString>() ?? []).Select(s => new PropositionId(Id(s.Value)))],
+                body.GetString("knowledge_exemption"),
+                body.Get("condition") is not null,
+                DialogueContentReader.ReadSurface(body)));
+        }
+
+        return result;
+    }
+
+    private static List<AuthoredHolding> ReadHoldings(IContentResolver resolver)
+    {
+        var result = new List<AuthoredHolding>();
+        foreach (var definition in resolver.Packages.SelectMany(p => p.Definitions).Where(d => d.Kind == "information_entry"))
+        {
+            var body = definition.Body;
+            var source = body.GetString("source") switch
+            {
+                "direct_observation" => InformationSourceKind.DirectObservation,
+                "communication" => InformationSourceKind.Communication,
+                "public_report" => InformationSourceKind.PublicReport,
+                "record" => InformationSourceKind.Record,
+                "inference" => InformationSourceKind.Inference,
+                "prior_experience" => InformationSourceKind.PriorExperience,
+                "authored_assignment" => InformationSourceKind.AuthoredAssignment,
+                var other => throw new SyntheticCaseException($"Unknown information source '{other}'."),
+            };
+            result.Add(new AuthoredHolding(
+                EntityId.Authored(EntityKind.Person, Id(body.GetString("person")!)),
+                new Assertion(new PropositionId(Id(body.GetString("proposition")!)), body.GetString("polarity") == "denies" ? Polarity.Denies : Polarity.Affirms),
+                body.GetString("state") == "knowledge",
+                source));
         }
 
         return result;

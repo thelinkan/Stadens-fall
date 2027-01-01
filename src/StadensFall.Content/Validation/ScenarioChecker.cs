@@ -4,6 +4,7 @@ using StadensFall.Content.Json;
 using StadensFall.Content.Loading;
 using StadensFall.Content.Manifest;
 using StadensFall.Content.Validation.Semantics;
+using StadensFall.Core.Dialogue;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
 using StadensFall.Core.Time;
@@ -24,6 +25,7 @@ internal sealed class ScenarioChecker(ReferenceContext references)
 
     public void Check(LoadedPackage package, DiagnosticCollector sink)
     {
+        var accounts = new List<AccountCandidate>();
         foreach (var definition in package.Definitions)
         {
             var run = new Run(references, package, definition, sink);
@@ -40,6 +42,11 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                     break;
                 case "narrative_entry":
                     run.NarrativeEntry();
+                    if (run.Candidate() is { } candidate)
+                    {
+                        accounts.Add(candidate);
+                    }
+
                     break;
                 case "information_entry":
                     run.InformationEntry();
@@ -50,8 +57,39 @@ internal sealed class ScenarioChecker(ReferenceContext references)
             }
         }
 
+        CheckContradictoryAccounts(accounts, package, sink);
+
         // The scenario rules of the Case_Evaluator (task 2.28, contracts 3.12) are checked per package, because their checks relate several definitions.
         EvaluationChecker.Check(references, package, sink);
+    }
+
+    /// <summary>A narrative entry of the package with what the pair check needs: the entry, whether it carries a condition, and where it is defined.</summary>
+    private sealed record AccountCandidate(PniEntry Entry, bool Conditional, DiagnosticLocation Where);
+
+    /// <summary>
+    /// Two accounts of one person that contradict each other demonstrably (Owner decision 2027-01-01, contracts 3.13, <c>SFC-SCEN-038</c> approved): at least one is an authored lie, both
+    /// disclose, and they assert the same proposition with opposite polarity or one is contrary to a proposition that the other asserts (<see cref="EntryCompatibility.AcrossAccounts"/>).
+    /// Only UNCONDITIONAL pairs are rejected now, because two entries with conditions may never apply together and the condition language is task 3.12, which completes the condition-aware
+    /// check. An explicitly authorised change of account separates two accounts, but the content has no form for it yet (it needs the event kinds of task 6.4), so it cannot be used here.
+    /// Each pair is reported once, at the entry with the higher identifier, and the result does not depend on file or definition order. Entries of other packages are not compared (task 3.12).
+    /// </summary>
+    private static void CheckContradictoryAccounts(List<AccountCandidate> accounts, LoadedPackage package, DiagnosticCollector sink)
+    {
+        var ordered = accounts.Where(a => !a.Conditional).OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            for (var j = i + 1; j < ordered.Count; j++)
+            {
+                if (EntryCompatibility.AcrossAccounts(ordered[i].Entry, ordered[j].Entry) is { } conflict)
+                {
+                    sink.Add(Diagnostic.Create(
+                        DiagnosticCodes.ScenContradictoryAccounts,
+                        $"The entries '{ordered[i].Entry.Id}' and '{ordered[j].Entry.Id}' of one person contradict each other ({conflict}), at least one is an authored lie, and both can apply at the same time. Two incompatible accounts cannot both be authoritative: remove one, or separate them by an explicitly authorised change of account.",
+                        ordered[j].Where,
+                        [new RelatedLocation("the other account", ordered[i].Where)]));
+                }
+            }
+        }
     }
 
     private sealed class Run(ReferenceContext references, LoadedPackage package, LoadedDefinition definition, DiagnosticCollector sink)
@@ -137,6 +175,47 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                     $"The public proposition '{definition.Id}' is in the protected entry point '{definition.File}'. Public and protected content use separate access paths (design D14).",
                     Where("/visibility")));
             }
+
+            CheckTerms();
+        }
+
+        /// <summary>
+        /// The topic terms of a proposition (task 3.6, Owner decision 2026-12-31, contracts 3.13, <c>SFC-SCEN-036</c>, approved 2027-01-01): each term has at least one word after the same Swedish
+        /// normalisation that the topic matcher uses, and no two terms are the same after it. A term only helps to name the topic and grants nothing.
+        /// </summary>
+        private void CheckTerms()
+        {
+            if (Body.GetArray("terms") is not { } terms)
+            {
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var index = 0;
+            foreach (var item in terms.Items)
+            {
+                var pointer = $"/terms/{index++}";
+                if (item is not ContentJsonString text)
+                {
+                    continue; // the schema layer reports a non-string
+                }
+
+                var words = SwedishText.Words(text.Value);
+                if (words.IsEmpty)
+                {
+                    sink.Add(Diagnostic.Create(
+                        DiagnosticCodes.ScenTopicTermInvalid,
+                        $"A term of the topic '{definition.Id}' has no word after normalisation. A topic term is one or more Swedish words.",
+                        Where(pointer)));
+                }
+                else if (!seen.Add(string.Join(' ', words)))
+                {
+                    sink.Add(Diagnostic.Create(
+                        DiagnosticCodes.ScenTopicTermInvalid,
+                        $"The topic '{definition.Id}' lists the same term twice after normalisation (case, diacritics other than å, ä and ö, and punctuation do not distinguish terms).",
+                        Where(pointer)));
+                }
+            }
         }
 
         /// <summary>
@@ -163,6 +242,9 @@ internal sealed class ScenarioChecker(ReferenceContext references)
 
         // ---- narrative entry and cover story (contracts 3.8) ------------------------------------------------------------------------------
 
+        /// <summary>The entry of this definition for the pair check of the package, or null when the definition does not read.</summary>
+        public AccountCandidate? Candidate() => TryBuildEntry(out var entry) ? new AccountCandidate(entry, Body.Get("condition") is not null, Where()) : null;
+
         public void NarrativeEntry()
         {
             if (!TryBuildEntry(out var entry))
@@ -171,10 +253,57 @@ internal sealed class ScenarioChecker(ReferenceContext references)
             }
 
             Add(NarrativeRules.Check(entry, BuildHeldInformation(entry), Where()));
+            CheckSurface(entry);
             if (entry.KnowledgeExemption is { } exemption && references.Find(exemption.Value) is { Kind: "cover_story" } found && ReadCoverStory(found) is { } story)
             {
                 var storyWhere = new DiagnosticLocation(found.Sources[0].PackageId, found.Sources[0].Revision, found.Sources[0].File, found.Sources[0].Pointer, found.Id.Value);
                 Add(NarrativeRules.CheckExemption(entry, story, p => IsProtected(p.Id.Value), Where("/knowledge_exemption"), storyWhere));
+            }
+        }
+
+        /// <summary>
+        /// The authored surface fragments of an entry (task 3.6, Owner decision 2026-12-31, contracts 3.13, <c>SFC-SCEN-037</c>, approved 2027-01-01): each names an assertion that the entry lists, the
+        /// text is Swedish prose and not an identifier, and an assertion has at most one required fragment. A fragment grants no permission and states no fact, and no rule here reads one
+        /// as a disclosure permission. An entry without fragments is valid: the planner then carries the assertion as unworded.
+        /// </summary>
+        private void CheckSurface(PniEntry entry)
+        {
+            if (Body.GetArray("surface") is not { } surface)
+            {
+                return;
+            }
+
+            var required = new HashSet<Assertion>();
+            var index = 0;
+            foreach (var item in surface.Items.OfType<ContentJsonObject>())
+            {
+                var pointer = $"/surface/{index++}";
+                if (AuthoredId.Parse(item.GetString("proposition")) is { IsSuccess: true } proposition)
+                {
+                    var assertion = new Assertion(new PropositionId(proposition.Value), item.GetString("polarity") == "denies" ? Polarity.Denies : Polarity.Affirms);
+                    if (!entry.Asserts.Contains(assertion))
+                    {
+                        sink.Add(Diagnostic.Create(
+                            DiagnosticCodes.ScenSurfaceInvalid,
+                            $"A surface fragment of the entry '{definition.Id}' words an assertion that the entry does not list. A fragment belongs to one assertion of its own entry.",
+                            Where(pointer)));
+                    }
+                    else if (item.Get("optional") is not ContentJsonBoolean { Value: true } && !required.Add(assertion))
+                    {
+                        sink.Add(Diagnostic.Create(
+                            DiagnosticCodes.ScenSurfaceInvalid,
+                            $"The entry '{definition.Id}' has more than one required surface fragment for one assertion. Mark the others optional or remove them.",
+                            Where(pointer)));
+                    }
+                }
+
+                if (item.GetString("text") is { } text && (string.IsNullOrWhiteSpace(text) || AuthoredId.Parse(text).IsSuccess))
+                {
+                    sink.Add(Diagnostic.Create(
+                        DiagnosticCodes.ScenSurfaceInvalid,
+                        $"A surface fragment of the entry '{definition.Id}' is empty or is an identifier. A fragment is Player-safe Swedish prose, never an identifier or a note.",
+                        Where(pointer + "/text")));
+                }
             }
         }
 

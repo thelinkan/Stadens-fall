@@ -173,6 +173,17 @@ public static class DiagnosticCodes
     /// <summary>(Task 2.28, approved 2026-12-30; contracts 3.12 check 10, interpretation (c), severity error: every supplementation combination applies only to the correct suspect, so a request for supplementation would reveal that the suspect is correct (OD-09 decision 1).</summary>
     public const string ScenEvaluationCorrectnessOracle = "SFC-SCEN-035";
 
+    // Task 3.6 (contracts 3.13, Owner decision 2026-12-31 on the content extension). The codes SFC-SCEN-036 and SFC-SCEN-037 were approved by the Owner on 2027-01-01.
+
+    /// <summary>(Task 3.6, approved 2027-01-01; contracts 3.13): a topic term of a <c>proposition</c> that has no word after Swedish normalisation, or two terms of one proposition that are the same after it.</summary>
+    public const string ScenTopicTermInvalid = "SFC-SCEN-036";
+
+    /// <summary>(Task 3.6, approved 2027-01-01; contracts 3.13): a malformed <c>surface</c> fragment of a <c>narrative_entry</c>: it words an assertion that the entry does not list, more than one required fragment for one assertion, or a text that is empty or an identifier.</summary>
+    public const string ScenSurfaceInvalid = "SFC-SCEN-037";
+
+    /// <summary>(Follow-up A to tasks 3.6 to 3.9, Owner decision 2027-01-01; contracts 3.13, approved by the Owner 2027-01-01, second round): two unconditional accounts of one person, at least one an authored lie, that contradict each other demonstrably (the same proposition with opposite polarity, or one contrary to a proposition that the other asserts).</summary>
+    public const string ScenContradictoryAccounts = "SFC-SCEN-038";
+
     /// <summary>The layer encoded in a code (<c>SFC-FILE-001</c> gives <see cref="DiagnosticLayer.File"/>).</summary>
     public static DiagnosticLayer LayerOf(string code)
     {

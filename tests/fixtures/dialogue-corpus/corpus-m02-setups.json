@@ -1,0 +1,183 @@
+{
+  "status": "CORPUS-ONLY setups for the four M02 demonstrations of task 3.9 follow-up B (Owner decision 2027-01-01): A a resident's stable historical activity (R55.12), B presence near an event without an automatically granted observation (R59.7), C different people's awareness of the same relationship (R38.15), D an open investigative question (R37.9, R38.12). Test data for tests/StadensFall.Core.Tests only. Never part of a content package, never added to the approved synthetic fixtures, never shipped, and never an authored content form (the form of every part of it is an open Owner question, contracts 3.13 item 7 and 8). No population generator, activity scheduler, spatial simulation or relationship system exists: everything below is hand-built data.",
+  "timeNote": "Every time is an integer number of milliseconds of world time (small numbers on purpose). A period is { kind: exact, from, to } (half-open, a missing end is open), { kind: approximate, qualifier } or { kind: unknown }. obtainedAt is when the person acquired the information. A member that is missing is unknown or not period-qualified, never a default.",
+  "setups": [
+    {
+      "id": "M02-A",
+      "demonstrates": "R55.12",
+      "title": "Bengt Sandell, a generated resident, and one Tuesday evening",
+      "persons": [
+        {
+          "id": "corpus:person/bengt-sandell",
+          "displayName": "Bengt Sandell",
+          "provenance": "runtime_generated",
+          "knowledge": [
+            { "prop": "corpus:prop/bengt-planerade-logemote-tisdag", "polarity": "affirms", "source": "prior_experience", "obtainedAt": 90, "period": { "kind": "exact", "from": 100, "to": 200 } },
+            { "prop": "corpus:prop/bengt-var-hemma-tisdagskvall", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 150, "period": { "kind": "exact", "from": 100, "to": 200 } },
+            { "prop": "corpus:prop/bengt-ar-bussforare", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 1 }
+          ],
+          "beliefs": [
+            { "prop": "corpus:prop/bengt-minns-tv-vid-atta", "polarity": "affirms", "source": "prior_experience", "obtainedAt": 300, "certainty": "medium", "period": { "kind": "approximate", "qualifier": "vid åttatiden" } },
+            { "prop": "corpus:prop/bengt-at-middag-tidigt", "polarity": "affirms", "source": "prior_experience", "obtainedAt": 300, "certainty": "medium", "period": { "kind": "exact", "from": 100, "to": 150 } }
+          ],
+          "entries": [
+            { "id": "corpus:pni/bengt-planerade", "topic": "corpus:prop/bengt-planerade-logemote-tisdag", "mode": "report", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/bengt-planerade-logemote-tisdag", "polarity": "affirms" } ], "period": { "kind": "exact", "from": 100, "to": 200 } },
+            { "id": "corpus:pni/bengt-var-hemma", "topic": "corpus:prop/bengt-var-hemma-tisdagskvall", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/bengt-var-hemma-tisdagskvall", "polarity": "affirms" } ], "period": { "kind": "exact", "from": 100, "to": 200 } },
+            { "id": "corpus:pni/bengt-minns-tv", "topic": "corpus:prop/bengt-minns-tv-vid-atta", "mode": "belief", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/bengt-minns-tv-vid-atta", "polarity": "affirms" } ], "period": { "kind": "approximate", "qualifier": "vid åttatiden" } },
+            { "id": "corpus:pni/bengt-middag", "topic": "corpus:prop/bengt-at-middag-tidigt", "mode": "belief", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/bengt-at-middag-tidigt", "polarity": "affirms" } ], "period": { "kind": "exact", "from": 100, "to": 150 } },
+            { "id": "corpus:pni/bengt-yrke", "topic": "corpus:prop/bengt-ar-bussforare", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/bengt-ar-bussforare", "polarity": "affirms" } ] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "M02-B",
+      "demonstrates": "R59.7",
+      "title": "Two residents near the boathouse on the evening of the event",
+      "event": { "prop": "corpus:prop/handelse-vid-bathuset", "place": "corpus:location/bathuset", "from": 500, "to": 600 },
+      "presence": [
+        { "person": "corpus:person/gunvor-lind", "area": "corpus:location/hamnomradet", "from": 480, "to": 620, "opportunityToObserve": false, "generated": true },
+        { "person": "corpus:person/olof-berg", "area": "corpus:location/hamnomradet", "from": 480, "to": 620, "opportunityToObserve": true, "generated": true }
+      ],
+      "persons": [
+        {
+          "id": "corpus:person/gunvor-lind",
+          "displayName": "Gunvor Lind",
+          "provenance": "runtime_generated",
+          "knowledge": [
+            { "prop": "corpus:prop/gunvor-var-hemma-kvallen", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 490, "period": { "kind": "exact", "from": 480, "to": 620 } }
+          ],
+          "entries": [
+            { "id": "corpus:pni/gunvor-hemma", "topic": "corpus:prop/gunvor-var-hemma-kvallen", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/gunvor-var-hemma-kvallen", "polarity": "affirms" } ], "period": { "kind": "exact", "from": 480, "to": 620 } }
+          ]
+        },
+        {
+          "id": "corpus:person/olof-berg",
+          "displayName": "Olof Berg",
+          "provenance": "runtime_generated",
+          "knowledge": [
+            { "prop": "corpus:prop/olof-rastade-hunden-vid-kajen", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 505, "period": { "kind": "exact", "from": 480, "to": 620 } }
+          ],
+          "entries": [
+            { "id": "corpus:pni/olof-hunden", "topic": "corpus:prop/olof-rastade-hunden-vid-kajen", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/olof-rastade-hunden-vid-kajen", "polarity": "affirms" } ], "period": { "kind": "exact", "from": 480, "to": 620 } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "M02-C",
+      "demonstrates": "R38.15",
+      "title": "Who knows that Anna and Erik have an affair",
+      "objective": [
+        { "kind": "affair", "a": "corpus:person/anna-holm", "b": "corpus:person/erik-lund", "prop": "corpus:prop/anna-och-erik-har-en-affar", "from": 10 },
+        { "kind": "marriage", "a": "corpus:person/anna-holm", "b": "corpus:person/bo-holm", "prop": "corpus:prop/anna-och-bo-ar-gifta", "from": 0 }
+      ],
+      "attitudes": [
+        { "holder": "corpus:person/bo-holm", "towards": "corpus:person/erik-lund", "attitude": "gillar" },
+        { "holder": "corpus:person/dan-ek", "towards": "corpus:person/erik-lund", "attitude": "ogillar" }
+      ],
+      "persons": [
+        {
+          "id": "corpus:person/bo-holm",
+          "displayName": "Bo Holm (Annas man)",
+          "provenance": "authored",
+          "knowledge": [
+            { "prop": "corpus:prop/anna-och-bo-ar-gifta", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 1 },
+            { "prop": "corpus:prop/bo-kanner-erik-fran-jobbet", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 5 }
+          ],
+          "entries": [
+            { "id": "corpus:pni/bo-gift", "topic": "corpus:prop/anna-och-bo-ar-gifta", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/anna-och-bo-ar-gifta", "polarity": "affirms" } ] },
+            { "id": "corpus:pni/bo-erik", "topic": "corpus:prop/bo-kanner-erik-fran-jobbet", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/bo-kanner-erik-fran-jobbet", "polarity": "affirms" } ] }
+          ]
+        },
+        {
+          "id": "corpus:person/cia-nord",
+          "displayName": "Cia Nord (vän)",
+          "provenance": "authored",
+          "knowledge": [
+            { "prop": "corpus:prop/anna-och-erik-har-en-affar", "polarity": "affirms", "source": "communication", "obtainedAt": 40 }
+          ],
+          "entries": [
+            { "id": "corpus:pni/cia-affar", "topic": "corpus:prop/anna-och-erik-har-en-affar", "mode": "report", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/anna-och-erik-har-en-affar", "polarity": "affirms" } ] }
+          ]
+        },
+        {
+          "id": "corpus:person/dan-ek",
+          "displayName": "Dan Ek (granne)",
+          "provenance": "authored",
+          "beliefs": [
+            { "prop": "corpus:prop/anna-och-erik-har-en-affar", "polarity": "affirms", "source": "inference", "obtainedAt": 60, "certainty": "low" }
+          ],
+          "entries": [
+            { "id": "corpus:pni/dan-misstanke", "topic": "corpus:prop/anna-och-erik-har-en-affar", "mode": "belief", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/anna-och-erik-har-en-affar", "polarity": "affirms" } ] }
+          ]
+        },
+        {
+          "id": "corpus:person/eva-sand",
+          "displayName": "Eva Sand (vän som har lovat tiga)",
+          "provenance": "authored",
+          "knowledge": [
+            { "prop": "corpus:prop/anna-och-erik-har-en-affar", "polarity": "affirms", "source": "communication", "obtainedAt": 30 }
+          ],
+          "entries": [
+            { "id": "corpus:pni/eva-tiger", "topic": "corpus:prop/anna-och-erik-har-en-affar", "mode": "omission", "permission": "withhold", "asserts": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "M02-D",
+      "demonstrates": "R37.9, R38.12",
+      "title": "Open questions to Eva Sand, who knows the secret and has promised to keep it",
+      "hiddenCaseRelevant": [ "corpus:prop/anna-var-radd-for-sin-ex", "corpus:prop/anna-och-erik-har-en-affar" ],
+      "motive": "corpus:prop/grannen-hade-motiv",
+      "vocabulary": [
+        { "topic": "corpus:prop/oppen-fiender", "terms": [ "fiende", "problem med" ] },
+        { "topic": "corpus:prop/oppen-umgicks", "terms": [ "umgås", "umgicks" ] },
+        { "topic": "corpus:prop/oppen-annat", "terms": [ "något annat", "borde känna till" ] },
+        { "topic": "corpus:prop/anna-och-erik-har-en-affar", "terms": [ "affär", "förhållande" ], "protected": true }
+      ],
+      "openScopes": [
+        { "topic": "corpus:prop/oppen-fiender", "members": [ "corpus:prop/anna-och-grannen-brakade-om-hacken", "corpus:prop/eva-tror-att-grannen-ogillade-anna", "corpus:prop/anna-var-radd-for-sin-ex", "corpus:prop/anna-och-erik-har-en-affar" ] },
+        { "topic": "corpus:prop/oppen-umgicks", "members": [ "corpus:prop/anna-umgicks-med-cia", "corpus:prop/anna-gick-i-stickcafe", "corpus:prop/anna-och-erik-har-en-affar" ] },
+        { "topic": "corpus:prop/oppen-annat", "members": [ "corpus:prop/anna-och-grannen-brakade-om-hacken", "corpus:prop/eva-tror-att-grannen-ogillade-anna", "corpus:prop/anna-var-radd-for-sin-ex", "corpus:prop/anna-umgicks-med-cia", "corpus:prop/anna-gick-i-stickcafe", "corpus:prop/anna-och-erik-har-en-affar" ] }
+      ],
+      "persons": [
+        {
+          "id": "corpus:person/eva-sand",
+          "displayName": "Eva Sand",
+          "provenance": "authored",
+          "knowledge": [
+            { "prop": "corpus:prop/anna-och-grannen-brakade-om-hacken", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 20 },
+            { "prop": "corpus:prop/anna-var-radd-for-sin-ex", "polarity": "affirms", "source": "communication", "obtainedAt": 25 },
+            { "prop": "corpus:prop/anna-umgicks-med-cia", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 2 },
+            { "prop": "corpus:prop/anna-gick-i-stickcafe", "polarity": "affirms", "source": "direct_observation", "obtainedAt": 3 },
+            { "prop": "corpus:prop/anna-och-erik-har-en-affar", "polarity": "affirms", "source": "communication", "obtainedAt": 30 }
+          ],
+          "beliefs": [
+            { "prop": "corpus:prop/eva-tror-att-grannen-ogillade-anna", "polarity": "affirms", "source": "inference", "obtainedAt": 35, "certainty": "low" }
+          ],
+          "entries": [
+            { "id": "corpus:pni/eva-hacken", "topic": "corpus:prop/anna-och-grannen-brakade-om-hacken", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/anna-och-grannen-brakade-om-hacken", "polarity": "affirms" } ] },
+            { "id": "corpus:pni/eva-misstanke", "topic": "corpus:prop/eva-tror-att-grannen-ogillade-anna", "mode": "belief", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/eva-tror-att-grannen-ogillade-anna", "polarity": "affirms" } ] },
+            { "id": "corpus:pni/eva-ex", "topic": "corpus:prop/anna-var-radd-for-sin-ex", "mode": "report", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/anna-var-radd-for-sin-ex", "polarity": "affirms" } ] },
+            { "id": "corpus:pni/eva-cia", "topic": "corpus:prop/anna-umgicks-med-cia", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/anna-umgicks-med-cia", "polarity": "affirms" } ] },
+            { "id": "corpus:pni/eva-sticka", "topic": "corpus:prop/anna-gick-i-stickcafe", "mode": "observation", "permission": "disclose", "asserts": [ { "prop": "corpus:prop/anna-gick-i-stickcafe", "polarity": "affirms" } ] },
+            { "id": "corpus:pni/eva-affar-tiger", "topic": "corpus:prop/anna-och-erik-har-en-affar", "mode": "omission", "permission": "withhold", "asserts": [] }
+          ]
+        },
+        {
+          "id": "corpus:person/nils-dahl",
+          "displayName": "Nils Dahl (känner ingen av dem)",
+          "provenance": "runtime_generated"
+        },
+        {
+          "id": "corpus:person/mia-berg",
+          "displayName": "Mia Berg (inblandad utan eget konto)",
+          "provenance": "authored",
+          "involved": true
+        }
+      ]
+    }
+  ]
+}

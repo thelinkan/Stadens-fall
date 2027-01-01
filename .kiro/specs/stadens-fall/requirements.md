@@ -218,6 +218,8 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 9. WHERE a Mystery permits a character to lie, THE Game_Core SHALL record the lie as a statement made, SHALL NOT let it alter objective truth, and SHALL keep it within the Permitted_Narrative_Information.
 10. THE Game_Core SHALL NOT let a character assert as a lie, belief or observation anything that the character could not know and that no authored constraint permits, and a lie SHALL remain consistent with the character's established knowledge, beliefs and prior statements until an authorised change occurs.
 11. THE Journal SHALL NOT mark a statement as a lie or as true, and a statement SHALL remain a statement until the Player draws a conclusion.
+12. IF two authored accounts of one person (at least one of them an authored lie) can apply simultaneously and make demonstrably contradictory assertions, THEN THE Content_Validator SHALL reject the content unless an explicitly authorised change of account separates them, and THE Dialogue_Service SHALL NOT let the order of the Player's questions decide which of two incompatible accounts becomes authoritative; WHEN such a pair nevertheless reaches the response planner, THE Dialogue_Service SHALL give neither account (Owner decision 2027-01-01; the condition-aware form of the check is completed with the condition language, task 3.12; an explicitly allowed lie and an authored lie use the same mechanism until reusable cover-story templates are approved, which may offer explicitly constrained alternatives but never unrestricted invention).
+13. THE Dialogue_Service SHALL take the stated certainty of a statement from the authorised meaning, and the fact that a character lies SHALL NOT determine the expressed certainty and SHALL NOT create any Player-visible indicator (Owner decision 2027-01-01; see also criterion 11).
 
 ### Requirement 10: Stable identity and independent person dimensions
 
@@ -255,6 +257,9 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 10. WHERE a value for the requested date is unknown, THE Game_Core SHALL return an unknown or approximate result (Requirement 9) and SHALL NOT substitute the nearest or current value.
 11. WHEN the current state is requested, THE Game_Core SHALL return the value whose validity interval contains the current world date, and SHALL NOT return the most recently stored entry where that entry is future-dated.
 12. WHEN dialogue refers to a past value, THE Dialogue_Service SHALL base the answer on the character's knowledge, belief and Permitted_Narrative_Information, and SHALL NOT replace a character's recollection, mistaken observation or authored lie with the objective value valid at that date.
+13. THE Game_Core SHALL distinguish, for a statement about the past, the time when the described fact or activity applied, the time when the person acquired the information, and the time when the person made the statement (Owner decision 2027-01-01; criterion 1 lists the kinds of time, and this criterion states that the three are never merged in a dialogue answer).
+14. WHEN the Player asks about a historical period, THE Dialogue_Service SHALL resolve the question against the person's established knowledge and beliefs about the requested period and SHALL NOT resolve it against the objective historical values, SHALL preserve uncertainty and provenance, and SHALL NOT require a separately authored question topic for every date (Owner decision 2027-01-01).
+15. THE Spec_Plan SHALL prepare the temporal semantic boundary of criteria 13 and 14 in M02 and SHALL schedule the full content integration with the historical world model and the relationship model in the tasks that own those models (Owner decision 2027-01-01).
 
 ### Part 3: Foundation and architecture
 
@@ -681,6 +686,7 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 6. THE Dialogue_Service SHALL treat Player text as conversation data and SHALL NOT let it instruct the model, retrieve hidden facts or change case rules.
 7. WHEN the Player asserts a claim or accusation, THE Dialogue_Service SHALL NOT grant the interviewee knowledge of it.
 8. WHERE evidence is shown, THE Dialogue_Service SHALL require that the record was actually acquired and is available in the active investigation.
+9. THE Dialogue_Service SHALL support open investigative questions that name no suspect and no predefined clue (for example whether the victim had enemies, anyone the victim had problems with, recent changes in the victim's behaviour, who the victim spent time with, anyone who might wish the victim harm, and whether there is anything else the investigators should know), and SHALL interpret them as questions that may match several independently permitted meanings (Owner decision 2027-01-01; the answers are governed by Requirement 38 criterion 12).
 
 ### Requirement 38: Individual knowledge and disclosure
 
@@ -701,6 +707,10 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 9. THE Game_Core SHALL select the response from Permitted_Narrative_Information and SHALL decide knowledge, belief and willingness independently, so that a character who knows a fact, believes something else or is permitted to lie produces a Spoken_Answer that follows the Permitted_Narrative_Information and not the objective truth.
 10. WHERE a character lies, THE Dialogue_Service SHALL express only a lie that the Mystery has authored or explicitly allowed, and SHALL NOT invent a new case-relevant lie, cover story or alternative account to make an evasion more plausible.
 11. WHERE a character gives generic non-specific avoidance, THE Dialogue_Service SHALL NOT thereby define a new case-relevant fact.
+12. WHEN the Player asks an open investigative question (Requirement 37 criterion 9), THE Dialogue_Service SHALL answer from every independently permitted meaning that the question matches, including relevant ordinary information as well as case-related information, and SHALL NOT filter answers by hidden case relevance or expose a ranked list of suspects; the respondent MAY express an established personal opinion or suspicion with its uncertainty, and SHALL NOT infer that a disagreement proves a motive (Owner decision 2027-01-01).
+13. WHERE authorised wording for a permitted meaning is missing, THE Dialogue_Service SHALL NOT invent a factual answer and SHALL NOT present a technical or content limitation as the character's ignorance (Owner decision 2027-01-01).
+14. THE topic terms and referents of a proposition SHALL NOT grant a disclosure permission and SHALL NOT expose protected information to the Player or to the interpretation model (Owner decision 2027-01-01).
+15. THE Game_Core SHALL keep separate objective relationships, a person's knowledge of relationships, beliefs, subjective attitudes and permission to disclose; knowing a person SHALL NOT grant knowledge of that person's other relationships; relationships and awareness MAY be asymmetric and time-dependent; and ordinary relationship knowledge MAY be generated through explicit reusable rules that SHALL NOT automatically reveal a secret or protected relationship (Owner decision 2027-01-01; production implementation with the relationship model).
 
 ### Requirement 39: Cooperation, perceived evidence strength and confession
 
@@ -717,6 +727,8 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 5. THE Dialogue_Service SHALL NOT invent a confession or decide that an unapproved evidence combination makes one available.
 6. WHEN a confession occurs, THE Game_Core SHALL record it as a statement that does not alter objective truth or conclude the Case.
 7. THE Game SHALL NOT display a confession progress meter or universal evidence threshold.
+8. THE Game_Core SHALL measure mood, trust and cooperation on the five-level internal scale 0 to 4 with the neutral default 2; a lower cooperation level MAY reduce optional elaboration and affect tone, and SHALL NOT remove a required meaning (Owner decision 2027-01-01; Requirement 38 criterion 9).
+9. THE approach-classification table SHALL remain provisional, and an uncertain classification of the Player's approach SHALL NOT cause an arbitrary change of interpersonal state (Owner decision 2027-01-01; criterion 2).
 
 ### Requirement 40: Response validation, fallback and single commit
 
@@ -738,6 +750,7 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 10. WHEN a delayed provider response arrives, THE Application_Layer SHALL accept it only after confirming that it belongs to the same session, the same Case, the same still-open interview, the same interviewee and an unchanged context and state version, and that no newer Player turn has superseded it.
 11. IF the context or state version has changed, THEN THE Dialogue_Service SHALL either re-validate the response against the current interview state, with no effect unless the re-validation succeeds, or discard it, and a discarded response SHALL have no effect on state, statements, cooperation or Acquired_Records.
 12. IF the interview was closed, the Case changed, a save was restored or a newer turn superseded the response, THEN THE Application_Layer SHALL discard the response without recording it and without presenting it to the Player.
+13. THE surface text authored for a permitted meaning SHALL express the authorised meaning, polarity and qualifiers and SHALL NOT introduce an additional assertion (Owner decision 2027-01-01; Requirement 40 criterion 9 applies to every spoken answer).
 
 ### Requirement 41: Asynchronous execution, cancellation and failure handling
 
@@ -797,6 +810,7 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 2. THE Dialogue_Service SHALL NOT let a colleague's questioning bypass any witness restriction.
 3. WHERE suggested questions are shown, THE Dialogue_Service SHALL keep them optional, general and context-appropriate, and SHALL NOT make them a checklist that is sufficient to solve the Case.
 4. THE Spec_Plan SHALL record the level of Player control over a colleague's line of questioning at M06-W05 (OD-13).
+5. THE Spec_Plan SHALL decide the content representation of suggested questions in the dialogue-interface task that owns them and SHALL NOT decide it earlier (Owner decision 2027-01-01; until then a suggested question reaches the engine only as a topic reference chosen by the interface).
 
 ### Requirement 45: Local Swedish speech
 
@@ -986,6 +1000,7 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 9. WHEN an authored description, observation, physical trace or identification refers to a Semantic_Attribute, THE Game_Core SHALL use the person's stored value, or for age the value derived from the person's birth information and the world date at that time, and SHALL NOT derive it from a visual asset parameter.
 10. THE Game_Core SHALL derive the age of every person from the person's birth information and the world date, so that age advances with the fictional calendar and is correct after a save is loaded or a Case_Start_Backup is restored (C-15).
 11. WHEN a Semantic_Attribute other than age, a garment, a hairstyle, a vehicle registration or a residence changes at a dated moment, THE Game_Core SHALL retain the earlier value with its validity interval, and a witness description or record referring to an earlier date SHALL use the objective value valid at that date, and a current-state query SHALL use the value valid at the current world date (Requirement 11 criteria 8 and 11). A witness's spoken description remains subject to the witness's knowledge, belief and Permitted_Narrative_Information (Requirement 11 criterion 12).
+12. THE Game_Core SHALL eventually let permanent and generated residents answer ordinary questions about their own past activities and whereabouts without manually authored dialogue for each person, using reusable routine templates, generated personal schedules and recorded simulation history; the Game_Core SHALL distinguish planned, actual and remembered activity, and repeated questions, different question orders and save and load SHALL NOT produce different invented histories (Owner decision 2027-01-01; production implementation with the population generator and the resident simulation of Requirement 59; M02 proves only a stable historical activity of a corpus-only resident).
 
 ### Requirement 56: Visitors and ordinary in-case events
 
@@ -1067,6 +1082,9 @@ The document is derived from the project design baseline: `starter-spec.md`, `.k
 4. THE Game_Core SHALL NOT reposition a person arbitrarily when the person becomes visible if the person's route is part of an investigation.
 5. THE Game SHALL NOT run a separate language-model agent for each background resident.
 6. WHEN ordinary background movement could create a case-critical witness, THE Content_Validator SHALL require the scenario to define or constrain the information state.
+7. THE Game_Core SHALL NOT exclude a resident from the geographical vicinity of a crime scene solely because the resident is unrelated to the Mystery, and SHALL keep separate presence, opportunity to observe, actual observation, acquired knowledge and permission to disclose; generated presence SHALL NOT automatically grant case-relevant knowledge or a negative observation, and statements about the person's own established activities remain possible (Owner decision 2027-01-01).
+8. THE Game_Core SHALL provide for author-controlled spatial and temporal exposure constraints that restrict generated activity as locally as possible, and generated activities SHALL NOT contradict protected truth (Owner decision 2027-01-01; production implementation with the spatial model and the resident simulation).
+9. THE Game_Core SHALL prepare for explicitly authorised procedural witness roles, where an author defines permitted observations and eligibility conditions without selecting the individual witness; the assignment SHALL be historically consistent, locked and reproducible, and SHALL NOT invent new case-critical evidence or change the solution (Owner decision 2027-01-01; production implementation of the assignment is deferred to the tasks named in the tracker, and the observation-to-knowledge rules are authorised separately).
 
 ### Requirement 60: Sleep, waiting and time policy for deadlines
 
@@ -1632,6 +1650,7 @@ Each entry is unresolved and not approved unless its Recommendation column begin
 | OD-35 (OPEN; approved for inclusion) | Public communication design: media channels, Tip categories and volumes, Tip prioritisation or triage mechanism (Player decision or delegation, any assistance, ordering effects; Requirement 76 criteria 18 to 21), resource cost of processing Tips, information-transfer rules between characters | GD §6.3, ID §8, AI §9.1–9.2 | Scenario-defined per Mystery; define the reusable rules at M14-W03 and M14-W05 | M14 | M14-W03 | Required | Dedicated fixtures against Requirement 76 criteria 10 to 17 |
 | OD-36 (OPEN; approved for inclusion) | Accessible interiors beyond Case 1 needs (ambience, ordinary activities, exploration, reuse) and inclusion of a railway station in the initial town | GD §8.4, WM §11.1, AP §16.2, RM M07-W04, M08-W01, M08-W02 | Approve the interior list at M07-W04 and treat the station as optional unless the town plan or Case 1 plan requires it. The evaluation considers the long-term town expansion strategy and anticipated reuse across future Mysteries, not solely Case 1 requirements, and does not exclude an interior only because it is irrelevant to the current investigation (C-12). | M07, M08 | M07-W04 | Required | M07-GATE review shows the interior and station decisions weighed against long-term expansion and reuse; Requirement 71 |
 | OD-37 (PARTLY RESOLVED) | Numeric runtime limit for same-instant event chains (R58.14). RESOLVED (Owner decision): the limit is a configurable technical safety limit, not a gameplay restriction; content must not rely on it for gameplay behaviour, and changing it must not alter outcomes of valid content that stays within the bound (R58.17, R58.18). OPEN: the numeric value. | TA §6.2, RM M05-W02 | Set the value at M05-W02 from testing and measurement of representative and adversarial event chains; keep it in configuration | M05 | M05-W02 | Value required | Step-size and save-load invariance tests (R58.8, R58.9) at old and new bounds; abort-and-restore test (R58.15) |
+| OD-38 (OPEN; its inclusion in the register was approved by the Owner 2027-01-01, second round; the decision itself stays open) | Content representation of three items that the Owner decision of 2027-01-01 left to later tasks: suggested questions (R44.5), explicitly authorised procedural witness roles and spatial and temporal exposure constraints (R59.8, R59.9), and reusable relationship-awareness rules (R38.15) | Owner decision 2027-01-01, GD §§5, 6, ID §5 | Decide each at its owning task with a contract change and Owner approval; add no content kind before that | M06, M08, M09 | 7.5 (suggested questions); 9.3 (relationship rules); 9.4 (witness roles and exposure constraints) | Required | Fixtures at the owning task; M02 proves only the four corpus-only demonstrations of task 3.9 |
 
 ## Appendix E: Contradictions, tensions and architectural risks
 

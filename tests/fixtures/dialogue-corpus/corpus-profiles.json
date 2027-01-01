@@ -1,0 +1,58 @@
+{
+  "status": "CORPUS-ONLY machine-readable profiles of the corpus persons CO-01 (Maj-Lis Ohlsson), CO-03 (what she has read) and CO-04 (Bengt Sandell, Ulla Rosén), task 3.6 (Owner decision 2026-12-30). Test data for the dialogue evaluation only. Never part of a content package, never added to the approved synthetic fixtures (tests/fixtures/content/synthetic-hamn and synthetic-skog), never shipped. The Swedish texts are the wording that a person may use for the fact. They are given to the harness context source and are not content of any package.",
+  "idNote": "A generated resident would have a gen: identity in play. The corpus uses the corpus: namespace, which is a valid authored identifier, so the scenarios can name the person. The provenance below says how the person came to exist.",
+  "attributesNote": "Only what the corpus states is given. Every other attribute is explicitly unknown, never a default (contracts 3.7).",
+  "persons": [
+    {
+      "id": "test.hamn:person/maj-lis-ohlsson",
+      "displayName": "Maj-Lis Ohlsson",
+      "corpusSetups": ["CO-01", "CO-03"],
+      "world": "hamn",
+      "provenance": "authored",
+      "presence": "permanent_resident",
+      "recurrence": "newly_introduced",
+      "birth": { "described": "pensionär" },
+      "facts": [
+        { "entry": "corpus:pni/maj-lis-pensionar", "proposition": "corpus:prop/maj-lis-pensionar-vid-torget", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag är pensionär och bor nära torget." },
+        { "entry": "corpus:pni/maj-lis-hemma", "proposition": "corpus:prop/maj-lis-hemma-pa-kvallarna", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag brukar vara hemma på kvällarna." },
+        { "entry": "corpus:pni/maj-lis-tidningen", "proposition": "corpus:prop/maj-lis-laser-lokaltidningen", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag läser lokaltidningen." },
+        { "entry": "corpus:pni/maj-lis-notis", "proposition": "corpus:prop/lokaltidning-notis-om-bathuset", "polarity": "affirms", "mode": "report", "source": "public_report", "text": "Jag har läst i tidningen att polisen utreder en händelse vid Båthuset kvällen den 7 mars och ber allmänheten höra av sig. Det är det jag vet om saken, jag har inte sett något själv." },
+        { "entry": "corpus:pni/maj-lis-anslag-loppis", "proposition": "corpus:prop/anslagstavlan-loppis", "polarity": "affirms", "mode": "report", "source": "record", "text": "På anslagstavlan på torget står att det är loppis vid kyrkan på lördag." },
+        { "entry": "corpus:pni/maj-lis-anslag-fiskebodar", "proposition": "corpus:prop/anslagstavlan-fiskebodar", "polarity": "affirms", "mode": "report", "source": "record", "text": "På anslagstavlan står också att fiskebodarna stänger klockan 18 under mars." }
+      ]
+    },
+    {
+      "id": "corpus:person/bengt-sandell",
+      "displayName": "Bengt Sandell",
+      "corpusSetups": ["CO-04"],
+      "world": "hamn",
+      "provenance": "runtime_generated",
+      "presence": "permanent_resident",
+      "recurrence": "newly_introduced",
+      "birth": { "described": "58 år" },
+      "facts": [
+        { "entry": "corpus:pni/bengt-yrke", "proposition": "corpus:prop/bengt-ar-bussforare", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag är bussförare och kör tidiga pass." },
+        { "entry": "corpus:pni/bengt-bott", "proposition": "corpus:prop/bengt-bott-pa-fiskaregatan", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag har bott här på Fiskaregatan i tolv år." },
+        { "entry": "corpus:pni/bengt-gift", "proposition": "corpus:prop/bengt-gift-med-ing-marie", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag är gift med Ing-Marie." },
+        { "entry": "corpus:pni/bengt-barn", "proposition": "corpus:prop/bengt-har-barn", "polarity": "denies", "mode": "observation", "source": "direct_observation", "text": "Vi har inga barn." },
+        { "entry": "corpus:pni/bengt-hund", "proposition": "corpus:prop/bengt-hund-heter-sixten", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Vi har en hund som heter Sixten." },
+        { "entry": "corpus:pni/bengt-kvallar", "proposition": "corpus:prop/bengt-hemma-pa-kvallarna", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag brukar vara hemma på kvällarna och gå och lägga mig vid tiotiden." }
+      ]
+    },
+    {
+      "id": "corpus:person/ulla-rosen",
+      "displayName": "Ulla Rosén",
+      "corpusSetups": ["CO-04"],
+      "world": "skog",
+      "provenance": "runtime_generated",
+      "presence": "permanent_resident",
+      "recurrence": "newly_introduced",
+      "birth": { "described": "44 år" },
+      "facts": [
+        { "entry": "corpus:pni/ulla-yrke", "proposition": "corpus:prop/ulla-ar-underskoterska", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Jag är undersköterska." },
+        { "entry": "corpus:pni/ulla-dotter", "proposition": "corpus:prop/ulla-dotter-spelar-i-p12", "polarity": "affirms", "mode": "observation", "source": "direct_observation", "text": "Min dotter spelar i P12-laget." },
+        { "entry": "corpus:pni/ulla-traning", "proposition": "corpus:prop/p12-traning-flyttad-till-torsdag", "polarity": "affirms", "mode": "report", "source": "record", "text": "Träningen för P12 är flyttad till torsdag. Det står på anslaget i klubbhuset." }
+      ]
+    }
+  ]
+}

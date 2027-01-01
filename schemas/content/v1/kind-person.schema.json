@@ -17,6 +17,16 @@
     "template": { "type": "string", "maxLength": 128, "x-sf-ref": ["template"] },
     "vocabulary": { "type": "string", "maxLength": 128, "x-sf-ref": ["attribute_vocabulary"] },
     "attributes_unknown": { "const": true },
+    "initial_state": {
+      "$comment": "Owner decision 2026-12-31, task 3.6, contracts 3.13: the authored starting level of mood, trust and cooperation of this person towards the Player, on the provisional five-level internal scale 0 (lowest) to 4 (highest), neutral 2. A value that is not given stays neutral. It is internal and never shown to the Player.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mood": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "trust": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "cooperation": { "type": "integer", "minimum": 0, "maximum": 4 }
+      }
+    },
     "attributes": {
       "type": "object",
       "additionalProperties": false,

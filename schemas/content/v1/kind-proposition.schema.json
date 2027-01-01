@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:stadensfall:content:v1:kind:proposition",
-  "$comment": "Minimal proposition definition (Owner decision, task 2.9, contracts 3.8 and design D14): an authored statement that can be asserted, with its visibility. 'visibility' is explicit and never inferred. A protected proposition is protected mystery truth and must live under a protected entry point of a mystery package (SFC-SCEN-006). The propositional content itself is defined by the scenario tasks and is not decided here.",
+  "$comment": "Minimal proposition definition (Owner decision, task 2.9, contracts 3.8 and design D14): an authored statement that can be asserted, with its visibility. 'visibility' is explicit and never inferred. A protected proposition is protected mystery truth and must live under a protected entry point of a mystery package (SFC-SCEN-006). The propositional content itself is defined by the scenario tasks and is not decided here. 'terms' and 'referents' (Owner decision 2026-12-31, task 3.6, contracts 3.13) make the proposition a reusable TOPIC: the Swedish words and aliases that name it (one set) and the entities it concerns. They only help the engine to map a Player question to a topic, never grant disclosure, and for a protected proposition they are as protected as the proposition itself.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "kind", "visibility"],
@@ -9,6 +9,18 @@
     "id": { "type": "string", "maxLength": 128 },
     "kind": { "const": "proposition" },
     "visibility": { "enum": ["public", "protected"] },
-    "note": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/text_ref" }
+    "note": { "$ref": "urn:stadensfall:content:v1:defs#/$defs/text_ref" },
+    "terms": {
+      "type": "array",
+      "x-sf-array": "set",
+      "maxItems": 64,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    },
+    "referents": {
+      "type": "array",
+      "x-sf-array": "set",
+      "maxItems": 32,
+      "items": { "type": "string", "maxLength": 128, "x-sf-ref": ["person", "location", "building", "premises", "business", "object", "vehicle", "garment"] }
+    }
   }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using StadensFall.Core.Identity;
+using StadensFall.Core.Time;
 
 namespace StadensFall.Core.Information;
 
@@ -15,6 +16,32 @@ public enum PniAuthorship
 {
     AuthoredByMystery,
     ExplicitlyAllowedByMystery,
+}
+
+/// <summary>
+/// An authored, Player-safe Swedish surface meaning of one assertion of a narrative entry (task 3.6, Owner decision 2026-12-31, contracts 3.13). It is the only wording that a response may be
+/// built from: an opaque proposition identifier and an internal author note are never answer wording. It is authored for the assertion it belongs to, so it says exactly what that
+/// assertion permits and nothing more. A required fragment is part of what the answer must convey. An optional fragment is elaboration that a low cooperation level may drop (R39.2).
+/// </summary>
+/// <param name="About">The assertion of the entry that this fragment words.</param>
+/// <param name="Text">Swedish, Player-safe, never an identifier and never a note to the author.</param>
+/// <param name="IsOptional">True for elaboration. False for the surface meaning of the assertion itself.</param>
+[NotForPlayerProjection]
+public sealed record SurfaceFragment
+{
+    public SurfaceFragment(Assertion about, string text, bool isOptional = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        About = about;
+        Text = text.Trim();
+        IsOptional = isOptional;
+    }
+
+    public Assertion About { get; }
+
+    public string Text { get; }
+
+    public bool IsOptional { get; }
 }
 
 /// <summary>
@@ -37,7 +64,9 @@ public sealed record PniEntry
         AuthoredId? condition = null,
         IEnumerable<PropositionId>? contraryTo = null,
         AuthoredId? knowledgeExemption = null,
-        EventId? authorisedChange = null)
+        EventId? authorisedChange = null,
+        IEnumerable<SurfaceFragment>? surface = null,
+        Known<TimeInterval>? appliesDuring = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(person);
@@ -69,7 +98,18 @@ public sealed record PniEntry
         ContraryTo = contraryTo is null ? [] : [.. contraryTo];
         KnowledgeExemption = knowledgeExemption;
         AuthorisedChange = authorisedChange;
+        Surface = surface is null ? [] : [.. surface];
+        AppliesDuring = appliesDuring;
     }
+
+    /// <summary>
+    /// The period that the entry's assertions are about (when the described fact or activity applied). Null means the entry is not period-qualified (the form used until now), so it cannot be
+    /// shown to be about an asked period and a question that names a period fails closed for it (task 3.9 follow-up B, <see cref="PeriodOfReference"/>). It grants no permission by itself.
+    /// </summary>
+    public Known<TimeInterval>? AppliesDuring { get; }
+
+    /// <summary>The authored Swedish surface meanings of the entry's assertions (task 3.6). Empty when none are authored. Never read by any consistency or permission rule.</summary>
+    public ImmutableArray<SurfaceFragment> Surface { get; }
 
     public PniEntryId Id { get; }
 

@@ -140,13 +140,20 @@ public sealed record KnowledgeGrant
 /// <summary>One piece of information held by a person (knowledge or belief), with source, time and limitations (R9.8).</summary>
 public sealed record InformationEntry
 {
-    public InformationEntry(Assertion content, InformationSource source, string? limitations = null)
+    public InformationEntry(Assertion content, InformationSource source, string? limitations = null, Known<TimeInterval>? appliesDuring = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         Content = content;
         Source = source;
         Limitations = limitations;
+        AppliesDuring = appliesDuring;
     }
+
+    /// <summary>
+    /// The period that the held content is about (when the described fact or activity applied), which is neither when it was obtained (<see cref="InformationSource.ObtainedAt"/>) nor when it was
+    /// said. Null means the content is not period-qualified (the form used until now). Exact, approximate and unknown stay distinct (task 3.9 follow-up B, <see cref="PeriodOfReference"/>).
+    /// </summary>
+    public Known<TimeInterval>? AppliesDuring { get; }
 
     public Assertion Content { get; }
 

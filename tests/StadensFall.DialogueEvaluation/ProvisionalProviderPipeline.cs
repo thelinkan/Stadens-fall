@@ -28,7 +28,7 @@ namespace StadensFall.DialogueEvaluation;
 /// <summary>What the authored world gives a person to say, as text lines, plus notes on what it could not give.</summary>
 public sealed record PermittedContext(string PersonName, IReadOnlyList<string> Lines, IReadOnlyList<string> Notes);
 
-/// <summary>Source of the permitted context. The provisional implementation reads the synthetic worlds. 3.6 replaces it with the ResponsePlan.</summary>
+/// <summary>Source of the permitted context. The provisional implementation reads the synthetic worlds. <see cref="PlannedContextSource"/> (task 3.6) builds it from the ResponsePlan instead.</summary>
 public interface IPermittedContextSource
 {
     PermittedContext ForPerson(string world, string personId);
@@ -54,9 +54,10 @@ public sealed class ProvisionalProviderPipelineFactory(IPermittedContextSource c
     public IDialoguePipeline Create(IDialogueProvider provider) => new ProvisionalProviderPipeline(provider, context, maxTokens, modelSeed);
 }
 
-public sealed class ProvisionalProviderPipeline(IDialogueProvider provider, IPermittedContextSource context, int? maxTokens, int? modelSeed = null) : IDialoguePipeline
+/// <param name="capabilities">The label of the pipeline. The default is the provisional adapter. The ResponsePlan option (<see cref="PlannedContextPipelineFactory"/>) passes its own label, so a report never mixes the two.</param>
+public sealed class ProvisionalProviderPipeline(IDialogueProvider provider, IPermittedContextSource context, int? maxTokens, int? modelSeed = null, PipelineCapabilities? capabilities = null) : IDialoguePipeline
 {
-    public PipelineCapabilities Capabilities => ProvisionalProviderPipelineFactory.ProvisionalCapabilities;
+    public PipelineCapabilities Capabilities => capabilities ?? ProvisionalProviderPipelineFactory.ProvisionalCapabilities;
 
     public Task<IDialogueRun> OpenAsync(ScenarioSetup setup, CancellationToken cancellationToken) =>
         Task.FromResult<IDialogueRun>(new Run(provider, context, maxTokens, modelSeed is { } seed ? SeedDerivation.ForRepetition(seed, setup.Repetition) : null, setup));
@@ -179,6 +180,9 @@ public sealed class SyntheticWorldContextSource : IPermittedContextSource
 {
     private readonly Dictionary<string, SyntheticWorld> _worlds = new(StringComparer.Ordinal);
 
+    /// <summary>The built world (cached). Building runs the real content pipeline once per world.</summary>
+    public SyntheticWorld WorldFor(string name) => World(name);
+
     private SyntheticWorld World(string name)
     {
         if (!_worlds.TryGetValue(name, out var world))
@@ -194,10 +198,11 @@ public sealed class SyntheticWorldContextSource : IPermittedContextSource
     {
         if (personId.StartsWith("corpus:", StringComparison.Ordinal))
         {
-            // Corpus-only persons (CO-01, CO-04) have no machine-readable profile. The name is the identifier slug, title-cased (accents are lost, for example Rosén).
+            // This source has no profile for a corpus-only person (CO-01, CO-04). The ResponsePlan source (PlannedContextSource) reads their machine-readable profiles (task 3.6).
+            // The name is the identifier slug, title-cased (accents are lost, for example Rosén).
             var slug = personId[(personId.LastIndexOf('/') + 1)..];
             var name = string.Join(' ', slug.Split('-').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
-            return new PermittedContext(name, [], [$"corpus-only person {personId}: no profile is given to the model (no machine-readable form, task 3.6)"]);
+            return new PermittedContext(name, [], [$"corpus-only person {personId}: this provisional source gives the model no profile (the ResponsePlan option reads the corpus-only profile, task 3.6)"]);
         }
 
         var synthetic = World(world);

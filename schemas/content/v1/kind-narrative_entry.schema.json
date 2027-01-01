@@ -27,6 +27,23 @@
       "items": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] }
     },
     "knowledge_exemption": { "type": "string", "maxLength": 128, "x-sf-ref": ["cover_story"] },
+    "surface": {
+      "$comment": "Owner decision 2026-12-31, task 3.6, contracts 3.13: the authored Player-safe Swedish surface meaning of an assertion of this entry. 'optional' false (the default) is what the answer must convey, true is elaboration that a low cooperation level may drop. Each fragment names an assertion that the entry lists (SFC-SCEN-037). It grants no permission and states no fact.",
+      "type": "array",
+      "x-sf-array": "ordered",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["proposition", "polarity", "text"],
+        "properties": {
+          "proposition": { "type": "string", "maxLength": 128, "x-sf-ref": ["proposition"] },
+          "polarity": { "enum": ["affirms", "denies"] },
+          "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "optional": { "type": "boolean" }
+        }
+      }
+    },
     "condition": {
       "type": "object",
       "additionalProperties": false,

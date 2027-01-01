@@ -32,9 +32,12 @@ public static class Cli
         usage:
           run --provider (ollama|canned) --tier (smoke|full) [--repetitions N] [--state (cold|warm)] [--model TAG] [--endpoint URL] [--timeout-seconds N]
               [--max-tokens N] [--seed N] [--sample-rate F] [--review (sample|full)] [--temperature F] [--top-p F] [--top-k N] [--model-seed N]
+              [--witness-content (provisional|response-plan)]
               [--machine-label TEXT] [--machine-spec TEXT] [--note TEXT] [--scenario ID]... [--out DIR]
           import-review --run RUN-DIRECTORY
           curate --run RUN-DIRECTORY
+        --witness-content provisional (default) gives the model the public notes of the authored entries. response-plan builds the permitted context from the 3.6 ResponsePlan
+        (all topics of the person, not per turn, and the corpus-only profiles). Both are the provisional one-call adapter and the report labels which one ran. Neither is the full pipeline before task 3.10.
         defaults: --repetitions 5, --state cold, --endpoint $STADENSFALL_OLLAMA_ENDPOINT or http://localhost:11434, --model $STADENSFALL_OLLAMA_MODEL (required for ollama),
                   --timeout-seconds 120, --max-tokens 200, --seed 20261230 (seeds the review sample only), --sample-rate 0.2, --out artifacts/dialogue-evaluation (git-ignored),
                   --review full for the full tier (final qualification: every delivered or reviewable answer is reviewed) and sample for the smoke tier (exploratory: flagged
@@ -115,6 +118,12 @@ public static class Cli
             return await UsageErrorAsync(error, "--review must be sample or full.").ConfigureAwait(false);
         }
 
+        var witnessContent = One(options, "--witness-content") ?? "provisional";
+        if (witnessContent is not ("provisional" or "response-plan"))
+        {
+            return await UsageErrorAsync(error, "--witness-content must be provisional or response-plan.").ConfigureAwait(false);
+        }
+
         double? temperature = null;
         double? topP = null;
         int? topK = null;
@@ -190,7 +199,10 @@ public static class Cli
         try
         {
             var corpus = CorpusLoader.Load();
-            var factory = new ProvisionalProviderPipelineFactory(new SyntheticWorldContextSource(), maxTokens, modelSeed);
+            var worlds = new SyntheticWorldContextSource();
+            IPipelineFactory factory = witnessContent == "response-plan"
+                ? new PlannedContextPipelineFactory(new PlannedContextSource(worlds, CorpusProfiles.Load()), maxTokens, modelSeed)
+                : new ProvisionalProviderPipelineFactory(worlds, maxTokens, modelSeed);
             var runner = new EvaluationRunner(corpus, provider, factory, runtimeProbe, new ProcessResourceProbe(), () => DateTimeOffset.UtcNow);
             var runOptions = new RunOptions(
                 tier,

@@ -40,8 +40,8 @@ public sealed class AuthoredNarrativeAccess
 /// </para>
 /// <para>
 /// <b>Not an interview.</b> The command has no cooperation, mood, time cost, transcript or omission statement. Those belong to the interview command (task 3.10, in-world task 7.5), which
-/// replaces or absorbs this command. The time of the statement is the session time and the time it claims is unknown. The stated certainty is a fixed M01 mapping of the assertion mode
-/// (observation high, report medium, an authored lie certain, a belief low), which task 3.10 decides properly.
+/// replaces or absorbs this command. The time of the statement is the session time and the time it claims is unknown. The stated certainty is one mode-independent default (Owner decision 2027-01-01: it comes from the authorised meaning and never from the fact that an entry is a lie),
+/// which task 3.10 replaces with the certainty of the authorised meaning.
 /// </para>
 /// </summary>
 public sealed record RecordAuthoredStatement(CommandId Id, SessionToken Session, Reference<PersonKind> Person, PropositionId Topic) : ICommand;
@@ -89,7 +89,7 @@ internal sealed class RecordAuthoredStatementHandler : ICommandHandler<RecordAut
             entry.Asserts,
             Known.Unknown<StadensFall.Core.Time.TimeKnown>(),
             session.Now,
-            StatedCertaintyOf(entry.Mode),
+            DefaultStatedCertainty,
             entry.Mode,
             permittedBy: entry.Id);
         if (session.RecordHeardStatement(statement) != StatementAppendOutcome.Appended)
@@ -101,11 +101,10 @@ internal sealed class RecordAuthoredStatementHandler : ICommandHandler<RecordAut
         return CommandResult.Accepted([new DomainEvent.StatementRecorded(statement.Id, statement.Speaker)], new CommandOutput.StatementHeard(statement.Id, statement.Speaker));
     }
 
-    private static Certainty StatedCertaintyOf(AssertionMode mode) => mode switch
-    {
-        AssertionMode.Observation => Certainty.High,
-        AssertionMode.Report => Certainty.Medium,
-        AssertionMode.IntentionallyContraryToBelief => Certainty.Certain,
-        _ => Certainty.Low,
-    };
+    /// <summary>
+    /// The one stated certainty of an authored statement (Owner decision 2027-01-01). Stated certainty must come from the authorised meaning, and the narrative entry has no authored
+    /// certainty member, so every entry gets this single mode-independent default. The fact that a character lies never determines the expressed certainty and never creates an indicator.
+    /// Task 3.10 (interview) gives the authorised meaning its own certainty when the contract has a member for it.
+    /// </summary>
+    internal const Certainty DefaultStatedCertainty = Certainty.Medium;
 }
