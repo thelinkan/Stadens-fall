@@ -183,9 +183,9 @@ public sealed class ContentCannotExecuteCodePropertyTests
                 };
                 var shape = pick % shapes.Length;
                 var typeValue = shapes[shape]("x");
-                if (shape == 0 && a.Word == "interview_held")
+                if (shape == 0 && a.Word == "event_occurred")
                 {
-                    typeValue = JsonValue.Create("interview_held_x")!;
+                    typeValue = JsonValue.Create("event_occurred_x")!;
                 }
 
                 set.EditDefinition(Narrative, AnnaAlibi, e => e["condition"]!["type"] = typeValue);
@@ -434,7 +434,7 @@ public sealed class ContentCannotExecuteCodePropertyTests
         Assert.Contains(result.Candidates, p => p.Manifest.PackageId.Value == CaseId);
         Assert.Equal(3, result.UsablePackages.Count);
         Assert.Contains(result.UsablePackages, p => p.Manifest.PackageId.Value == CaseId);
-        Assert.Contains(result.UsablePackages.SelectMany(p => p.Definitions), d => d.Id.Value == AnnaAlibi && d.Body.GetObject("condition")?.GetString("type") == "interview_held");
+        Assert.Contains(result.UsablePackages.SelectMany(p => p.Definitions), d => d.Id.Value == AnnaAlibi && d.Body.GetObject("condition")?.GetString("type") == "event_occurred");
         AssertNothingRan();
     }
 

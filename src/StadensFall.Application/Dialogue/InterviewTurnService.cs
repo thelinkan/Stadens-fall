@@ -124,6 +124,13 @@ public sealed class InterviewTurnService(IDialogueProvider provider, IAnswerVali
                 return Technical(TechnicalState.ContentLimitation, diagnostics, calls, context);
             }
 
+            // Task 3.12 (Owner decision 2027-01-01): no valid response exists for this unit (conflict, inconsistency, a restricted generated resident, an unresolved period). It is a neutral recoverable
+            // failure, never the character's words, never a request to rephrase and never forgetting or ignorance. The provider is not asked: there is nothing it may say.
+            if (DeterministicWording.IsNeutralFailure(unit.Meaning))
+            {
+                return Technical(TechnicalState.NoValidResponse, diagnostics, calls, context);
+            }
+
             var request = RealisationPrompt.Build(unit, intervieweeName, words, _policy);
             string? accepted = null;
             for (var attempt = 1; attempt <= _policy.MaxProviderAttempts && accepted is null; attempt++)

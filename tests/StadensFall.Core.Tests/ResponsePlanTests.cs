@@ -85,7 +85,7 @@ public sealed class ResponsePlanTests
                 permission,
                 PniAuthorship.AuthoredByMystery,
                 asserts ?? [],
-                condition,
+                condition is null ? null : new DisclosureCondition.Unevaluable(condition.Value),
                 contraryTo,
                 exemption,
                 surface: surface);

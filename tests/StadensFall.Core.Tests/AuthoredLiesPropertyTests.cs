@@ -244,7 +244,7 @@ public sealed class AuthoredLiesPropertyTests
         e.Permission,
         e.Authorship,
         e.Asserts.Select(a => A(a.Prop, a.Affirms)),
-        condition: e.Unevaluable ? Info.Authored($"test:condition/c{e.Index:00}") : null,
+        condition: e.Unevaluable ? new DisclosureCondition.Unevaluable($"test:condition/c{e.Index:00}") : null,
         contraryTo: e.ContraryTo.Select(P),
         knowledgeExemption: e.Exempt ? Info.Authored($"test:cover/x{e.Index:00}") : null,
         authorisedChange: e.Change is { } c ? Change(c) : null);

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:stadensfall:content:v1:kind:narrative_entry",
-  "$comment": "One entry of Permitted_Narrative_Information (Owner decision, task 2.9, contracts 3.8; Core PniEntry). Internal validation metadata: contrary_to and knowledge_exemption never reach a player-facing projection. 'condition' is a typed condition (x-sf-behaviour) and not code. The authorised change event (PniEntry.AuthorisedChange) is not part of this minimal form.",
+  "$comment": "One entry of Permitted_Narrative_Information (Owner decision, task 2.9, contracts 3.8; Core PniEntry). Internal validation metadata: contrary_to and knowledge_exemption never reach a player-facing projection. 'condition' is the closed typed condition of contracts 3.13 and not code. The authorised change event (PniEntry.AuthorisedChange) is not part of this minimal form.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "kind", "person", "topic", "mode", "permission", "authorship"],
@@ -48,15 +48,15 @@
       "$comment": "Owner decision 2027-01-01, task 3.10 follow-up, contracts 3.13: the certainty that the SPEAKER expresses when making the statement of this entry, on the levels of Core Certainty. It describes the certainty expressed by the speaker and never the objective truth of the assertion, so a lie, a belief and an observation may each carry any level. Optional: where it is absent the engine records the provisional default (medium). It is not derived from the mode or the truth of the assertion, adds and removes no qualifier of the wording, grants no permission and is never shown to the Player.",
       "enum": ["low", "medium", "high", "certain"]
     },
+    "replaces": {
+      "$comment": "Task 3.12, Owner decision 2027-01-01, contracts 3.13: the ONE earlier narrative_entry of the same person and topic that this entry explicitly replaces (a change of account, or the authorised lifting of one specific withholding entry). A single reference, because one entry changes one account. It takes effect only while this entry's own condition is satisfied (an unconditional replacement is rejected, SFC-SCEN-041). It lifts only the entry it names. It is validation and planning metadata and never reaches a player-facing projection.",
+      "type": "string",
+      "maxLength": 128,
+      "x-sf-ref": ["narrative_entry"]
+    },
     "condition": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "parameters"],
-      "x-sf-behaviour": "condition",
-      "properties": {
-        "type": { "type": "string", "maxLength": 64 },
-        "parameters": { "type": "object", "additionalProperties": true }
-      }
+      "$comment": "Task 3.12, Owner decision 2027-01-01, contracts 3.13: the typed, closed, bounded disclosure condition { type, parameters } with the types presented_evidence, all, any, event_occurred, prior_statement and presented_statement (defs). It replaces the open 'x-sf-behaviour' form of task 2.9: the engine defines the language, so content cannot define a type, an expression or code. A satisfied condition opens only THIS entry. It has no count, threshold, score or cooperation input.",
+      "$ref": "urn:stadensfall:content:v1:defs#/$defs/condition"
     }
   }
 }

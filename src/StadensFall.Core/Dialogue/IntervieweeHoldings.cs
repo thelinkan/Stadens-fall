@@ -5,10 +5,10 @@ using StadensFall.Core.Information;
 namespace StadensFall.Core.Dialogue;
 
 /// <summary>
-/// Evaluates the authored condition of a narrative entry (contracts 3.10: a typed condition <c>{type, parameters}</c> parsed by the engine registry, capability checked). It is the one
-/// seam through which a condition can open an entry. The engine registers no condition type yet, so <see cref="UnevaluableConditions"/> is the only implementation and it always
-/// answers <see cref="ConditionOutcome.Unevaluable"/>. The condition language, its types and the data they read (presented records, time, events, earlier statements) are an open Owner
-/// decision (the 3.6 report, blocked item 2) and belong to the scenario tasks (3.12 and 6.x). Cooperation and mood are never an input of this interface (R39.2).
+/// Evaluates the authored condition of a narrative entry. It is the one seam through which a condition can open an entry. The condition is the closed typed language
+/// <see cref="DisclosureCondition"/> (task 3.12, Owner decision 2027-01-01, contracts 3.13) and <see cref="TypedConditionEvaluator"/> evaluates it against what was actually presented to the
+/// person. <see cref="UnevaluableConditions"/> is the fail-closed default: without an evaluator every condition is <see cref="ConditionOutcome.Unevaluable"/>. Cooperation and mood are
+/// never an input of this interface (R39.2).
 /// </summary>
 public interface IDisclosureConditionEvaluator
 {
@@ -128,5 +128,5 @@ public sealed class IntervieweeHoldings
     public bool IsProtected(PropositionId proposition) => _isProtected(proposition);
 
     /// <summary>The input of the consistency check of R9.10 for the person's present holdings.</summary>
-    public PniCheckContext ConsistencyContext() => new(Knowledge, Beliefs, Observations, Statements, OccurredEvents);
+    public PniCheckContext ConsistencyContext(IEnumerable<PniEntryId>? replacedEntries = null) => new(Knowledge, Beliefs, Observations, Statements, OccurredEvents, replacedEntries);
 }

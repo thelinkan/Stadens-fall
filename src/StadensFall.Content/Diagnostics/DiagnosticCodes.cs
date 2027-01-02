@@ -181,8 +181,19 @@ public static class DiagnosticCodes
     /// <summary>(Task 3.6, approved 2027-01-01; contracts 3.13): a malformed <c>surface</c> fragment of a <c>narrative_entry</c>: it words an assertion that the entry does not list, more than one required fragment for one assertion, or a text that is empty or an identifier.</summary>
     public const string ScenSurfaceInvalid = "SFC-SCEN-037";
 
-    /// <summary>(Follow-up A to tasks 3.6 to 3.9, Owner decision 2027-01-01; contracts 3.13, approved by the Owner 2027-01-01, second round): two unconditional accounts of one person, at least one an authored lie, that contradict each other demonstrably (the same proposition with opposite polarity, or one contrary to a proposition that the other asserts).</summary>
+    /// <summary>(Follow-up A to tasks 3.6 to 3.9, Owner decision 2027-01-01; contracts 3.13, approved by the Owner 2027-01-01, second round): two accounts of one person, at least one an authored lie, that contradict each other demonstrably (the same proposition with opposite polarity, or one contrary to a proposition that the other asserts). Task 3.12 makes it condition-aware (a pair is not reported when an authored change of account separates it or one of the two can never apply) and extends it to the dependency closure.</summary>
     public const string ScenContradictoryAccounts = "SFC-SCEN-038";
+
+    // Task 3.12 (contracts 3.13, Owner decision 2027-01-01 on the condition language). SFC-SCEN-039 and SFC-SCEN-040 were approved by the Owner on 2027-01-01. SFC-SCEN-041 is PROPOSED.
+
+    /// <summary>(Task 3.12, approved 2027-01-01; contracts 3.13): the <c>condition</c> of a <c>narrative_entry</c> that is outside the limits of the closed condition language (more than 3 levels, 16 nodes or 8 operands, fewer than 2 operands of an all or any, or an operand twice).</summary>
+    public const string ScenConditionInvalid = "SFC-SCEN-039";
+
+    /// <summary>(Task 3.12, approved 2027-01-01; contracts 3.13): a <c>prior_statement</c> or <c>presented_statement</c> condition that names the entry itself, an entry of another person, or an account of which no statement can ever be made (a withholding, a cycle), so that the entry could never apply.</summary>
+    public const string ScenPriorStatementInvalid = "SFC-SCEN-040";
+
+    /// <summary>(Task 3.12, PROPOSED; contracts 3.13): an invalid <c>replaces</c> of a <c>narrative_entry</c>: it names the entry itself, an entry of another person or of another topic, it is on an entry that asserts nothing or has no condition of its own, or the replacements form a cycle.</summary>
+    public const string ScenReplacementInvalid = "SFC-SCEN-041";
 
     /// <summary>The layer encoded in a code (<c>SFC-FILE-001</c> gives <see cref="DiagnosticLayer.File"/>).</summary>
     public static DiagnosticLayer LayerOf(string code)

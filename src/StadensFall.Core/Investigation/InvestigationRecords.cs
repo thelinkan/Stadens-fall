@@ -9,17 +9,51 @@ namespace StadensFall.Core.Investigation;
 /// <summary>What a photograph, copy or secured item captured, as text (design section 6). It is stored, never rebuilt from later source state (R25.4).</summary>
 public sealed record RecordPayload
 {
-    public RecordPayload(string capturedText, CaptureAreaId? area = null)
+    /// <param name="capturedText">What was captured, as text.</param>
+    /// <param name="area">The authored capture area of a partial photograph, or null for a whole capture.</param>
+    /// <param name="preservedAreas">
+    /// The capture areas that the record preserved, fixed when the record was made (task 3.12, Owner decision 2027-01-01). Null means that the coverage was not recorded: a partial capture then
+    /// preserves exactly its <paramref name="area"/>, and a whole capture preserves no named area that can be shown (fail closed). A partial capture cannot claim another coverage than its own area.
+    /// </param>
+    public RecordPayload(string capturedText, CaptureAreaId? area = null, IEnumerable<CaptureAreaId>? preservedAreas = null)
     {
         ArgumentNullException.ThrowIfNull(capturedText);
+        ImmutableArray<CaptureAreaId> preserved;
+        if (preservedAreas is not null)
+        {
+            preserved = [.. preservedAreas.Distinct().OrderBy(a => a.ToString(), StringComparer.Ordinal)];
+        }
+        else
+        {
+            preserved = area is null ? [] : [area];
+        }
+
+        if (area is not null && !(preserved.Length == 1 && preserved[0].Equals(area)))
+        {
+            throw new ArgumentException("A capture of one area preserves exactly that area.", nameof(preservedAreas));
+        }
+
         CapturedText = capturedText;
         Area = area;
+        PreservedAreas = preserved;
     }
 
     public string CapturedText { get; }
 
     /// <summary>The authored capture area that a partial photograph covered, or null when the whole source content was captured.</summary>
     public CaptureAreaId? Area { get; }
+
+    /// <summary>
+    /// The capture areas that this record actually preserved, in a fixed order, as they were when it was acquired (task 3.12, Owner decision 2027-01-01, contracts 3.13). A capture of one area
+    /// preserves that area. A whole capture preserves exactly the areas that the source had with content valid at the acquisition instant. It is immutable data of the record: it is never derived
+    /// from the current source, and no comparison of text is ever used to decide it. Internal: it is not part of any Player projection.
+    /// </summary>
+    public ImmutableArray<CaptureAreaId> PreservedAreas { get; }
+
+    public bool Equals(RecordPayload? other) =>
+        other is not null && CapturedText == other.CapturedText && Equals(Area, other.Area) && PreservedAreas.SequenceEqual(other.PreservedAreas);
+
+    public override int GetHashCode() => HashCode.Combine(CapturedText, Area, PreservedAreas.Length);
 }
 
 /// <summary>

@@ -82,6 +82,100 @@ public static class DialogueContentReader
         };
     }
 
+    /// <summary>
+    /// The typed disclosure condition of a narrative entry (task 3.12, Owner decision 2027-01-01, contracts 3.13), or null when the entry has no <c>condition</c> member. It is FAIL CLOSED:
+    /// a condition that does not read (an unknown type, a missing member, an unparseable identifier, an unknown kind, more than the depth limit) becomes
+    /// <see cref="DisclosureCondition.Unevaluable"/>, never null, because null would make the entry unconditional and open it. The schema and the scenario layer have already refused such a condition,
+    /// so this only guards what they did not see. <paramref name="kindOf"/> gives the entity kind of an evidence source identifier.
+    /// </summary>
+    public static DisclosureCondition? ReadCondition(ContentJsonObject entryBody, Func<string, EntityKind?> kindOf)
+    {
+        ArgumentNullException.ThrowIfNull(entryBody);
+        ArgumentNullException.ThrowIfNull(kindOf);
+        return entryBody.Get("condition") is not { } node ? null : Read(node, kindOf, 1);
+    }
+
+    /// <summary>
+    /// The earlier account that a narrative entry explicitly replaces (<c>replaces</c>, task 3.12, Owner decision 2027-01-01, contracts 3.13), or null when the member is absent or is not an
+    /// identifier (the schema refuses the latter). Null means that the entry replaces nothing, so it never removes another entry.
+    /// </summary>
+    public static PniEntryId? ReadReplaces(ContentJsonObject entryBody)
+    {
+        ArgumentNullException.ThrowIfNull(entryBody);
+        return AuthoredId.Parse(entryBody.GetString("replaces")) is { IsSuccess: true } id ? new PniEntryId(id.Value) : null;
+    }
+
+    private static DisclosureCondition Read(ContentJsonValue node, Func<string, EntityKind?> kindOf, int depth)
+    {
+        var unreadable = new DisclosureCondition.Unevaluable("The condition does not read.");
+        if (depth > DisclosureCondition.MaxDepth || node is not ContentJsonObject obj || obj.GetObject("parameters") is not { } parameters)
+        {
+            return unreadable;
+        }
+
+        switch (obj.GetString("type"))
+        {
+            case "presented_evidence":
+                if (parameters.GetObject("origin") is not { } origin)
+                {
+                    return unreadable;
+                }
+
+                EvidenceOrigin? read = null;
+                if (origin.GetString("source") is { } source && AuthoredId.Parse(source) is { IsSuccess: true } sourceId && kindOf(source) is { } kind)
+                {
+                    read = new EvidenceOrigin.Source(EntityId.Authored(kind, sourceId.Value));
+                }
+                else if (origin.GetString("archive_entry") is { } archive && AuthoredId.Parse(archive) is { IsSuccess: true } archiveId)
+                {
+                    read = new EvidenceOrigin.ArchiveEntry(Core.Archive.ArchiveEntryId.Authored(archiveId.Value));
+                }
+
+                if (read is null)
+                {
+                    return unreadable;
+                }
+
+                if (parameters.Get("area") is null)
+                {
+                    return new DisclosureCondition.PresentedEvidence(read);
+                }
+
+                return AuthoredId.Parse(parameters.GetString("area")) is { IsSuccess: true } area
+                    ? new DisclosureCondition.PresentedEvidence(read, new Core.Investigation.CaptureAreaId(area.Value))
+                    : unreadable;
+            case "event_occurred":
+                return AuthoredId.Parse(parameters.GetString("event")) is { IsSuccess: true } eventId
+                    ? new DisclosureCondition.EventOccurred(new EventId(EntityIdentity.From(eventId.Value)))
+                    : unreadable;
+            case "prior_statement":
+                return AuthoredId.Parse(parameters.GetString("entry")) is { IsSuccess: true } entryId
+                    ? new DisclosureCondition.PriorStatement(new PniEntryId(entryId.Value))
+                    : unreadable;
+            case "presented_statement":
+                return AuthoredId.Parse(parameters.GetString("entry")) is { IsSuccess: true } shownId
+                    ? new DisclosureCondition.PresentedStatement(new PniEntryId(shownId.Value))
+                    : unreadable;
+            case "all" or "any":
+                if (parameters.GetArray("operands") is not { } operands)
+                {
+                    return unreadable;
+                }
+
+                var children = ImmutableArray.CreateBuilder<DisclosureCondition>();
+                foreach (var item in operands.Items)
+                {
+                    children.Add(Read(item, kindOf, depth + 1));
+                }
+
+                return obj.GetString("type") == "all"
+                    ? new DisclosureCondition.AllOf(children.ToImmutable())
+                    : new DisclosureCondition.AnyOf(children.ToImmutable());
+            default:
+                return unreadable;
+        }
+    }
+
     /// <summary>The authored starting levels of a person, or null when the person has none (the neutral default applies).</summary>
     public static AuthoredInitialState? ReadInitialState(ContentJsonObject personBody)
     {

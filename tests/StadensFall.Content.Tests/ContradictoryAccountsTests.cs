@@ -7,7 +7,8 @@ namespace StadensFall.Content.Tests;
 
 /// <summary>
 /// Follow-up A to tasks 3.6 to 3.9, Owner decision 2027-01-01 (contracts 3.13): two accounts of one person that can apply at the same time and contradict each other demonstrably, at least one of
-/// them an authored lie, are rejected at validation (<c>SFC-SCEN-038</c>, proposed). Only unconditional pairs are rejected now. The condition-aware check and the authorised change of account are task 3.12.
+/// them an authored lie, are rejected at validation (<c>SFC-SCEN-038</c>, approved). Task 3.12 made the check condition-aware and extended it to the dependency closure (see
+/// <c>DisclosureConditionContentTests</c>).
 /// </summary>
 public sealed class ContradictoryAccountsTests
 {
@@ -28,7 +29,7 @@ public sealed class ContradictoryAccountsTests
             set = set.EditDefinition(Narrative, Alibi, e => e.Remove("condition"));
         }
 
-        var condition = awayConditional ? """, "condition": {"type": "interview_held", "parameters": {}}""" : string.Empty;
+        var condition = awayConditional ? """, "condition": {"type": "event_occurred", "parameters": {"event": "test:event/interview-held"}}""" : string.Empty;
         return set
             .AddDefinition(Narrative, """{"id": "test:prop/anna-was-away", "kind": "proposition", "visibility": "public"}""")
             .AddDefinition(Narrative, $$"""
@@ -57,10 +58,13 @@ public sealed class ContradictoryAccountsTests
     }
 
     [Fact]
-    public void The_same_two_lies_with_one_condition_are_not_rejected_until_the_condition_aware_check_of_task_3_12()
+    public void The_same_two_lies_are_also_rejected_when_a_condition_is_involved_because_both_can_apply_together_task_3_12()
     {
-        Assert.DoesNotContain(DiagnosticCodes.ScenContradictoryAccounts, ErrorCodes(WithSecondLie("denies", alibiConditional: true, awayConditional: false)));
-        Assert.DoesNotContain(DiagnosticCodes.ScenContradictoryAccounts, ErrorCodes(WithSecondLie("denies", alibiConditional: false, awayConditional: true)));
+        // Task 3.12 (contracts 3.13): the check is condition-aware. In the closed condition language two satisfiable conditions never exclude each other, so the pair is a demonstrable
+        // contradiction unless an explicit change of account separates it (DisclosureConditionContentTests).
+        Assert.Contains(DiagnosticCodes.ScenContradictoryAccounts, ErrorCodes(WithSecondLie("denies", alibiConditional: true, awayConditional: false)));
+        Assert.Contains(DiagnosticCodes.ScenContradictoryAccounts, ErrorCodes(WithSecondLie("denies", alibiConditional: false, awayConditional: true)));
+        Assert.Contains(DiagnosticCodes.ScenContradictoryAccounts, ErrorCodes(WithSecondLie("denies", alibiConditional: true, awayConditional: true)));
     }
 
     [Fact]

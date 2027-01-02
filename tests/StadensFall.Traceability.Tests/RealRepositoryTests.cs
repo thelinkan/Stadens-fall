@@ -32,7 +32,7 @@ public class RealRepositoryTests
     {
         // A different roadmap work-package count is reported as wp.count by the real-repository test above.
         Assert.Equal(98, ValidatorOptions.Default.ExpectedWorkPackageCount);
-        Assert.Equal(48, ValidatorOptions.Default.ExpectedPropertyCount);
+        Assert.Equal(49, ValidatorOptions.Default.ExpectedPropertyCount);
     }
 
     [Fact]

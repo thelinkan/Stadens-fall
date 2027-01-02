@@ -187,6 +187,9 @@ public sealed class GameSession
 
         public Statement? FindRecordedStatement(PniEntryId entry) => owner._statements.Entries.FirstOrDefault(s => entry.Equals(s.PermittedBy));
 
+        public Statement? FindSupersedable(PniEntryId replaced) =>
+            owner._statements.Entries.LastOrDefault(s => s.Kind == StatementKind.Assertion && replaced.Equals(s.PermittedBy) && owner._statements.SupersededBy(s.Id) is null);
+
         public StatementAppendOutcome RecordHeardStatement(Statement statement)
         {
             var outcome = owner._statements.Append(statement);

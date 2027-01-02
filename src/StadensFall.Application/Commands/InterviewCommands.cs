@@ -152,6 +152,19 @@ internal sealed class CommitInterviewTurnHandler : ICommandHandler<CommitIntervi
                 continue;
             }
 
+            // Task 3.12 (Owner decision 2027-01-01): a change of account, a partial admission and a confession are each a NEW statement built from their own authored entry, exactly like any
+            // other. When the entry explicitly replaces an earlier account (<see cref="PniEntry.Replaces"/>) and a statement of that account was actually RECORDED, the new statement supersedes it:
+            // the earlier statement and its transcript stay unchanged, and the link is the one the Player's statement projections already show. An account that was never spoken has no statement,
+            // so nothing is fabricated and no link is set. A statement that is already superseded is not superseded twice.
+            StatementId? supersedes = null;
+            if (entry.Replaces is { } replacedId
+                && narratives.Find(replacedId) is { } replacedEntry
+                && AccountTransitions.Replaced(entry, [replacedEntry]) is not null
+                && session.FindSupersedable(replacedId) is { } previous)
+            {
+                supersedes = previous.Id;
+            }
+
             var statement = new Statement(
                 session.NewStatementId(),
                 entry.Person,
@@ -161,6 +174,7 @@ internal sealed class CommitInterviewTurnHandler : ICommandHandler<CommitIntervi
                 session.Now,
                 session.StatedCertainty.For(entry),
                 entry.Mode,
+                supersedes,
                 permittedBy: entry.Id,
                 occasion: command.Occasion);
             if (!entry.Permits(statement) || session.RecordHeardStatement(statement) != StatementAppendOutcome.Appended)

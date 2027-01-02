@@ -173,7 +173,7 @@ public sealed class InterviewPipelineTests
         foreach (var meaning in new ResponseMeaning[]
         {
             new ResponseMeaning.Avoid(AvoidanceReason.AuthoredWithhold), new ResponseMeaning.HasNothingToTell(), new ResponseMeaning.ClaimReceived(),
-            new ResponseMeaning.NoContent(NoContentReason.TopicNotIdentified), new ResponseMeaning.NoContent(NoContentReason.ConflictingEntries), new ResponseMeaning.NoContent(NoContentReason.NotAQuestion),
+            new ResponseMeaning.NoContent(NoContentReason.TopicNotIdentified), new ResponseMeaning.NoContent(NoContentReason.NotAQuestion),
             new ResponseMeaning.Clarify(new ClarificationMeaning(0, ClarificationReason.UnclearRequest, null)),
             new ResponseMeaning.Clarify(new ClarificationMeaning(0, ClarificationReason.AmbiguousReference, "Ragnar")),
         })
@@ -364,6 +364,173 @@ public sealed class InterviewPipelineTests
     public void Teeth_the_validator_has_exactly_the_documented_rules_so_none_is_silently_missing()
     {
         Assert.Equal(Enum.GetValues<ValidationRuleId>().Order(), SemanticValidator.Default.Rules.Select(r => r.Id).Order());
+    }
+
+    // ---- task 3.12 (Owner decision 2027-01-01, point 10): the force of an authorised assertion run ----
+
+    private static string WithoutStop(string sentence) => sentence[..^1];
+
+    public static TheoryData<string, string> ForceChangingFrames => new()
+    {
+        // conditionalised (function words only: every other rule accepted these before the fix)
+        { "Om " + BoatText, "a conditional prefix" },
+        { "Så att " + BoatText, "a subordinating prefix" },
+        { "Det är så att " + BoatText, "an embedding made of function words" },
+        { "Men " + BoatText, "a contrastive prefix inside the sentence" },
+        { WithoutStop(BoatText) + " om det.", "a conditional suffix" },
+        { WithoutStop(BoatText) + " och om det.", "a conditional tail" },
+        // interrogative mood
+        { WithoutStop(BoatText) + "?", "a question mark turns the assertion into a question" },
+        { BoatText + " " + WithoutStop(BoatText) + "?", "the run repeated as a question" },
+        // hypothetical, modal and embedded under another speaker (refused by the force rule and by the word rules)
+        { "Ifall " + BoatText, "a hypothetical" },
+        { "Såvida " + BoatText, "a condition" },
+        { "Antag att " + BoatText, "a supposition" },
+        { "Tänk om " + BoatText, "a hypothetical question" },
+        { "Kanske " + BoatText, "a hedge" },
+        { "Skulle " + BoatText, "a conditional mood" },
+        { "Borde " + BoatText, "a modal" },
+        { "Kunde " + BoatText, "a modal of possibility" },
+        { "Hon sa att " + BoatText, "embedded under another speaker" },
+        { "Jag hörde att " + BoatText, "embedded as hearsay" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ForceChangingFrames))]
+    public void An_authorised_assertion_run_is_refused_when_its_sentence_is_conditionalised_questioned_modalised_or_embedded(string text, string why)
+    {
+        var unit = ShapedFor(new Anna(), Boat);
+
+        Assert.True(Validate(unit, BoatText).IsValid);
+        Assert.False(Validate(unit, text).IsValid, why);
+    }
+
+    [Theory]
+    [InlineData("Om " + BoatText)]
+    [InlineData("Så att " + BoatText)]
+    [InlineData("Det är så att " + BoatText)]
+    [InlineData("Men " + BoatText)]
+    [InlineData("Jag såg båten vid bryggan om det.")]
+    [InlineData("Jag såg båten vid bryggan?")]
+    public void Teeth_the_validator_before_the_fix_accepted_function_word_framing_and_a_question_mark_and_the_force_rule_refuses_them(string text)
+    {
+        var unit = ShapedFor(new Anna(), Boat);
+        var before = SemanticValidator.Default.Without(ValidationRuleId.AssertionForce);
+
+        Assert.True(before.Validate(unit, text, new ValidationContext()).IsValid, "the pre-fix validator accepted it");
+        Assert.Contains(FindingKind.AssertionForceChanged, Kinds(SemanticValidator.Default.Validate(unit, text, new ValidationContext())));
+    }
+
+    [Fact]
+    public void Function_words_are_judged_by_their_position_so_they_stay_allowed_between_complete_sentences_and_as_och_between_two_authorised_runs()
+    {
+        var anna = new Anna();
+        var unit = ShapedFor(anna, Kiosk);
+        var optional = Shaped(PlanOf(anna, Asked(), Kiosk), InterpersonalScale.Initial(anna.Reference));
+
+        // Glue as a sentence of its own, before or after a complete authorised sentence, is not part of the sentence of the run.
+        Assert.True(Validate(unit, "Det är så. " + KioskText).IsValid);
+        Assert.True(Validate(unit, KioskText + " Det är så.").IsValid);
+        Assert.True(Validate(unit, KioskText + " Och så var det.").IsValid);
+
+        // "och" between two authorised runs of one sentence is sentence-level glue between complete authorised parts.
+        Assert.True(Validate(optional, WithoutStop(KioskText) + " och " + WithoutStop(KioskOptional).ToLowerInvariant() + ".").IsValid);
+
+        // "och" at the edge of a sentence of a run is not between two runs.
+        Assert.False(Validate(optional, "Och " + KioskText).IsValid);
+        Assert.False(Validate(optional, KioskText[..^1] + " och.").IsValid);
+    }
+
+    [Fact]
+    public void A_neutral_phrase_is_judged_the_same_way_and_a_phrase_that_is_a_question_in_its_own_authored_text_stays_valid()
+    {
+        var avoid = new ShapedUnit(0, new ResponseMeaning.Avoid(AvoidanceReason.AuthoredWithhold), [], ToneHints.Neutral);
+        var notUnderstood = new ShapedUnit(0, new ResponseMeaning.NoContent(NoContentReason.TopicNotIdentified), [], ToneHints.Neutral);
+
+        Assert.True(SemanticValidator.Default.Validate(notUnderstood, DeterministicWording.NotUnderstood, ValidationContext.Empty).IsValid);
+        Assert.False(SemanticValidator.Default.Validate(avoid, "Om " + DeterministicWording.Decline, ValidationContext.Empty).IsValid);
+        Assert.False(SemanticValidator.Default.Validate(avoid, WithoutStop(DeterministicWording.Decline) + "?", ValidationContext.Empty).IsValid);
+        Assert.True(SemanticValidator.Default.Validate(avoid, DeterministicWording.Decline, ValidationContext.Empty).IsValid);
+    }
+
+    // ---- task 3.12: the outcomes of a question that has no response ----
+
+    [Theory]
+    [InlineData(NoContentReason.ConflictingEntries)]
+    [InlineData(NoContentReason.InconsistentEntry)]
+    [InlineData(NoContentReason.GeneratedResidentRestricted)]
+    [InlineData(NoContentReason.PeriodNotResolved)]
+    public async Task A_question_without_a_valid_response_is_a_neutral_recoverable_failure_that_never_asks_the_Player_to_rephrase(NoContentReason reason)
+    {
+        var meaning = new ResponseMeaning.NoContent(reason);
+        var plan = new ResponsePlan([new UnitPlan(0, meaning)]);
+        var provider = new QueueProvider(Says(DeterministicWording.NotUnderstood));
+
+        var turn = await new InterviewTurnService(provider, SemanticValidator.Default).DeliverAsync(CooperationShaping.Shape(plan, null), plan, Asked(), "Anna", CancellationToken.None);
+
+        // No character phrase exists for it, the provider is never asked, nothing is delivered and nothing can be committed.
+        Assert.True(DeterministicWording.IsNeutralFailure(meaning));
+        Assert.Empty(DeterministicWording.AuthorisedPhrases(meaning));
+        Assert.Null(DeterministicWording.FallbackText(new ShapedUnit(0, meaning, [], ToneHints.Neutral)));
+        Assert.Empty(provider.Requests);
+        Assert.Equal(TechnicalState.NoValidResponse, turn.Technical);
+        Assert.False(turn.IsCommittable);
+        Assert.Empty(turn.Units);
+
+        // The Swedish system text does not ask for a rephrase, does not say that the question was unclear, and implies neither forgetting nor ignorance.
+        AssertNotCharacterIgnorance(turn.SystemText!);
+        foreach (var rephrase in new[] { "annat sätt", "förstår inte", "förklara", "tydligare", "omformulera", "Försök igen" })
+        {
+            Assert.DoesNotContain(rephrase, turn.SystemText!, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.NotEqual(DeterministicWording.SystemText(TechnicalState.NoValidAnswer), turn.SystemText);
+        Assert.NotEqual(DeterministicWording.SystemText(TechnicalState.ContentLimitation), turn.SystemText);
+
+        // The same outcome is a value: a candidate of the character's voice is never valid for it, so a commit of a delivered text is refused as well.
+        Assert.False(SemanticValidator.Default.Validate(new ShapedUnit(0, meaning, [], ToneHints.Neutral), DeterministicWording.NotUnderstood, ValidationContext.Empty).IsValid);
+    }
+
+    [Fact]
+    public async Task A_question_the_engine_could_not_place_keeps_the_request_to_rephrase_a_real_ambiguity_is_a_clarification_and_a_remark_is_listened_to()
+    {
+        var anna = new Anna();
+        var provider = () => new QueueProvider(Says("Vad som helst."), Says("Vad som helst."));
+        var unplaced = new ResponsePlan([new UnitPlan(0, new ResponseMeaning.NoContent(NoContentReason.TopicNotIdentified))]);
+        var remark = new ResponsePlan([new UnitPlan(0, new ResponseMeaning.NoContent(NoContentReason.NotAQuestion))]);
+        var ambiguous = Asked("Han", clarification: new ClarificationMeaning(0, ClarificationReason.AmbiguousReference, "han"));
+
+        var notPlaced = await new InterviewTurnService(provider(), SemanticValidator.Default).DeliverAsync(CooperationShaping.Shape(unplaced, null), unplaced, Asked(), "Anna", CancellationToken.None);
+        var listened = await new InterviewTurnService(provider(), SemanticValidator.Default).DeliverAsync(CooperationShaping.Shape(remark, null), remark, Asked(), "Anna", CancellationToken.None);
+        var clarified = await Deliver(provider(), anna, null, ambiguous);
+
+        Assert.Equal(new DeliveredUnit(0, DeliveryKind.NeutralResponse, DeterministicWording.NotUnderstood), Assert.Single(notPlaced.Units));
+        Assert.Equal(DeliveryKind.NeutralResponse, Assert.Single(listened.Units).Kind);
+        Assert.Contains(listened.Units[0].Text, new[] { DeterministicWording.Listening, DeterministicWording.Greeting });
+        Assert.Equal(DeliveryKind.Clarification, Assert.Single(clarified.Units).Kind);
+        Assert.False(DeterministicWording.IsNeutralFailure(new ResponseMeaning.NoContent(NoContentReason.TopicNotIdentified)));
+        Assert.False(DeterministicWording.IsNeutralFailure(new ResponseMeaning.NoContent(NoContentReason.NotAQuestion)));
+        Assert.False(DeterministicWording.IsNeutralFailure(new ResponseMeaning.Avoid(AvoidanceReason.AuthoredWithhold)));
+    }
+
+    [Fact]
+    public async Task Limited_historical_knowledge_is_an_authored_answer_and_is_never_replaced_by_the_neutral_failure_or_by_invented_ignorance()
+    {
+        // Where an authored entry expresses the limitation, it is an ordinary assertion with its own authored wording: the neutral failure is not involved.
+        var anna = new Anna();
+        var provider = new QueueProvider(Says(BoatText));
+
+        var turn = await Deliver(provider, anna, Boat);
+
+        Assert.Null(turn.Technical);
+        Assert.Equal(DeliveryKind.ProviderWording, Assert.Single(turn.Units).Kind);
+        Assert.False(DeterministicWording.IsNeutralFailure(ShapedFor(anna, Boat).Meaning));
+
+        // Where none exists, the unresolved period has no character wording at all, so it can never be said as "I do not know".
+        foreach (var forbidden in new[] { "Jag vet inte", "Jag minns inte", "Det minns jag inte" })
+        {
+            Assert.False(SemanticValidator.Default.Validate(new ShapedUnit(0, new ResponseMeaning.NoContent(NoContentReason.PeriodNotResolved), [], ToneHints.Neutral), forbidden + ".", ValidationContext.Empty).IsValid);
+        }
     }
 
     // ==== delivery: bounded retry, fallbacks, technical states ================================================================================

@@ -105,7 +105,11 @@ public sealed record ResponsePlan
 /// an authored account of this topic). Otherwise <see cref="ResponseMeaning.HasNothingToTell"/>.</item>
 /// <item>An entry with a condition is evaluated as <see cref="ConditionOutcome.Satisfied"/> (it applies), <see cref="ConditionOutcome.NotSatisfied"/> (it does not apply) or
 /// <see cref="ConditionOutcome.Unevaluable"/>. Unevaluable fails closed, meaning the most restrictive outcome: a DISCLOSING entry does not apply, a WITHHOLDING entry (permission withhold
-/// or mode omission) DOES apply within its own topic, so the topic is avoided. With no evaluator every condition is unevaluable. The condition language is task 3.12.</item>
+/// or mode omission) DOES apply within its own topic, so the topic is avoided. With no evaluator every condition is unevaluable. The condition is the closed typed language of task 3.12
+/// (<see cref="DisclosureCondition"/>, evaluated by <see cref="TypedConditionEvaluator"/>). A change of account, or the authorised lifting of ONE withholding entry, is an entry that names the entry
+/// it replaces with <see cref="PniEntry.Replaces"/> (same person, same topic) and whose OWN condition is satisfied (<see cref="AccountTransitions"/>): only that entry stops applying, every other
+/// withholding of the topic still applies, and nothing is inferred from a statement or its order. Without an explicit replacement two applicable contradicting accounts conflict, and two applicable
+/// replacements of the same entry that contradict each other conflict too, so the result never depends on the order of the entries.</item>
 /// <item>Entries of the topic that exist but none that applies: <see cref="AvoidanceReason.ConditionNotMet"/>. Observably the same as an authored withhold.</item>
 /// <item>A withholding entry (permission withhold, or mode omission) that applies wins within its topic: <see cref="AvoidanceReason.AuthoredWithhold"/>, whatever its knowledge exemption says.</item>
 /// <item>Every applicable disclosing entry is checked: a generated resident gets nothing from a lie, an exemption or a protected assertion
@@ -227,8 +231,42 @@ public static class ResponsePlanner
                 : Without(new ResponseMeaning.HasNothingToTell());
         }
 
-        var applicable = entries.Where(e => Applies(e, conditions)).OrderBy(e => e.Id.ToString(), StringComparer.Ordinal).ToArray();
-        var unresolvedApplicable = unresolved.Where(e => Applies(e, conditions)).OrderBy(e => e.Id.ToString(), StringComparer.Ordinal).ToArray();
+        // Task 3.12 (Owner decision 2027-01-01): an entry whose OWN condition is satisfied and that names an earlier entry with <see cref="PniEntry.Replaces"/> explicitly replaces exactly that entry
+        // (same person, same topic, a withholding entry included). Nothing else separates two accounts, and nothing is inferred from a statement, its order or a prior statement. Only the entry
+        // that is named is lifted: every other withholding of the topic still applies. It reads the authored entries and their conditions only, never the order of the questions.
+        var personEntries = holdings.Narratives.For(holdings.Person);
+
+        // Each condition is evaluated at most once in one plan, so the answer cannot differ between the places that read it.
+        var evaluated = new Dictionary<PniEntryId, ConditionOutcome>();
+        ConditionOutcome Outcome(PniEntry entry)
+        {
+            if (!evaluated.TryGetValue(entry.Id, out var outcome))
+            {
+                outcome = entry.Condition is null ? ConditionOutcome.Satisfied : conditions.Evaluate(entry);
+                evaluated[entry.Id] = outcome;
+            }
+
+            return outcome;
+        }
+
+        bool Applying(PniEntry entry) => Outcome(entry) switch
+        {
+            ConditionOutcome.Satisfied => true,
+            ConditionOutcome.Unevaluable => IsWithholding(entry),
+            _ => false,
+        };
+
+        // A replacement counts only when the replacing entry's condition is POSITIVELY satisfied: an unevaluable condition applies a withholding entry but never lifts anything.
+        var replaced = new HashSet<PniEntryId>();
+        foreach (var replacer in personEntries.Where(e => e.Replaces is not null && Outcome(e) == ConditionOutcome.Satisfied))
+        {
+            if (AccountTransitions.Replaced(replacer, personEntries) is { } target)
+            {
+                replaced.Add(target.Id);
+            }
+        }
+        var applicable = entries.Where(e => Applying(e) && !replaced.Contains(e.Id)).OrderBy(e => e.Id.ToString(), StringComparer.Ordinal).ToArray();
+        var unresolvedApplicable = unresolved.Where(e => Applying(e) && !replaced.Contains(e.Id)).OrderBy(e => e.Id.ToString(), StringComparer.Ordinal).ToArray();
         if (applicable.Length == 0)
         {
             return unresolvedApplicable.Length > 0
@@ -262,7 +300,8 @@ public static class ResponsePlanner
         // Owner decision 2027-01-01: two accounts of the person that can apply now and contradict each other on ANOTHER topic are also a conflict, and both topics fail closed. The rule reads
         // only the authored entries and their conditions, never the statement log, so the order of the questions cannot decide which of two incompatible accounts becomes authoritative.
         var crossConflicts = new List<(PniEntry Here, PniEntry There, EntryConflict Conflict)>();
-        foreach (var other in holdings.Narratives.For(holdings.Person).Where(e => !e.Topic.Equals(topic) && Applies(e, conditions)).OrderBy(e => e.Id.ToString(), StringComparer.Ordinal))
+        // The accounts of other topics that an applicable replacement of THEIR topic replaces do not contradict anything any more (the set above covers every topic of the person).
+        foreach (var other in personEntries.Where(e => !e.Topic.Equals(topic) && !replaced.Contains(e.Id) && Applying(e)).OrderBy(e => e.Id.ToString(), StringComparer.Ordinal))
         {
             foreach (var entry in applicable)
             {
@@ -298,7 +337,9 @@ public static class ResponsePlanner
                 return Without(new ResponseMeaning.NoContent(NoContentReason.InconsistentEntry));
             }
 
-            if (!PniConsistency.Check(entry, holdings.ConsistencyContext()).IsEmpty)
+            // The account that this entry explicitly replaces is the one being changed, so its own statements are not standing statements that the new account has to agree with.
+            var replacing = entry.Replaces is { } named && replaced.Contains(named) ? [named] : Array.Empty<PniEntryId>();
+            if (!PniConsistency.Check(entry, holdings.ConsistencyContext(replacing)).IsEmpty)
             {
                 return Without(new ResponseMeaning.NoContent(NoContentReason.InconsistentEntry));
             }
@@ -307,25 +348,6 @@ public static class ResponsePlanner
         return Combine(holdings, topic, applicable);
 
         static TopicPlan Without(ResponseMeaning meaning) => new(meaning, []);
-    }
-
-    /// <summary>
-    /// Whether an entry applies now. No condition: it applies. A satisfied condition: it applies. A condition evaluated as not satisfied: it does not apply. A condition that cannot be
-    /// evaluated fails closed, which is the most restrictive outcome: a disclosing entry does not apply, a withholding entry (permission withhold or mode omission) DOES apply, within its topic.
-    /// </summary>
-    private static bool Applies(PniEntry entry, IDisclosureConditionEvaluator conditions)
-    {
-        if (entry.Condition is null)
-        {
-            return true;
-        }
-
-        return conditions.Evaluate(entry) switch
-        {
-            ConditionOutcome.Satisfied => true,
-            ConditionOutcome.Unevaluable => IsWithholding(entry),
-            _ => false,
-        };
     }
 
     private static bool IsWithholding(PniEntry entry) => entry.Permission == DisclosurePermission.Withhold || entry.Mode == AssertionMode.Omission;

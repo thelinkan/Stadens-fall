@@ -47,7 +47,8 @@ public sealed class PniCheckContext
         BeliefState beliefs,
         IEnumerable<Observation> observations,
         StatementLog statements,
-        IEnumerable<EventId>? occurredEvents = null)
+        IEnumerable<EventId>? occurredEvents = null,
+        IEnumerable<PniEntryId>? replacedEntries = null)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
         ArgumentNullException.ThrowIfNull(beliefs);
@@ -63,7 +64,14 @@ public sealed class PniCheckContext
         Observations = [.. observations];
         Statements = statements;
         OccurredEvents = occurredEvents is null ? [] : [.. occurredEvents];
+        ReplacedEntries = replacedEntries is null ? [] : [.. replacedEntries];
     }
+
+    /// <summary>
+    /// The accounts that the entry under check explicitly replaces (<see cref="PniEntry.Replaces"/>, task 3.12). A statement that one of them permitted is the account that is being changed, so it is
+    /// not a standing statement that the replacing entry has to agree with. Every other standing statement still is.
+    /// </summary>
+    public ImmutableHashSet<PniEntryId> ReplacedEntries { get; }
 
     public KnowledgeState Knowledge { get; }
 
@@ -232,6 +240,7 @@ public static class PniConsistency
 
         if (!released
             && context.Statements.StandingStatementsBy(entry.Person)
+                .Where(s => s.PermittedBy is not { } by || !context.ReplacedEntries.Contains(by))
                 .Any(s => s.Content.Any(c => c.Proposition.Equals(proposition) && c.Polarity == assertion.Opposite)))
         {
             violations.Add(new(PniViolationKind.ContradictsPriorStatement, proposition));

@@ -234,6 +234,12 @@ public interface ISessionMutator
     Statement? FindRecordedStatement(PniEntryId entry);
 
     /// <summary>
+    /// The latest recorded statement that the replaced entry permitted and that nothing supersedes yet, or null when that account was never spoken (task 3.12). A read. A new statement that
+    /// replaces the account supersedes this one.
+    /// </summary>
+    Statement? FindSupersedable(PniEntryId replaced);
+
+    /// <summary>
     /// Appends a statement that the Player has heard to the statement log and lets the Player learn it, together (tasks 2.34, 3.10). Nothing is learned when the log refuses it. Only the interview
     /// commit calls it (the Player takes part in the interview), next to the acquisition of a transcript.
     /// </summary>

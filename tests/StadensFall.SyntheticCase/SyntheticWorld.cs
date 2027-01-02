@@ -376,7 +376,7 @@ public sealed class SyntheticWorld
             n.Discloses ? DisclosurePermission.Disclose : DisclosurePermission.Withhold,
             PniAuthorship.AuthoredByMystery,
             n.Asserts,
-            condition: n.HasCondition ? Id(n.EntryId) : null,
+            condition: n.HasCondition ? new DisclosureCondition.Unevaluable(n.EntryId) : null,
             contraryTo: n.ContraryTo,
             knowledgeExemption: n.Exemption is { } exemption ? Id(exemption) : null,
             surface: surface,

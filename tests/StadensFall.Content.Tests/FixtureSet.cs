@@ -150,13 +150,15 @@ internal static class FixtureValidation
     public static BehaviourRegistry Behaviours() =>
         new BehaviourRegistry().Register(new BehaviourTypeDescriptor(
             BehaviourCategory.Condition,
-            "interview_held",
+            "event_occurred",
             """
             {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "$id": "urn:stadensfall:content:v1:behaviour:condition:interview_held",
+              "$id": "urn:stadensfall:content:v1:behaviour:condition:event_occurred",
               "type": "object",
-              "additionalProperties": false
+              "additionalProperties": false,
+              "required": ["event"],
+              "properties": { "event": { "type": "string", "maxLength": 128 } }
             }
             """,
             InterviewCapability));

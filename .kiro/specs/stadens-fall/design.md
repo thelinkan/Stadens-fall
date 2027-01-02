@@ -1236,6 +1236,12 @@ For any person, any past date and any dated objective history, a spoken answer a
 
 **Validates: Requirements 11.8, 11.12, 38.9, 55.11**
 
+### Property 49: Perceived evidence and authorised changes of account
+
+For any person with authored Permitted_Narrative_Information, any acquired records, statements and events, any sequence of acquisitions, presentations (to that person and to others), notes, claims and questions, and any mood, trust and cooperation level: (a) evidence that was acquired but not presented to the person never changes what the person says, and neither does a presentation to another person, a note, a claim of the Player or a quotation of the Player's own words; (b) a change of account, a partial admission or a confession is given only by an entry whose own authored condition, a member of the closed condition language (specified evidence presented to that person, the person's own recorded statement presented to that person, an authorised event, a statement made, in explicit conjunctions and alternatives), is satisfied. A record satisfies a condition only if it was made from the named source and preserved what the condition names, judged by the coverage that the record fixed when it was acquired and never by comparing text or reading the current source. The result never depends on the number of records, presentations or repetitions, and the language has no count, threshold, score, negation or cooperation input, so several weak items never satisfy what one decisive record does; (c) an earlier account, or one specific withholding entry, is replaced only by an entry that names it as `replaces` (same person and topic) while that entry's own condition is satisfied: only the named entry stops applying, every other withholding of the topic still applies, and a prior statement is optional. Two applicable replacements of one entry that contradict each other fail closed whatever the order of the entries. A condition that cannot be evaluated never opens a disclosing entry; (d) the earlier statement, its transcript and the objective facts stay as they were: a statement that a new account replaces is superseded only if it was actually recorded, it remains a historical fact, and nothing is invented for an account that was never spoken; (e) a confession is a recorded statement: it alters no objective fact and no knowledge or belief, does not change cooperation, does not conclude the Case or unlock the solution, and a character with no confession entry never confesses.
+
+**Validates: Requirements 9.4, 9.12, 39.3, 39.4, 39.5, 39.6, 39.7**
+
 ## Error Handling
 
 | Failure | Handling | Source |
@@ -1271,7 +1277,7 @@ Property-based testing is appropriate for this feature's engine-independent logi
 
 | Layer | Content | Technique | Milestones |
 | --- | --- | --- | --- |
-| Core unit and property tests | Properties 1 to 48 (Core, Application, Content, Persistence, Simulation) | One .NET test framework plus one existing property-testing library, no custom PBT engine | M01 onward |
+| Core unit and property tests | Properties 1 to 49 (Core, Application, Content, Persistence, Simulation) | One .NET test framework plus one existing property-testing library, no custom PBT engine | M01 onward |
 | Synthetic fixtures | Two independent small content definitions, small worlds without rendering, injectable `IClock`, `IRandomContext`, `ScriptedDialogueProvider` | Example and property tests | M01 onward (R79.1) |
 | Integration fixture sequence | Start, save, install extension, reload or retry, conclude, transition, resolve reservation, verify records (TA §15.2) | Example tests | M03, M13 (R79.2) |
 | Failure injection | Incompatible versions, missing references, invalid data, failed transition writes, recovery | Example tests plus Property 21 | M01, M03, M12 (R79.3) |

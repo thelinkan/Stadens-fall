@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using StadensFall.Core.Dialogue;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Time;
 
@@ -61,13 +62,14 @@ public sealed record PniEntry
         DisclosurePermission permission,
         PniAuthorship authorship,
         IEnumerable<Assertion> asserts,
-        AuthoredId? condition = null,
+        DisclosureCondition? condition = null,
         IEnumerable<PropositionId>? contraryTo = null,
         AuthoredId? knowledgeExemption = null,
         EventId? authorisedChange = null,
         IEnumerable<SurfaceFragment>? surface = null,
         Known<TimeInterval>? appliesDuring = null,
-        Certainty? statedCertainty = null)
+        Certainty? statedCertainty = null,
+        PniEntryId? replaces = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(person);
@@ -93,6 +95,12 @@ public sealed record PniEntry
             throw new ArgumentOutOfRangeException(nameof(authorship), authorship, "Unknown authorship.");
         }
 
+        if (replaces is not null && replaces.Equals(id))
+        {
+            throw new ArgumentException("An entry cannot replace itself.", nameof(replaces));
+        }
+
+        Replaces = replaces;
         Id = id;
         Person = person;
         Topic = topic;
@@ -108,6 +116,13 @@ public sealed record PniEntry
         AppliesDuring = appliesDuring;
         StatedCertainty = statedCertainty;
     }
+
+    /// <summary>
+    /// The one earlier account of the same person and the same topic that this entry explicitly replaces (task 3.12, Owner decision 2027-01-01, contracts 3.13): a change of account, or the
+    /// authorised lifting of a specific withholding entry. It is authored, never inferred. The replacement takes effect only while THIS entry's own condition is satisfied, it lifts only the
+    /// entry that it names (every other withholding of the topic still applies) and it is not a negation of anything. Null when the entry replaces nothing. Internal: never Player-facing.
+    /// </summary>
+    public PniEntryId? Replaces { get; }
 
     /// <summary>
     /// The certainty that the SPEAKER expresses when making the statement of this entry (Owner decision 2027-01-01, option B; contracts 3.13). Optional. It describes the certainty expressed by the
@@ -142,10 +157,10 @@ public sealed record PniEntry
     public ImmutableArray<Assertion> Asserts { get; }
 
     /// <summary>
-    /// Identifier of the authored condition under which the entry applies, or null when unconditional. Evaluating typed
-    /// conditions belongs to the scenario and dialogue tasks, not to this type.
+    /// The authored typed condition under which the entry applies, or null when unconditional (task 3.12, Owner decision 2027-01-01, contracts 3.13). The language is closed
+    /// (<see cref="DisclosureCondition"/>). This type only carries it: the evaluation is <see cref="IDisclosureConditionEvaluator"/>, and a condition grants nothing beyond opening THIS entry.
     /// </summary>
-    public AuthoredId? Condition { get; }
+    public DisclosureCondition? Condition { get; }
 
     /// <summary>For a lie: the propositions the person knows or believes that the lie is contrary to.</summary>
     public ImmutableArray<PropositionId> ContraryTo { get; }

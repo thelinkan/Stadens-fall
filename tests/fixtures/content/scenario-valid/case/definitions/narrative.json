@@ -20,8 +20,10 @@
       ],
       "authorship": "authored_by_mystery",
       "condition": {
-        "parameters": {},
-        "type": "interview_held"
+        "parameters": {
+          "event": "test:event/interview-held"
+        },
+        "type": "event_occurred"
       },
       "contrary_to": [
         "test:prop/real-culprit"

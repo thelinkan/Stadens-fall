@@ -290,7 +290,7 @@ public sealed class PlannedContextSource(SyntheticWorldContextSource worlds, Cor
                 n.Discloses ? DisclosurePermission.Disclose : DisclosurePermission.Withhold,
                 PniAuthorship.AuthoredByMystery,
                 n.Asserts,
-                condition: n.HasCondition ? AuthoredId.Parse(n.EntryId).Value : null,
+                condition: n.HasCondition ? new DisclosureCondition.Unevaluable(n.EntryId) : null,
                 contraryTo: n.ContraryTo,
                 knowledgeExemption: n.Exemption is { } exemption ? AuthoredId.Parse(exemption).Value : null,
                 surface: n.Surface));

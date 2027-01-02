@@ -23,6 +23,13 @@ public enum TechnicalState
 
     /// <summary>The permitted meaning has no authored wording (content limitation). The answer is never invented and never presented as the character's ignorance.</summary>
     ContentLimitation,
+
+    /// <summary>
+    /// The content allows no valid response to this question now (task 3.12, Owner decision 2027-01-01): applicable entries conflict, an entry is inconsistent with what the person holds, a generated
+    /// resident may not answer it, or the asked period cannot be shown to be covered and no authored wording expresses the limitation. It is a neutral, recoverable failure of the engine: it does not ask
+    /// the Player to rephrase (the question was not unclear), it does not imply forgetting or ignorance, and it is never in the character's voice. Nothing is delivered and nothing is committed for it.
+    /// </summary>
+    NoValidResponse,
 }
 
 public static class DeterministicWording
@@ -47,6 +54,7 @@ public static class DeterministicWording
         TechnicalState.ProviderUnavailable => "Svaret kan inte hämtas just nu. Försök igen om en stund.",
         TechnicalState.NoValidAnswer => "Något gick fel med svaret. Det sparades inte. Försök igen.",
         TechnicalState.ContentLimitation => "Det finns inget formulerat svar på den här frågan ännu. Inget har sparats.",
+        TechnicalState.NoValidResponse => "Inget svar kan ges på den här frågan just nu. Inget har sparats. Du kan fortsätta samtalet.",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown technical state."),
     };
 
@@ -74,9 +82,23 @@ public static class DeterministicWording
             ResponseMeaning.ClaimReceived => [Acknowledge],
             ResponseMeaning.Clarify c => [ClarificationText(c.Clarification), ClarifyUnclear],
             ResponseMeaning.NoContent { Reason: NoContentReason.NotAQuestion } => [Listening, Greeting],
-            ResponseMeaning.NoContent => [NotUnderstood],
+            ResponseMeaning.NoContent { Reason: NoContentReason.TopicNotIdentified } => [NotUnderstood],
+
+            // Every other NoContent is a failure of the content, not an unclear question: no character phrase exists for it (see IsNeutralFailure), so nothing can pass the validator.
             _ => [],
         };
+    }
+
+    /// <summary>
+    /// True for a meaning that is a neutral recoverable failure (task 3.12, Owner decision 2027-01-01): no valid response exists (applicable entries conflict, an inconsistent entry, a restricted generated
+    /// resident, a period that cannot be resolved). It is delivered as <see cref="TechnicalState.NoValidResponse"/>, never as the character's words, and it never asks the Player to rephrase, because the
+    /// question was not unclear. A question that the engine could not place on a topic (<see cref="NoContentReason.TopicNotIdentified"/>) is unclear or ambiguous to the engine and keeps the request to rephrase;
+    /// a genuinely ambiguous question is a clarification request (<see cref="ResponseMeaning.Clarify"/>), and limited historical knowledge is an authored answer, never this.
+    /// </summary>
+    public static bool IsNeutralFailure(ResponseMeaning meaning)
+    {
+        ArgumentNullException.ThrowIfNull(meaning);
+        return meaning is ResponseMeaning.NoContent { Reason: not (NoContentReason.NotAQuestion or NoContentReason.TopicNotIdentified) };
     }
 
     /// <summary>

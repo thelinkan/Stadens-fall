@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using StadensFall.Core.Archive;
 using StadensFall.Core.Identity;
 using StadensFall.Core.Information;
@@ -177,7 +178,12 @@ public sealed class InvestigationState
             return new(AcquireOutcome.DuplicateRecordId);
         }
 
-        var record = new AcquiredRecord(id, method, found.Id, found.LocatedAt, now, by, new RecordPayload(text, area), found.ContextText);
+        // The capture coverage is fixed now, from the source as it is at this instant (task 3.12, Owner decision 2027-01-01): one area for a partial capture, otherwise exactly the areas that
+        // have content valid at the acquisition instant. It is never read again from the source, so an area added or removed later changes nothing about this record.
+        var preserved = area is not null
+            ? [area]
+            : found.CaptureAreas.Where(a => a.Content.AsOf(now).TryGetValue(out _)).Select(a => a.Id).ToImmutableArray();
+        var record = new AcquiredRecord(id, method, found.Id, found.LocatedAt, now, by, new RecordPayload(text, area, preserved), found.ContextText);
         _records.Add(record);
         if (method == AcquisitionMethod.Secure)
         {

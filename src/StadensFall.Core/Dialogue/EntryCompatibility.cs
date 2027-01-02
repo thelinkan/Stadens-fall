@@ -30,7 +30,8 @@ public enum EntryConflict
 /// <item>Otherwise they are compatible: distinct assertions that do not contradict each other, in the same sincere mode or both in lie mode, are combined, and an assertion that two
 /// entries list identically (same proposition, polarity and mode) is one meaning and is listed once.</item>
 /// </list>
-/// Nothing here has an authorised resolution. An authored resolution (for example a change of account) belongs to task 3.12. The result never depends on the order of the entries.
+/// Nothing here resolves a conflict. The authored resolution (an explicit <see cref="PniEntry.Replaces"/>, task 3.12) removes the replaced entry before this check, so the two are never compared.
+/// The result never depends on the order of the entries.
 /// </summary>
 public static class EntryCompatibility
 {
@@ -102,6 +103,28 @@ public static class EntryCompatibility
             : null;
 
         static bool Discloses(PniEntry e) => e.Permission == DisclosurePermission.Disclose && e.Mode != AssertionMode.Omission && !e.Asserts.IsEmpty;
+    }
+
+    /// <summary>
+    /// The condition-aware contradiction of two accounts of one person (task 3.12, Owner decision 2027-01-01, contracts 3.13, completing <c>SFC-SCEN-038</c>). The pair is a contradiction when
+    /// <see cref="AcrossAccounts(PniEntry, PniEntry)"/> finds one AND the two accounts can apply at the same time AND no explicitly authored change of account separates them. Separated
+    /// means that one entry explicitly replaces the other with <see cref="PniEntry.Replaces"/> (<see cref="AccountTransitions.Separates"/>). Can apply at the same time is decided conservatively
+    /// (<see cref="AccountTransitions.CanApplyTogether"/>): in the closed condition language two conditions exclude each other only when one of them can never be satisfied, so only what is
+    /// demonstrable is rejected and the runtime planner fails closed for the rest. <paramref name="entriesOfPerson"/> are all entries of the person (the dependency closure of the package).
+    /// It reads no order and no statement log.
+    /// </summary>
+    public static EntryConflict? AcrossAccounts(PniEntry a, PniEntry b, IEnumerable<PniEntry> entriesOfPerson)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        ArgumentNullException.ThrowIfNull(entriesOfPerson);
+        if (AcrossAccounts(a, b) is not { } conflict)
+        {
+            return null;
+        }
+
+        var entries = entriesOfPerson.ToList();
+        return AccountTransitions.Separates(a, b, entries) || !AccountTransitions.CanApplyTogether(a, b, entries) ? null : conflict;
     }
 
     /// <summary>Every conflicting pair among the entries, in a fixed order.</summary>

@@ -15,7 +15,7 @@ public sealed record ValidatorOptions
     public int? ExpectedWorkPackageCount { get; init; } = 98;
 
     /// <summary>Properties 1 to N must each be the subject of a property-test task.</summary>
-    public int ExpectedPropertyCount { get; init; } = 48;
+    public int ExpectedPropertyCount { get; init; } = 49;
 
     /// <summary>The M09 task that consumes pulled-forward M14 tasks (named in task 8.7).</summary>
     public string RequiredFlowTask { get; init; } = "10.3";

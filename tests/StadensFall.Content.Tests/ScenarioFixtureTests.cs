@@ -349,12 +349,13 @@ public sealed class ScenarioFixtureTests
     // ---- typed behaviours and capabilities --------------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_typed_condition_whose_capability_the_manifest_does_not_declare_is_DEP_010()
+    public void A_condition_of_the_closed_language_needs_no_declared_capability_and_the_behaviour_capability_rule_is_tested_as_a_pure_rule()
     {
+        // Task 3.12: the disclosure condition is engine-defined (contracts 3.13), not a registry behaviour, so it needs no capability in the manifest. The capability rule of a typed behaviour
+        // (SFC-DEP-010) stays a pure rule with its own tests (SemanticRulesTests, BehaviourRegistryTests): no content kind uses a registry behaviour at present.
         var set = Fixture().EditManifest("case", m => m with { RequiredCapabilities = [] });
-        var error = Only(set, DiagnosticCodes.DepBehaviourCapabilityNotDeclared);
-        Assert.Contains(InterviewCapability, error.Message, StringComparison.Ordinal);
-        Assert.EndsWith("/condition", error.Subject.Pointer, StringComparison.Ordinal);
+        Assert.DoesNotContain(Errors(Validate(set)), e => e.Code == DiagnosticCodes.DepBehaviourCapabilityNotDeclared);
+        Assert.Empty(Errors(Validate(set)));
     }
 
     [Fact]
@@ -368,8 +369,9 @@ public sealed class ScenarioFixtureTests
     [Fact]
     public void An_unknown_typed_condition_or_parameters_that_do_not_fit_are_diagnostics_and_content_cannot_define_code()
     {
+        // Task 3.12: the condition language is closed in the schema itself (contracts 3.13), so a type that the engine does not define is refused by the schema layer.
         var unknownType = Errors(Validate(Entry(Fixture(), AnnaAlibi, e => e["condition"]!["type"] = "run_script")));
-        Assert.Contains(unknownType, e => e.Code == DiagnosticCodes.SchemaViolation && e.Message.Contains("run_script", StringComparison.Ordinal));
+        Assert.Contains(unknownType, e => e.Code == DiagnosticCodes.SchemaViolation);
         var badParameters = Errors(Validate(Entry(Fixture(), AnnaAlibi, e => e["condition"]!["parameters"] = J("""{"code":"x"}"""))));
         Assert.Contains(badParameters, e => e.Code == DiagnosticCodes.SchemaViolation);
     }

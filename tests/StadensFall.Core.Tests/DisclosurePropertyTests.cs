@@ -208,7 +208,7 @@ public sealed class DisclosurePropertyTests
         e.Permission,
         PniAuthorship.AuthoredByMystery,
         e.Asserts.Select(a => A(a.Prop, a.Affirms)),
-        condition: e.Cond == Cond.None ? null : Info.Authored($"test:condition/c{e.Index:00}"),
+        condition: e.Cond == Cond.None ? null : new DisclosureCondition.Unevaluable($"test:condition/c{e.Index:00}"),
         contraryTo: e.ContraryTo.Select(P),
         knowledgeExemption: e.Exempt ? Info.Authored($"test:cover/x{e.Index:00}") : null,
         surface: e.Surface.Select(f => new SurfaceFragment(A(f.Prop, f.Affirms), FragmentText(e, f), f.Optional)));

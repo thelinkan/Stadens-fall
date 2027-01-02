@@ -190,7 +190,7 @@ public sealed class DialogueAnswerPropertyTests
                     permission,
                     PniAuthorship.AuthoredByMystery,
                     asserts,
-                    condition: condition,
+                    condition: condition is null ? null : new DisclosureCondition.Unevaluable(condition.Value),
                     contraryTo: contrary,
                     knowledgeExemption: exemption,
                     surface: surface ?? []);
@@ -337,7 +337,7 @@ public sealed class DialogueAnswerPropertyTests
     private static readonly string[] Categories =
     [
         "polarity", "namechange", "name", "time", "quantity", "qualifier", "mode", "forgetting", "confirm", "hidden", "additional", "marker", "overdisclose", "polarityflip", "modeflip",
-        "droprequired", "droppedoptional", "overlong", "blank",
+        "droprequired", "droppedoptional", "overlong", "blank", "conditional", "embedded", "interrogative",
     ];
 
     private static readonly Dictionary<string, string[]> Injections = new()
@@ -409,6 +409,26 @@ public sealed class DialogueAnswerPropertyTests
         {
             case "blank":
                 return (category, r.Pick(new string?[] { string.Empty, "   ", null, "\n\t" }));
+            case "conditional" or "embedded" or "interrogative":
+                {
+                    // Only function words frame an authorised run here (task 3.12): every other rule accepts them, and only the force of the sentence changes. An authored run is always the target.
+                    var targets = parts.Where(info.Allowed.Contains).ToList();
+                    if (targets.Count == 0)
+                    {
+                        return Inject("additional");
+                    }
+
+                    var target = r.Pick(targets);
+                    var framed = category switch
+                    {
+                        "interrogative" when target.TrimEnd().EndsWith('.') => target.TrimEnd()[..^1] + "?",
+                        "embedded" => "Det är så att " + target,
+                        _ => "Om " + target,
+                    };
+                    parts[parts.IndexOf(target)] = framed;
+                    return (category, string.Join(' ', parts));
+                }
+
             case "overlong":
                 return (category, string.Join(' ', parts) + " " + string.Concat(Enumerable.Repeat("Och det var så. ", 80)));
             case "marker":
@@ -534,8 +554,11 @@ public sealed class DialogueAnswerPropertyTests
 
         public static IReadOnlyList<string> Words(string text) => [.. WordPattern.Matches(text.ToLowerInvariant()).Select(m => m.Value)];
 
-        private static bool Cover(IReadOnlyList<string> tokens, bool[] used, IReadOnlyList<string> run)
+        private static bool Cover(IReadOnlyList<string> tokens, bool[] used, IReadOnlyList<string> run) => Cover(tokens, used, run, out _);
+
+        private static bool Cover(IReadOnlyList<string> tokens, bool[] used, IReadOnlyList<string> run, out int firstIndex)
         {
+            firstIndex = -1;
             if (run.Count == 0)
             {
                 return false;
@@ -556,6 +579,7 @@ public sealed class DialogueAnswerPropertyTests
                         used[start + k] = true;
                     }
 
+                    firstIndex = start;
                     return true;
                 }
             }
@@ -579,8 +603,9 @@ public sealed class DialogueAnswerPropertyTests
 
             var tokens = Words(text);
             var used = new bool[tokens.Count];
-            var sentenceOf = SentenceNumbers(text);
+            var sentenceOf = SentenceNumbers(text, out var questions);
             var assertion = info.Unit.Meaning as ResponseMeaning.Assert;
+            var questionRunEnds = new HashSet<int>();
             if (assertion is not null)
             {
                 // a meaning with no authored wording is never answered by free text
@@ -591,16 +616,25 @@ public sealed class DialogueAnswerPropertyTests
 
                 foreach (var fragment in assertion.Required.OrderByDescending(f => Words(f.Text).Count))
                 {
-                    if (!Cover(tokens, used, Words(fragment.Text)))
+                    if (!Cover(tokens, used, Words(fragment.Text), out var at))
                     {
                         return false;
+                    }
+
+                    if (fragment.Text.TrimEnd().EndsWith('?'))
+                    {
+                        questionRunEnds.Add(at + Words(fragment.Text).Count - 1);
                     }
                 }
 
                 foreach (var fragment in info.Unit.Optional.OrderByDescending(f => Words(f.Text).Count))
                 {
-                    while (Cover(tokens, used, Words(fragment.Text)))
+                    while (Cover(tokens, used, Words(fragment.Text), out var at))
                     {
+                        if (fragment.Text.TrimEnd().EndsWith('?'))
+                        {
+                            questionRunEnds.Add(at + Words(fragment.Text).Count - 1);
+                        }
                     }
                 }
             }
@@ -609,9 +643,13 @@ public sealed class DialogueAnswerPropertyTests
                 var found = false;
                 foreach (var phrase in info.Allowed.OrderByDescending(p => Words(p).Count))
                 {
-                    while (Cover(tokens, used, Words(phrase)))
+                    while (Cover(tokens, used, Words(phrase), out var at))
                     {
                         found = true;
+                        if (phrase.TrimEnd().EndsWith('?'))
+                        {
+                            questionRunEnds.Add(at + Words(phrase).Count - 1);
+                        }
                     }
                 }
 
@@ -621,8 +659,31 @@ public sealed class DialogueAnswerPropertyTests
                 }
             }
 
-            // what is left of every sentence is function words only, or (for a meaning that asserts nothing) a bare mention of the Player's own words or the name, never a mixture of the two
-            foreach (var sentence in Enumerable.Range(0, tokens.Count).Where(i => !used[i]).GroupBy(i => sentenceOf[i]))
+            // The force of an authorised run (task 3.12, Owner decision 2027-01-01): in the sentence of an authorised run NOTHING but the run may stand, except the Player's own word or the interviewee's name
+            // for a meaning that asserts nothing, and "och" between two runs. A function word is never allowed as a prefix, suffix or infix there ("Om ...", "Det är så att ...", "... om du frågar"), and a
+            // question mark that the authored run does not itself carry turns the run into a question.
+            var withRun = Enumerable.Range(0, tokens.Count).Where(i => used[i]).Select(i => sentenceOf[i]).ToHashSet();
+            foreach (var sentence in withRun)
+            {
+                var members = Enumerable.Range(0, tokens.Count).Where(i => sentenceOf[i] == sentence).ToList();
+                if (questions.Contains(sentence) && !questionRunEnds.Contains(members.Last(i => used[i])))
+                {
+                    return false;
+                }
+
+                foreach (var i in members.Where(i => !used[i]))
+                {
+                    var betweenRuns = tokens[i] == "och" && i > 0 && i < tokens.Count - 1 && used[i - 1] && used[i + 1] && sentenceOf[i - 1] == sentence && sentenceOf[i + 1] == sentence;
+                    var mention = assertion is null && !Function.Contains(tokens[i]) && !Sensitive.Contains(tokens[i]) && (info.PlayerWords.Contains(tokens[i]) || tokens[i] == "anna");
+                    if (!betweenRuns && !mention)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            // what is left of every other sentence is function words only, or (for a meaning that asserts nothing) a bare mention of the Player's own words or the name, never a mixture of the two
+            foreach (var sentence in Enumerable.Range(0, tokens.Count).Where(i => !used[i] && !withRun.Contains(sentenceOf[i])).GroupBy(i => sentenceOf[i]))
             {
                 var words = sentence.Select(i => tokens[i]).ToList();
                 var functionOnly = words.All(Function.Contains);
@@ -637,8 +698,9 @@ public sealed class DialogueAnswerPropertyTests
         }
 
         /// <summary>The number of sentence terminators before each word: two words are in one sentence when the numbers are equal.</summary>
-        private static int[] SentenceNumbers(string text)
+        private static int[] SentenceNumbers(string text, out HashSet<int> questions)
         {
+            questions = [];
             var numbers = new List<int>();
             var count = 0;
             var inWord = false;
@@ -658,6 +720,11 @@ public sealed class DialogueAnswerPropertyTests
                 inWord = false;
                 if (c is '.' or '!' or '?' or '\n' or '\r')
                 {
+                    if (c == '?')
+                    {
+                        questions.Add(count);
+                    }
+
                     count++;
                 }
             }
@@ -684,10 +751,18 @@ public sealed class DialogueAnswerPropertyTests
     }
 
     /// <summary>The fallback by meaning kind: a clarification request, the authored fragments, or the fixed neutral phrase. Null when the meaning has no authored wording.</summary>
+    /// <summary>
+    /// The contract of task 3.12 (Owner decision 2027-01-01), written from the decision and not from the engine: an internal conflict, an inconsistent entry, a restricted generated resident and an
+    /// unresolved period are neither an unclear question nor the character's words. They have no response at all, and the turn is a neutral recoverable technical state.
+    /// </summary>
+    private static bool HasNoValidResponse(ResponseMeaning meaning) =>
+        meaning is ResponseMeaning.NoContent { Reason: NoContentReason.ConflictingEntries or NoContentReason.InconsistentEntry or NoContentReason.GeneratedResidentRestricted or NoContentReason.PeriodNotResolved };
+
     private static ExpectedUnit? Fallback(UnitInfo info) => info.Unit.Meaning switch
     {
         ResponseMeaning.Clarify c => new ExpectedUnit(DeliveryKind.Clarification, DeterministicWording.ClarificationText(c.Clarification)),
         ResponseMeaning.Assert { Required.IsEmpty: true } => null,
+        var meaning when HasNoValidResponse(meaning) => null,
         ResponseMeaning.Assert a => new ExpectedUnit(DeliveryKind.AuthoredFragments, string.Join(' ', a.Required.Concat(info.Unit.Optional).Select(f => f.Text))),
         _ => new ExpectedUnit(DeliveryKind.NeutralResponse, DeterministicWording.AuthorisedPhrases(info.Unit.Meaning).First()),
     };
@@ -707,6 +782,11 @@ public sealed class DialogueAnswerPropertyTests
             if (info.Unit.Meaning is ResponseMeaning.Assert { Required.IsEmpty: true })
             {
                 return Technical(TechnicalState.ContentLimitation);
+            }
+
+            if (HasNoValidResponse(info.Unit.Meaning))
+            {
+                return Technical(TechnicalState.NoValidResponse);
             }
 
             ExpectedUnit? accepted = null;
@@ -1162,7 +1242,7 @@ public sealed class DialogueAnswerPropertyTests
             }
 
             // a permitted assertion without authored wording cannot be answered by free text, whatever the text is
-            var unworded = last.Infos.Where(i => i.Unit.Meaning is ResponseMeaning.Assert { Required.IsEmpty: true }).Select(i => i.Index).ToHashSet();
+            var unworded = last.Infos.Where(i => i.Unit.Meaning is ResponseMeaning.Assert { Required.IsEmpty: true } || HasNoValidResponse(i.Unit.Meaning)).Select(i => i.Index).ToHashSet();
             if (unworded.Count > 0)
             {
                 var units = last.Infos.Select(i => unworded.Contains(i.Index)
@@ -1171,7 +1251,7 @@ public sealed class DialogueAnswerPropertyTests
                 stats?.Add("probe:unworded");
                 if (sys.Committer.CommitDiscarded(f, units, $"unworded-{turn}") || f.Fingerprint() != before)
                 {
-                    return $"{at}: free text was committed for a permitted assertion that has no authored wording";
+                    return $"{at}: free text was committed for a permitted assertion that has no authored wording, or for a unit that has no valid response";
                 }
             }
 
@@ -1248,7 +1328,7 @@ public sealed class DialogueAnswerPropertyTests
     public void Generator_coverage_reaches_every_meaning_mode_violation_fallback_technical_state_and_commit_shape_and_the_oracle_refuses_what_it_should()
     {
         var stats = new Stats();
-        for (var seed = 0; seed < 1_000; seed++)
+        for (var seed = 0; seed < 1_500; seed++)
         {
             var problem = Run(seed, Sys.Real, stats);
             Assert.True(problem is null, $"seed {seed}: {problem}");
@@ -1281,7 +1361,7 @@ public sealed class DialogueAnswerPropertyTests
             "meaning:avoid:AuthoredWithhold", "meaning:avoid:ConditionNotMet", "meaning:avoid:HoldsWithoutPermission", "meaning:HasNothingToTell", "meaning:ClaimReceived", "meaning:Clarify",
             "meaning:nocontent:ConflictingEntries", "meaning:nocontent:NotAQuestion", "meaning:nocontent:TopicNotIdentified",
             "delivery:accepted-first", "delivery:accepted-on-retry", "fallback:Clarification", "fallback:AuthoredFragments", "fallback:NeutralResponse",
-            "technical:ProviderUnavailable", "technical:ContentLimitation", "probe:discarded", "committed", "accusation", "second turn", "statements:1", "statements:2",
+            "technical:ProviderUnavailable", "technical:ContentLimitation", "technical:NoValidResponse", "probe:discarded", "committed", "accusation", "second turn", "statements:1", "statements:2",
             "cooperation:0", "cooperation:1", "cooperation:2", "cooperation:3", "cooperation:4", "bound:1", "bound:2", "bound:3", "bound:4", "repeats:1", "repeats:4", "rounds:3",
         })
         {

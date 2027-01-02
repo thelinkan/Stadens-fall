@@ -53,6 +53,12 @@ public enum FindingKind
 
     /// <summary>A content word that no authorised run carries.</summary>
     AdditionalAssertion,
+
+    /// <summary>
+    /// Material in the SENTENCE of an authorised run that changes its force (task 3.12, Owner decision 2027-01-01): a conditional, hypothetical, modal, interrogative or reported framing
+    /// ("om", "ifall", "antag att", "hon sa att", a question mark), or any word that is not part of the run.
+    /// </summary>
+    AssertionForceChanged,
 }
 
 /// <summary>The independent rules of <see cref="SemanticValidator"/>. Each one can be removed from a validator, which is how the tests show that every rule is needed.</summary>
@@ -69,6 +75,7 @@ public enum ValidationRuleId
     AssertionMode,
     ForbiddenImplications,
     AdditionalAssertions,
+    AssertionForce,
 }
 
 /// <summary>One reason why a candidate was refused. <see cref="Detail"/> is a developer diagnostic (a word of the candidate) and never Player text.</summary>
@@ -119,7 +126,7 @@ public interface IAnswerValidator
 }
 
 /// <summary>A candidate token with the facts that the rules need.</summary>
-internal readonly record struct AnswerToken(string Text, string Lower, bool SentenceInitial)
+internal readonly record struct AnswerToken(string Text, string Lower, bool SentenceInitial, int Sentence = 0)
 {
     public bool IsCapitalised => Text.Length > 0 && char.IsUpper(Text[0]);
 
@@ -136,6 +143,17 @@ internal sealed class AnswerAnalysis
     public required ValidationContext Context { get; init; }
 
     public required List<AnswerToken> Remainder { get; init; }
+
+    /// <summary>Every token of the candidate, in order, and whether an authorised run consumed it. Used by the force rule, which reads the position of the remainder relative to the runs.</summary>
+    public required List<AnswerToken> Tokens { get; init; }
+
+    public required bool[] Consumed { get; init; }
+
+    /// <summary>The sentences that end in a question mark.</summary>
+    public required HashSet<int> QuestionSentences { get; init; }
+
+    /// <summary>The token positions that end an authorised run whose own authored text is a question ("Kan du ställa frågan på ett annat sätt?"). Only there is a question mark part of the run.</summary>
+    public required HashSet<int> QuestionRunEnds { get; init; }
 
     public required bool AssertsContent { get; init; }
 
@@ -280,6 +298,7 @@ public sealed partial class SemanticValidator : IAnswerValidator
         yield return new ValidationRule(ValidationRuleId.AssertionMode, (a, f) => CheckClass(a, f, FindingKind.AssertionModeChanged));
         yield return new ValidationRule(ValidationRuleId.ForbiddenImplications, CheckForbidden);
         yield return new ValidationRule(ValidationRuleId.AdditionalAssertions, CheckAdditional);
+        yield return new ValidationRule(ValidationRuleId.AssertionForce, CheckForce);
     }
 
     public AnswerValidation Validate(ShapedUnit unit, string candidate, ValidationContext context)
@@ -303,46 +322,72 @@ public sealed partial class SemanticValidator : IAnswerValidator
 
     private static AnswerAnalysis Analyse(ShapedUnit unit, string candidate, ValidationContext context)
     {
-        var tokens = Tokenise(candidate);
+        var tokens = Tokenise(candidate, out var questionSentences);
         var lower = tokens.Select(t => t.Lower).ToArray();
         var consumed = new bool[tokens.Count];
         var assertsContent = unit.Meaning is ResponseMeaning.Assert;
         var required = new List<(string Label, string[] Words)>();
-        var optional = new List<string[]>();
+        var optional = new List<(string[] Words, string Text)>();
         if (unit.Meaning is ResponseMeaning.Assert assertion)
         {
             required.AddRange(assertion.Required.Select(f => (f.Text, DialogueText.Tokens(f.Text))));
-            optional.AddRange(unit.Optional.Select(f => DialogueText.Tokens(f.Text)));
+            optional.AddRange(unit.Optional.Select(f => (DialogueText.Tokens(f.Text), f.Text)));
         }
         else
         {
-            optional.AddRange(DeterministicWording.AuthorisedPhrases(unit.Meaning).Select(DialogueText.Tokens));
+            optional.AddRange(DeterministicWording.AuthorisedPhrases(unit.Meaning).Select(p => (DialogueText.Tokens(p), p)));
         }
 
         var missing = new List<string>();
         var anyPhrase = false;
+        var questionRunEnds = new HashSet<int>();
         foreach (var (label, words) in required.OrderByDescending(r => r.Words.Length))
         {
-            if (!TryConsume(lower, consumed, words))
+            if (TryConsume(lower, consumed, words, out var start))
+            {
+                if (label.TrimEnd().EndsWith('?'))
+                {
+                    questionRunEnds.Add(start + words.Length - 1);
+                }
+            }
+            else
             {
                 missing.Add(label);
             }
         }
 
-        foreach (var words in optional.OrderByDescending(o => o.Length))
+        foreach (var (words, text) in optional.OrderByDescending(o => o.Words.Length))
         {
-            while (TryConsume(lower, consumed, words))
+            while (TryConsume(lower, consumed, words, out var start))
             {
                 anyPhrase = true;
+                if (text.TrimEnd().EndsWith('?'))
+                {
+                    questionRunEnds.Add(start + words.Length - 1);
+                }
             }
         }
 
         var remainder = tokens.Where((_, i) => !consumed[i]).ToList();
-        return new AnswerAnalysis { Raw = candidate, Unit = unit, Context = context, Remainder = remainder, AssertsContent = assertsContent, MissingRequired = missing, AnyPhraseFound = anyPhrase };
+        return new AnswerAnalysis
+        {
+            Raw = candidate,
+            Unit = unit,
+            Context = context,
+            Remainder = remainder,
+            Tokens = tokens,
+            Consumed = consumed,
+            QuestionSentences = questionSentences,
+            QuestionRunEnds = questionRunEnds,
+            AssertsContent = assertsContent,
+            MissingRequired = missing,
+            AnyPhraseFound = anyPhrase,
+        };
     }
 
-    private static bool TryConsume(string[] lower, bool[] consumed, string[] words)
+    private static bool TryConsume(string[] lower, bool[] consumed, string[] words, out int startIndex)
     {
+        startIndex = -1;
         if (words.Length == 0)
         {
             return true;
@@ -363,6 +408,7 @@ public sealed partial class SemanticValidator : IAnswerValidator
                     consumed[start + i] = true;
                 }
 
+                startIndex = start;
                 return true;
             }
         }
@@ -370,11 +416,13 @@ public sealed partial class SemanticValidator : IAnswerValidator
         return false;
     }
 
-    private static List<AnswerToken> Tokenise(string text)
+    private static List<AnswerToken> Tokenise(string text, out HashSet<int> questionSentences)
     {
         var tokens = new List<AnswerToken>();
+        questionSentences = [];
         var start = -1;
         var sentenceStart = true;
+        var sentence = 0;
         for (var i = 0; i <= text.Length; i++)
         {
             var isWord = i < text.Length && char.IsLetterOrDigit(text[i]);
@@ -391,13 +439,23 @@ public sealed partial class SemanticValidator : IAnswerValidator
             if (start >= 0)
             {
                 var word = text[start..i];
-                tokens.Add(new AnswerToken(word, word.ToLowerInvariant(), sentenceStart));
+                tokens.Add(new AnswerToken(word, word.ToLowerInvariant(), sentenceStart, sentence));
                 sentenceStart = false;
                 start = -1;
             }
 
             if (i < text.Length && text[i] is '.' or '!' or '?' or '\n' or '\r')
             {
+                if (text[i] == '?')
+                {
+                    questionSentences.Add(sentence);
+                }
+
+                if (!sentenceStart)
+                {
+                    sentence++;
+                }
+
                 sentenceStart = true;
             }
         }
@@ -503,6 +561,55 @@ public sealed partial class SemanticValidator : IAnswerValidator
                     findings.Add(new ValidationFinding(FindingKind.ForbiddenImplication, string.Join(' ', phrase)));
                     break;
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The force of an authorised run (task 3.12, Owner decision 2027-01-01). A word in the SENTENCE of an authorised run that is not part of the run can change what the run means: a conditional
+    /// ("Om jag var hemma"), a hypothetical ("Antag att ..."), a modal ("jag skulle ..."), a reported or embedded framing ("Hon sa att ..."), or a question ("Jag var hemma?"). Function words are
+    /// therefore judged by their POSITION, not banned: they are allowed between complete sentences (a sentence that holds no authorised run is judged by the remainder rules as before) and as "och" between
+    /// two authorised runs of one sentence, but never as a prefix, suffix or infix of a sentence that holds an authorised run. The only other material allowed in such a sentence is, for a meaning that
+    /// asserts nothing, the Player's own word or the interviewee's own name (the acknowledgement rules of task 3.11, which <see cref="CheckAdditional"/> keeps). A sentence that holds an authorised
+    /// run and ends in a question mark is a question and is refused.
+    /// </summary>
+    private static void CheckForce(AnswerAnalysis a, List<ValidationFinding> findings)
+    {
+        foreach (var sentence in a.Tokens.Select((t, i) => (Token: t, Index: i)).GroupBy(x => x.Token.Sentence))
+        {
+            var members = sentence.ToList();
+            if (!members.Any(m => a.Consumed[m.Index]))
+            {
+                continue;
+            }
+
+            // A question mark is part of an authorised run only when the authored text of that run is itself a question. Otherwise it turns an authorised assertion into a question.
+            var lastConsumed = members.Last(m => a.Consumed[m.Index]).Index;
+            if (a.QuestionSentences.Contains(sentence.Key) && !a.QuestionRunEnds.Contains(lastConsumed))
+            {
+                findings.Add(new ValidationFinding(FindingKind.AssertionForceChanged, "?"));
+            }
+
+            for (var position = 0; position < members.Count; position++)
+            {
+                var (token, index) = members[position];
+                if (a.Consumed[index])
+                {
+                    continue;
+                }
+
+                var between = position > 0 && position < members.Count - 1 && a.Consumed[members[position - 1].Index] && a.Consumed[members[position + 1].Index];
+                if (token.Lower == "och" && between)
+                {
+                    continue;
+                }
+
+                if (!a.AssertsContent && IsAcknowledgement(a, token))
+                {
+                    continue;
+                }
+
+                findings.Add(new ValidationFinding(FindingKind.AssertionForceChanged, token.Lower));
             }
         }
     }

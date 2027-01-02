@@ -248,7 +248,7 @@ public sealed class HistoricalRetrievalPropertyTests
         e.Permission,
         PniAuthorship.AuthoredByMystery,
         e.Mode == AssertionMode.Omission ? [] : [Claim(s.Asked, e.Colour, e.Affirms)],
-        condition: e.Unevaluable ? Info.Authored($"test:condition/c{e.Index:00}") : null,
+        condition: e.Unevaluable ? new DisclosureCondition.Unevaluable($"test:condition/c{e.Index:00}") : null,
         contraryTo: e.Contrary ? [Topic(e.Colour, s.Asked)] : []);
 
     private static IntervieweeHoldings BuildHoldings(Scenario s, bool reverseEntries = false)

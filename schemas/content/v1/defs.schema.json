@@ -254,6 +254,138 @@
         { "required": ["archive_entry"] }
       ]
     },
+    "condition_1": {
+      "$comment": "Contracts 3.13 (task 3.12, Owner decision 2027-01-01): the four LEAF forms of the closed disclosure-condition language. 'presented_evidence' names the evidence (origin as in an evidence item) and, to require only one captured part, its capture area (no area: the whole capture). 'event_occurred' names an authorised event by identifier (no content kind for events exists before task 6.4, so it is an identifier that no reference resolves). 'prior_statement' names the narrative entry of an earlier account of the same person whose statement was made (SFC-SCEN-040). 'presented_statement' names the same kind of entry and requires that a recorded statement of that account was presented to the person. Every form is a typed object { type, parameters } and no form has a free text, expression, count, threshold or cooperation member.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "presented_evidence" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["origin"],
+              "properties": {
+                "origin": { "$ref": "#/$defs/item_origin" },
+                "area": { "$ref": "#/$defs/identifier" }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "event_occurred" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["event"],
+              "properties": { "event": { "$ref": "#/$defs/identifier" } }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "prior_statement" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entry"],
+              "properties": { "entry": { "type": "string", "maxLength": 128, "x-sf-ref": ["narrative_entry"] } }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "presented_statement" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entry"],
+              "properties": { "entry": { "type": "string", "maxLength": 128, "x-sf-ref": ["narrative_entry"] } }
+            }
+          }
+        }
+      ]
+    },
+    "condition_2": {
+      "$comment": "Contracts 3.13: a leaf, or an explicit conjunction ('all') or alternative ('any') of two to eight leaves. The nesting is bounded by the schema ('condition' is the root and allows one more level, so the depth is at most 3). The total size (at most 16 nodes) is checked by the scenario layer (SFC-SCEN-039).",
+      "oneOf": [
+        { "$ref": "#/$defs/condition_1" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "all" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["operands"],
+              "properties": { "operands": { "type": "array", "x-sf-array": "ordered", "minItems": 2, "maxItems": 8, "items": { "$ref": "#/$defs/condition_1" } } }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "any" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["operands"],
+              "properties": { "operands": { "type": "array", "x-sf-array": "ordered", "minItems": 2, "maxItems": 8, "items": { "$ref": "#/$defs/condition_1" } } }
+            }
+          }
+        }
+      ]
+    },
+    "condition": {
+      "$comment": "Contracts 3.13: the root of a disclosure condition, at most three levels deep (a leaf, a conjunction or alternative of leaves, or of those). Closed: no other type exists and content cannot define one.",
+      "oneOf": [
+        { "$ref": "#/$defs/condition_1" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "all" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["operands"],
+              "properties": { "operands": { "type": "array", "x-sf-array": "ordered", "minItems": 2, "maxItems": 8, "items": { "$ref": "#/$defs/condition_2" } } }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "parameters"],
+          "properties": {
+            "type": { "const": "any" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["operands"],
+              "properties": { "operands": { "type": "array", "x-sf-array": "ordered", "minItems": 2, "maxItems": 8, "items": { "$ref": "#/$defs/condition_2" } } }
+            }
+          }
+        }
+      ]
+    },
     "assertion": {
       "type": "object",
       "additionalProperties": false,

@@ -57,7 +57,11 @@ internal sealed class ScenarioChecker(ReferenceContext references)
             }
         }
 
-        CheckContradictoryAccounts(accounts, package, sink);
+        var closure = ClosureAccounts(package, accounts);
+        CheckConditions(accounts, closure, sink);
+        CheckReplacements(accounts, closure, sink);
+        CheckContradictoryAccounts(accounts, closure, sink);
+        CheckCompetingReplacements(accounts, closure, sink);
 
         // The scenario rules of the Case_Evaluator (task 2.28, contracts 3.12) are checked per package, because their checks relate several definitions.
         EvaluationChecker.Check(references, package, sink);
@@ -67,26 +71,210 @@ internal sealed class ScenarioChecker(ReferenceContext references)
     private sealed record AccountCandidate(PniEntry Entry, bool Conditional, DiagnosticLocation Where);
 
     /// <summary>
-    /// Two accounts of one person that contradict each other demonstrably (Owner decision 2027-01-01, contracts 3.13, <c>SFC-SCEN-038</c> approved): at least one is an authored lie, both
-    /// disclose, and they assert the same proposition with opposite polarity or one is contrary to a proposition that the other asserts (<see cref="EntryCompatibility.AcrossAccounts"/>).
-    /// Only UNCONDITIONAL pairs are rejected now, because two entries with conditions may never apply together and the condition language is task 3.12, which completes the condition-aware
-    /// check. An explicitly authorised change of account separates two accounts, but the content has no form for it yet (it needs the event kinds of task 6.4), so it cannot be used here.
-    /// Each pair is reported once, at the entry with the higher identifier, and the result does not depend on file or definition order. Entries of other packages are not compared (task 3.12).
+    /// The narrative entries of the dependency closure of the package that the package does not define itself (task 3.12: the contradiction check reaches across the closure). Entries that do not
+    /// read are left out, as they are reported where they are defined. The result is sorted by identifier, so it never depends on the order of packages or files.
     /// </summary>
-    private static void CheckContradictoryAccounts(List<AccountCandidate> accounts, LoadedPackage package, DiagnosticCollector sink)
+    private List<AccountCandidate> ClosureAccounts(LoadedPackage package, List<AccountCandidate> own)
     {
-        var ordered = accounts.Where(a => !a.Conditional).OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal).ToList();
+        var ownIds = own.Select(a => a.Entry.Id.ToString()).ToHashSet(StringComparer.Ordinal);
+        var result = new List<AccountCandidate>();
+        foreach (var resolved in references.Definitions)
+        {
+            if (resolved.Kind != "narrative_entry"
+                || ownIds.Contains(resolved.Id.Value)
+                || resolved.Sources.Any(s => string.Equals(s.PackageId, package.Manifest.PackageId.Value, StringComparison.Ordinal))
+                || !resolved.Sources.Any(s => references.InClosure(package.Manifest.PackageId, s.PackageId)))
+            {
+                continue;
+            }
+
+            var source = resolved.Sources[0];
+            var loaded = new LoadedDefinition("narrative_entry", resolved.Id, source.File, 0, resolved.Body);
+            if (new Run(references, package, loaded, new DiagnosticCollector()).Candidate() is { } candidate)
+            {
+                result.Add(candidate with { Where = new DiagnosticLocation(source.PackageId, source.Revision, source.File, source.Pointer, resolved.Id.Value) });
+            }
+        }
+
+        return [.. result.OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// The shape and the prior statements of the typed conditions (task 3.12, Owner decision 2027-01-01, contracts 3.13): <c>SFC-SCEN-039</c> for a condition beyond the limits or with a repeated
+    /// operand, and <c>SFC-SCEN-040</c> for a prior statement of another person, of the entry itself, or of an account of which no statement can ever be made (a withholding, a cycle, a condition
+    /// that can never hold), so that the entry could never apply. An unresolved reference is the reference layer's, and an unreadable condition is the schema layer's.
+    /// </summary>
+    private static void CheckConditions(List<AccountCandidate> own, List<AccountCandidate> closure, DiagnosticCollector sink)
+    {
+        var all = own.Concat(closure).ToList();
+        foreach (var candidate in own.OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal))
+        {
+            var entry = candidate.Entry;
+            if (entry.Condition is not { } condition || Contains<DisclosureCondition.Unevaluable>(condition))
+            {
+                continue;
+            }
+
+            var problems = condition.Problems();
+            if (!problems.IsEmpty)
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenConditionInvalid,
+                    $"The condition of the entry '{entry.Id}' is outside the limits of the condition language ({string.Join(", ", problems)}): at most {DisclosureCondition.MaxDepth} levels, {DisclosureCondition.MaxNodes} nodes and {DisclosureCondition.MaxOperands} operands of an all or any, at least two operands, and no operand twice.",
+                    candidate.Where));
+                continue;
+            }
+
+            var ofPerson = all.Where(a => a.Entry.Person.Equals(entry.Person)).Select(a => a.Entry).ToList();
+            var statable = AccountTransitions.Statable(ofPerson);
+            foreach (var prior in condition.MentionedPriors().OrderBy(p => p.ToString(), StringComparer.Ordinal))
+            {
+                if (prior.Equals(entry.Id))
+                {
+                    sink.Add(Diagnostic.Create(DiagnosticCodes.ScenPriorStatementInvalid, $"The condition of the entry '{entry.Id}' requires a statement of the entry itself, so the entry could never apply.", candidate.Where));
+                }
+                else if (all.FirstOrDefault(a => a.Entry.Id.Equals(prior)) is not { } named)
+                {
+                    continue; // an unresolved reference is the reference layer's
+                }
+                else if (!named.Entry.Person.Equals(entry.Person))
+                {
+                    sink.Add(Diagnostic.Create(DiagnosticCodes.ScenPriorStatementInvalid, $"The condition of the entry '{entry.Id}' requires a statement (made or presented) that '{prior}' permitted, but that entry belongs to another person. A prior account is an account of the same person.", candidate.Where));
+                }
+                else if (!statable.Contains(prior))
+                {
+                    sink.Add(Diagnostic.Create(DiagnosticCodes.ScenPriorStatementInvalid, $"The condition of the entry '{entry.Id}' requires a statement that '{prior}' permitted, but no statement can ever be made from that entry (it withholds, asserts nothing, or itself depends on a statement that cannot be made).", candidate.Where));
+                }
+            }
+        }
+
+        static bool Contains<T>(DisclosureCondition node) => node is T || node.Children.Any(Contains<T>);
+    }
+
+    /// <summary>
+    /// The explicit <c>replaces</c> of an entry (task 3.12, Owner decision 2027-01-01, contracts 3.13, <c>SFC-SCEN-041</c> PROPOSED). The reference must resolve to an entry of the same person and the
+    /// same topic (an unresolved or wrong-kind reference is the reference layer's), the replacing entry must disclose something (a withholding or an omission cannot replace an account) and must have
+    /// a condition of its own (an unconditional replacement would take effect at once and make the replaced entry dead content: rejected as the most conservative reading, an Owner question), and
+    /// the replacements must not form a cycle. An entry replaces the one entry it names and nothing else.
+    /// </summary>
+    private static void CheckReplacements(List<AccountCandidate> own, List<AccountCandidate> closure, DiagnosticCollector sink)
+    {
+        var all = own.Concat(closure).ToList();
+        foreach (var candidate in own.Where(a => a.Entry.Replaces is not null).OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal))
+        {
+            var entry = candidate.Entry;
+            var named = entry.Replaces!;
+            if (all.FirstOrDefault(a => a.Entry.Id.Equals(named)) is not { } target)
+            {
+                continue; // an unresolved reference is the reference layer's
+            }
+
+            string? problem = null;
+            if (!target.Entry.Person.Equals(entry.Person))
+            {
+                problem = $"it names '{named}', which belongs to another person. Only an account of the same person can be replaced.";
+            }
+            else if (!target.Entry.Topic.Equals(entry.Topic))
+            {
+                problem = $"it names '{named}', which is about another topic. A replacement is scoped to the topic of the replaced entry.";
+            }
+            else if (!AccountTransitions.Discloses(entry))
+            {
+                problem = "it asserts nothing. Only an entry that discloses something can change an account or lift a withholding.";
+            }
+            else if (entry.Condition is null)
+            {
+                problem = "it has no condition of its own, so it would replace the earlier entry at once. Give it the condition under which the account changes (proposed rule, Owner question).";
+            }
+            else if (AccountTransitions.IsInReplacementCycle(entry, all.Select(a => a.Entry)))
+            {
+                problem = $"it is part of a cycle of replacements through '{named}'.";
+            }
+
+            if (problem is not null)
+            {
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenReplacementInvalid,
+                    $"The entry '{entry.Id}' cannot replace '{named}': {problem}",
+                    candidate.Where,
+                    [new RelatedLocation("the replaced entry", target.Where)]));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Two entries that replace the same entry with content that contradicts each other and that can apply at the same time have no resolution (task 3.12, <c>SFC-SCEN-038</c>): whichever applies,
+    /// the result must not depend on an order, so the runtime planner fails closed for them and the validator rejects what is demonstrable (the two can apply together, see
+    /// <see cref="AccountTransitions.CanApplyTogether"/>). A pair of the package is reported once, at the entry with the higher identifier, a pair with a dependency at the entry of the package.
+    /// </summary>
+    private static void CheckCompetingReplacements(List<AccountCandidate> own, List<AccountCandidate> closure, DiagnosticCollector sink)
+    {
+        var ordered = own.Where(a => a.Entry.Replaces is not null && AccountTransitions.Discloses(a.Entry)).OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal).ToList();
+        var all = own.Concat(closure).ToList();
+        var others = all.Where(a => a.Entry.Replaces is not null && AccountTransitions.Discloses(a.Entry)).ToList();
         for (var i = 0; i < ordered.Count; i++)
         {
-            for (var j = i + 1; j < ordered.Count; j++)
+            var ofPerson = all.Where(a => a.Entry.Person.Equals(ordered[i].Entry.Person)).Select(a => a.Entry).ToList();
+            foreach (var other in others.OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal))
             {
-                if (EntryCompatibility.AcrossAccounts(ordered[i].Entry, ordered[j].Entry) is { } conflict)
+                var ownPair = own.Contains(other);
+                if (other.Entry.Id.Equals(ordered[i].Entry.Id)
+                    || (ownPair && string.CompareOrdinal(other.Entry.Id.ToString(), ordered[i].Entry.Id.ToString()) < 0)
+                    || !other.Entry.Person.Equals(ordered[i].Entry.Person)
+                    || !Equals(other.Entry.Replaces, ordered[i].Entry.Replaces)
+                    || EntryCompatibility.Between(ordered[i].Entry, other.Entry) is not { } conflict
+                    || EntryCompatibility.AcrossAccounts(ordered[i].Entry, other.Entry, ofPerson) is not null // already reported by the pair check
+                    || !AccountTransitions.CanApplyTogether(ordered[i].Entry, other.Entry, ofPerson))
                 {
+                    continue;
+                }
+
+                var at = ownPair ? other : ordered[i];
+                var related = ownPair ? ordered[i] : other;
+                sink.Add(Diagnostic.Create(
+                    DiagnosticCodes.ScenContradictoryAccounts,
+                    $"The entries '{ordered[i].Entry.Id}' and '{other.Entry.Id}' both replace '{ordered[i].Entry.Replaces}' with accounts that contradict each other ({conflict}), and both can apply at the same time. Two competing replacements have no resolution: remove one, or give them conditions that cannot hold together with a single replacement.",
+                    at.Where,
+                    [new RelatedLocation("the other replacement", related.Where)]));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Two accounts of one person that contradict each other demonstrably (Owner decision 2027-01-01, contracts 3.13, <c>SFC-SCEN-038</c> approved): at least one is an authored lie, both
+    /// disclose, and they assert the same proposition with opposite polarity or one is contrary to a proposition that the other asserts. Task 3.12 completes the check
+    /// (<see cref="EntryCompatibility.AcrossAccounts(PniEntry, PniEntry, IEnumerable{PniEntry})"/>): entries WITH conditions are compared, a pair is not reported when an explicitly authored
+    /// change of account separates it (one entry requires a statement of the other, in the same topic) or when one of the two can demonstrably never apply, and the entries of the dependency
+    /// closure are compared with those of the package. Only what is demonstrable is rejected: where the joint satisfiability of two conditions cannot be decided the runtime planner fails closed.
+    /// A pair of the package is reported once, at the entry with the higher identifier. A pair of an entry of the package and an entry of a dependency is reported at the entry of the package.
+    /// The result does not depend on file, definition or package order.
+    /// </summary>
+    private static void CheckContradictoryAccounts(List<AccountCandidate> own, List<AccountCandidate> closure, DiagnosticCollector sink)
+    {
+        var ordered = own.OrderBy(a => a.Entry.Id.ToString(), StringComparer.Ordinal).ToList();
+        var all = ordered.Concat(closure).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var ofPerson = all.Where(a => a.Entry.Person.Equals(ordered[i].Entry.Person)).Select(a => a.Entry).ToList();
+            for (var j = 0; j < all.Count; j++)
+            {
+                var other = all[j];
+                var ownPair = j < ordered.Count;
+                if (j == i || (ownPair && j < i))
+                {
+                    continue;
+                }
+
+                if (EntryCompatibility.AcrossAccounts(ordered[i].Entry, other.Entry, ofPerson) is { } conflict)
+                {
+                    // The pair of the package is reported at the entry with the higher identifier (j > i here), the pair with a dependency at the entry of the package.
+                    var at = ownPair ? other : ordered[i];
+                    var related = ownPair ? ordered[i] : other;
                     sink.Add(Diagnostic.Create(
                         DiagnosticCodes.ScenContradictoryAccounts,
-                        $"The entries '{ordered[i].Entry.Id}' and '{ordered[j].Entry.Id}' of one person contradict each other ({conflict}), at least one is an authored lie, and both can apply at the same time. Two incompatible accounts cannot both be authoritative: remove one, or separate them by an explicitly authorised change of account.",
-                        ordered[j].Where,
-                        [new RelatedLocation("the other account", ordered[i].Where)]));
+                        $"The entries '{ordered[i].Entry.Id}' and '{other.Entry.Id}' of one person contradict each other ({conflict}), at least one is an authored lie, and both can apply at the same time. Two incompatible accounts cannot both be authoritative: remove one, or separate them by an explicitly authorised change of account (a condition that requires a statement of the earlier account).",
+                        at.Where,
+                        [new RelatedLocation("the other account", related.Where)]));
                 }
             }
         }
@@ -254,6 +442,11 @@ internal sealed class ScenarioChecker(ReferenceContext references)
 
             Add(NarrativeRules.Check(entry, BuildHeldInformation(entry), Where()));
             CheckSurface(entry);
+            if (DialogueContentReader.ReadReplaces(Body) is { } replaces && replaces.Equals(new PniEntryId(definition.Id)))
+            {
+                sink.Add(Diagnostic.Create(DiagnosticCodes.ScenReplacementInvalid, $"The entry '{definition.Id}' cannot replace itself.", Where("/replaces")));
+            }
+
             if (entry.KnowledgeExemption is { } exemption && references.Find(exemption.Value) is { Kind: "cover_story" } found && ReadCoverStory(found) is { } story)
             {
                 var storyWhere = new DiagnosticLocation(found.Sources[0].PackageId, found.Sources[0].Revision, found.Sources[0].File, found.Sources[0].Pointer, found.Id.Value);
@@ -414,9 +607,11 @@ internal sealed class ScenarioChecker(ReferenceContext references)
                 Body.GetString("permission") == "withhold" ? DisclosurePermission.Withhold : DisclosurePermission.Disclose,
                 Body.GetString("authorship") == "explicitly_allowed_by_mystery" ? PniAuthorship.ExplicitlyAllowedByMystery : PniAuthorship.AuthoredByMystery,
                 ReadAssertions(Body.GetArray("asserts")),
-                contraryTo: contraryTo,
+                DialogueContentReader.ReadCondition(Body, id => references.Find(id) is { } source && EntityKindNames.TryParse(source.Kind, out var sourceKind) ? sourceKind : null),
+                contraryTo,
                 knowledgeExemption: exemption,
-                statedCertainty: DialogueContentReader.ReadStatedCertainty(Body));
+                statedCertainty: DialogueContentReader.ReadStatedCertainty(Body),
+                replaces: DialogueContentReader.ReadReplaces(Body) is { } replaces && !replaces.Equals(new PniEntryId(definition.Id)) ? replaces : null);
             return true;
         }
 

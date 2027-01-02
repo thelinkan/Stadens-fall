@@ -25,9 +25,9 @@
         "sha256": "e2e9fa77904cfa978ef5863964c2ab6a96f5a79ec3726fcad9181a0570ddd8b2"
       },
       {
-        "bytes": 1319,
+        "bytes": 1375,
         "path": "definitions/narrative.json",
-        "sha256": "07a393ce168a4600c4f42cebd6283978a5e5dd3fd27d4c1e18559bba3ee03db9"
+        "sha256": "eb36ca568a35458418f78daee9f7559f3051818171df39f9af684bcc881c9096"
       },
       {
         "bytes": 354,
@@ -45,7 +45,7 @@
         "sha256": "12a42a2b7eafded48e7d20bd00ce0db2b45a08353473522955a10996e889a0fa"
       }
     ],
-    "package_digest": "17c0a2c0725c2b58a12a316c294ce82dfee2ee1bdcbffe4384638ea7552dc781"
+    "package_digest": "bd6c235c93e2242535d66c439dea705cb5d05fd71760663cbf02d783d7329cfd"
   },
   "package_id": "test:pkg/case-fixture",
   "package_type": "mystery",
